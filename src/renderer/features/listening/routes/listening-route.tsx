@@ -29,7 +29,7 @@ import {
     DEFAULT_TAB,
     LISTENING_TABS,
     ListeningTab,
-    PERIOD_OPTIONS,
+    periodOptions,
     readState,
     showsPeriodPicker,
     statusLines,
@@ -73,7 +73,7 @@ const PeriodPicker = ({
     value: LbBotListeningPeriod;
 }) => (
     <SegmentedControl
-        data={PERIOD_OPTIONS}
+        data={periodOptions([])}
         onChange={(next) => onChange(next as LbBotListeningPeriod)}
         value={value}
     />

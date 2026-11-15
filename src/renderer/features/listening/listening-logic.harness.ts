@@ -11,6 +11,7 @@ import {
     dailyNote,
     DEFAULT_TAB,
     describeStoredListens,
+    emptyPeriodText,
     formatListeningTime,
     genresNote,
     heatmapCaption,
@@ -18,10 +19,14 @@ import {
     historyMenuTarget,
     hoursBars,
     importFinished,
+    isYearPeriod,
     LISTENING_TABS,
     listeningTimeNote,
     matchSongByTitle,
-    PERIOD_OPTIONS,
+    monthBars,
+    partialYearNote,
+    periodOptions,
+    periodOrDefault,
     periodPhrase,
     playsLabel,
     rangeText,
@@ -32,6 +37,9 @@ import {
     statusView,
     trackCardView,
     unownedAlbumRelease,
+    yearHeatmapCaption,
+    yearHeatmapGrid,
+    yearStreakRange,
 } from './listening-logic.ts';
 
 /**
@@ -52,11 +60,150 @@ const status = (over: Record<string, unknown> = {}) => ({
 });
 
 test('periods are exactly the contract values, in order, with human labels', () => {
+    const options = periodOptions([]);
     assert.deepEqual(
-        PERIOD_OPTIONS.map((p) => p.value),
+        options.map((p) => p.value),
         ['7d', '30d', '90d', '365d', 'all'],
     );
-    assert.equal(PERIOD_OPTIONS.find((p) => p.value === '365d')?.label, 'Year');
+    assert.deepEqual(
+        options.map((p) => p.label),
+        ['7 days', '30 days', '90 days', '12 months', 'All time'],
+    );
+    // The rolling 365 days is "12 months" so it cannot be read as the calendar year beside it.
+    assert.equal(options.find((p) => p.value === '365d')?.label, '12 months');
+});
+
+test('periodOptions: the years go last, newest first, labelled by their number', () => {
+    const one = periodOptions([2026]);
+    assert.deepEqual(
+        one.map((p) => p.value),
+        ['7d', '30d', '90d', '365d', 'all', '2026'],
+    );
+    assert.equal(one[5].label, '2026');
+});
+
+test('periodOptions: at most three years are kept (the running one and the two before it)', () => {
+    const many = periodOptions([2026, 2025, 2024, 2023]);
+    assert.deepEqual(
+        many.slice(5).map((p) => p.value),
+        ['2026', '2025', '2024'],
+    );
+    assert.equal(many.length, 8);
+    assert.deepEqual(
+        periodOptions([2026, 2025, 2024, 2023], 1)
+            .slice(5)
+            .map((p) => p.label),
+        ['2026'],
+    );
+    // Whatever order they arrive in, the newest come first.
+    assert.deepEqual(
+        periodOptions([2024, 2026, 2025])
+            .slice(5)
+            .map((p) => p.value),
+        ['2026', '2025', '2024'],
+    );
+});
+
+test('isYearPeriod: four digits only', () => {
+    assert.equal(isYearPeriod('2026'), true);
+    assert.equal(isYearPeriod('365d'), false);
+    assert.equal(isYearPeriod('all'), false);
+    assert.equal(isYearPeriod('20261'), false);
+});
+
+test('periodOrDefault: a period that is no longer among the options falls back to the default', () => {
+    const options = periodOptions([2026, 2025]);
+    assert.equal(periodOrDefault('2025', options), '2025');
+    assert.equal(periodOrDefault('90d', options), '90d');
+    assert.equal(periodOrDefault('2024', options), '30d');
+    assert.equal(periodOrDefault('2025', periodOptions([])), '30d');
+});
+
+test('monthBars: Jan to Dec labels, ratio against the busiest month, a zero month is 0', () => {
+    const bars = monthBars([
+        { count: 10, month: '2026-01' },
+        { count: 0, month: '2026-02' },
+        { count: 5, month: '2026-03' },
+    ]);
+    assert.deepEqual(
+        bars.map((b) => b.label),
+        ['Jan', 'Feb', 'Mar'],
+    );
+    assert.deepEqual(
+        bars.map((b) => b.ratio),
+        [1, 0, 0.5],
+    );
+    assert.deepEqual(
+        bars.map((b) => b.count),
+        [10, 0, 5],
+    );
+    assert.equal(monthBars([{ count: 4, month: '2026-12' }])[0].label, 'Dec');
+});
+
+test('monthBars: all zeros and no months do not divide by zero', () => {
+    const bars = monthBars([
+        { count: 0, month: '2026-01' },
+        { count: 0, month: '2026-02' },
+    ]);
+    assert.deepEqual(
+        bars.map((b) => b.ratio),
+        [0, 0],
+    );
+    assert.deepEqual(monthBars([]), []);
+});
+
+test('yearHeatmapGrid: whole weeks from the first Monday inside the year', () => {
+    // 2026-01-01 is a Thursday: the first Monday is 2026-01-05.
+    const grid = yearHeatmapGrid(days('2026-01-01', 365));
+    assert.ok(grid.columns.every((c) => c.length === 7));
+    assert.equal(grid.columns[0][0]?.date, '2026-01-05');
+    // 365 days minus the 4 leading ones = 361, in 52 columns (the last one padded).
+    const cells = grid.columns.flat().filter((c) => c !== null);
+    assert.equal(cells.length, 361);
+    assert.equal(cells[360]?.date, '2026-12-31');
+    assert.equal(grid.columns.length, 52);
+});
+
+test('yearHeatmapGrid: one day of a year (1 January) is drawn, not an error', () => {
+    const grid = yearHeatmapGrid([{ count: 3, date: '2026-01-01' }]);
+    assert.equal(grid.columns.flat().filter((c) => c !== null).length, 1);
+    assert.deepEqual(yearHeatmapGrid([]).columns, []);
+});
+
+test('yearHeatmapCaption: names the year and the days before the first Monday that are not drawn', () => {
+    assert.equal(
+        yearHeatmapCaption(days('2026-01-01', 365), 2026),
+        'Plays per day in 2026, in weeks from Monday 5 January. 1 to 4 January are not drawn.',
+    );
+    // A year that starts on a Monday leaves nothing out.
+    assert.equal(
+        yearHeatmapCaption(days('2024-01-01', 366), 2024),
+        'Plays per day in 2024, in weeks from Monday 1 January.',
+    );
+    assert.equal(yearHeatmapCaption([], 2026), '');
+});
+
+test('emptyPeriodText: rolling, a past year, and the running or a later year', () => {
+    assert.equal(emptyPeriodText('30d', 2026), 'No listens in this period.');
+    assert.equal(emptyPeriodText('all', 2026), 'No listens in this period.');
+    assert.equal(emptyPeriodText('2025', 2026), 'No listens in 2025.');
+    assert.equal(emptyPeriodText('2026', 2026), 'No listens in 2026 yet.');
+    // The choices come from UTC, the clock from the app's zone: the newest choice can be ahead.
+    assert.equal(emptyPeriodText('2027', 2026), 'No listens in 2027 yet.');
+});
+
+test('partialYearNote: says the year is incomplete and why, never more', () => {
+    assert.equal(
+        partialYearNote(2024),
+        'The import has not reached the start of 2024 yet, so this year is incomplete.',
+    );
+});
+
+test('yearStreakRange: the first and last day of the longest run, nothing when there is none', () => {
+    assert.equal(yearStreakRange('2026-03-04', '2026-03-19'), '2026-03-04 to 2026-03-19');
+    assert.equal(yearStreakRange('2026-03-04', '2026-03-04'), '2026-03-04');
+    assert.equal(yearStreakRange(null, null), '');
+    assert.equal(yearStreakRange(undefined, undefined), '');
 });
 
 test('formatListeningTime', () => {
@@ -481,6 +628,8 @@ test('periodPhrase: the reason line of a ranking names the period it covers', ()
     assert.equal(periodPhrase('90d'), 'in the last 90 days');
     assert.equal(periodPhrase('365d'), 'in the last year');
     assert.equal(periodPhrase('all'), 'of all time');
+    assert.equal(periodPhrase('2025'), 'in 2025');
+    assert.equal(periodPhrase('2026'), 'in 2026');
 });
 
 test('finding 3: a ranking album/track the library lacks shows its Cover Art Archive cover by rgid; artists keep the placeholder', () => {
