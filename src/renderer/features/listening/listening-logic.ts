@@ -54,7 +54,7 @@ const PERIOD_PHRASES: Record<string, string> = {
     '7d': 'in the last 7 days',
     '30d': 'in the last 30 days',
     '90d': 'in the last 90 days',
-    '365d': 'in the last year',
+    '365d': 'in the last 12 months',
     all: 'of all time',
 };
 
@@ -180,18 +180,18 @@ export interface HeatmapCell {
     level: number;
 }
 
+// Date strings are zone-local calendar days; read them as UTC so the weekday
+// is the one printed, whatever zone this machine is in. Monday = 0.
+const weekdayIndex = (date: string): number =>
+    (((Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000) + 3) % 7) + 7) % 7;
+
 /**
  * The days that are drawn: from the first Monday inside the data, so the grid is
  * whole weeks (the leading days before it - at most six - are not drawn). With no
  * Monday inside (under a week of data) everything is kept.
  */
-// Date strings are zone-local calendar days; read them as UTC so the weekday
-// is the one printed, whatever zone this machine is in.
-const isMonday = (date: string): boolean =>
-    (((Date.parse(`${date}T00:00:00Z`) / 86_400_000 + 3) % 7) + 7) % 7 === 0;
-
 const wholeWeeks = (days: readonly LbBotDayCount[]): readonly LbBotDayCount[] => {
-    const monday = days.findIndex((d) => isMonday(d.date));
+    const monday = days.findIndex((d) => weekdayIndex(d.date) === 0);
     return monday < 0 ? days : days.slice(monday);
 };
 
@@ -204,16 +204,26 @@ const wholeWeeks = (days: readonly LbBotDayCount[]): readonly LbBotDayCount[] =>
  */
 export const heatmapGrid = (
     days: readonly LbBotDayCount[],
+): { columns: (HeatmapCell | null)[][]; max: number } => weeksOf(wholeWeeks(days), 0);
+
+/** `drawn` laid out in weeks of seven, `lead` empty cells first; the last week is padded. */
+const weeksOf = (
+    drawn: readonly LbBotDayCount[],
+    lead: number,
 ): { columns: (HeatmapCell | null)[][]; max: number } => {
-    const drawn = wholeWeeks(days);
     if (drawn.length === 0) return { columns: [], max: 0 };
     const max = drawn.reduce((m, d) => Math.max(m, d.count), 0);
-    const cells: (HeatmapCell | null)[] = drawn.map((d) => ({
-        count: d.count,
-        date: d.date,
-        level:
-            d.count <= 0 || max <= 0 ? 0 : Math.min(4, Math.max(1, Math.ceil((d.count / max) * 4))),
-    }));
+    const cells: (HeatmapCell | null)[] = [
+        ...Array.from({ length: lead }, () => null),
+        ...drawn.map((d) => ({
+            count: d.count,
+            date: d.date,
+            level:
+                d.count <= 0 || max <= 0
+                    ? 0
+                    : Math.min(4, Math.max(1, Math.ceil((d.count / max) * 4))),
+        })),
+    ];
     const columns: (HeatmapCell | null)[][] = [];
     for (let i = 0; i < cells.length; i += 7) {
         const week = cells.slice(i, i + 7);
@@ -231,7 +241,7 @@ export const heatmapCaption = (days: readonly LbBotDayCount[]): string => {
     const last = drawn[drawn.length - 1].date;
     const weeks = Math.ceil(drawn.length / 7);
     const span = drawn.length < 7 ? `${drawn.length} days` : `${weeks} weeks`;
-    return `Plays per day, ${first} to ${last} (${span}). The period below does not change it.`;
+    return `Plays per day, ${first} to ${last} (${span}). The period picked above does not change it.`;
 };
 
 const PERIOD_DAYS: Record<string, null | number> = {
@@ -510,21 +520,6 @@ const MONTH_LABELS = [
     'Nov',
     'Dec',
 ];
-const MONTH_NAMES = [
-    'January',
-    'February',
-    'March',
-    'April',
-    'May',
-    'June',
-    'July',
-    'August',
-    'September',
-    'October',
-    'November',
-    'December',
-];
-
 /** A year's months as bars: "Jan" to "Dec", the ratio against the busiest month (0 when all are 0). */
 export const monthBars = (
     months: readonly { count: number; month: string }[],
@@ -540,36 +535,33 @@ export const monthBars = (
     });
 };
 
-/** `heatmapGrid`'s whole-weeks layout over a year's days (the days before its first Monday are not drawn). */
+/**
+ * A year's days in weeks starting on Monday. The first week is padded with empty cells for the
+ * days before 1 January, so every day of the year is drawn in its own weekday row - also in the
+ * first days of January, when the year has not reached its first Monday.
+ */
 export const yearHeatmapGrid = (
     days: readonly LbBotDayCount[],
-): { columns: (HeatmapCell | null)[][]; max: number } => heatmapGrid(days);
+): { columns: (HeatmapCell | null)[][]; max: number } =>
+    weeksOf(days, days.length > 0 ? weekdayIndex(days[0].date) : 0);
 
-const dayMonth = (date: string): string => {
-    const month = MONTH_NAMES[Number.parseInt(date.slice(5, 7), 10) - 1] ?? '';
-    return `${Number.parseInt(date.slice(8, 10), 10)} ${month}`.trim();
+/** A date as day and short month ("4 Mar"): the one style the year's page uses; the year is in its title. */
+export const dayMonth = (date: string): string => {
+    const month = MONTH_LABELS[Number.parseInt(date.slice(5, 7), 10) - 1];
+    return month ? `${Number.parseInt(date.slice(8, 10), 10)} ${month}` : '';
 };
 
-/** What the year's heat map shows: where its weeks start, and which leading days it leaves out. */
-export const yearHeatmapCaption = (days: readonly LbBotDayCount[], year: number): string => {
-    if (days.length === 0) return '';
-    const drawn = wholeWeeks(days);
-    const first = drawn[0].date;
-    if (!isMonday(first)) return `Plays per day in ${year}, from ${dayMonth(first)}.`;
-    const left = days.length - drawn.length;
-    const base = `Plays per day in ${year}, in weeks from Monday ${dayMonth(first)}.`;
-    if (left <= 0) return base;
-    const from = days[0].date;
-    const to = days[left - 1].date;
-    const sameMonth = from.slice(0, 7) === to.slice(0, 7);
-    const span =
-        left === 1
-            ? dayMonth(from)
-            : sameMonth
-              ? `${dayMonth(from).split(' ')[0]} to ${dayMonth(to)}`
-              : `${dayMonth(from)} to ${dayMonth(to)}`;
-    return `${base} ${span} ${left === 1 ? 'is' : 'are'} not drawn.`;
-};
+/** What the year's heat map shows: one square per day, in weeks that start on Monday. */
+export const yearHeatmapCaption = (days: readonly LbBotDayCount[], year: number): string =>
+    days.length === 0
+        ? ''
+        : `Plays per day in ${year}, one square per day, weeks starting on Monday.`;
+
+/** Rolling periods, and any year up to the running one in the app's zone, can be asked for. The
+ *  choices come from lb-bot's UTC years, so the newest can be a year ahead of the app's zone, and
+ *  lb-bot answers 400 to that: it is shown as empty without a request. */
+export const fetchableYear = (period: string, thisYear: number): boolean =>
+    !isYearPeriod(period) || Number(period) <= thisYear;
 
 /** Said in place of the figures of a year with no listens, and of a rolling period with none. */
 export const emptyPeriodText = (period: LbBotListeningPeriod, thisYear: number): string => {
@@ -587,7 +579,7 @@ export const yearStreakRange = (
     to: null | string | undefined,
 ): string => {
     if (!from || !to) return '';
-    return from === to ? from : `${from} to ${to}`;
+    return from === to ? dayMonth(from) : `${dayMonth(from)} to ${dayMonth(to)}`;
 };
 
 /** The reason line of the "First heard in 2026" row: how many, and that only the most played are shown. */

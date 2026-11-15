@@ -22,6 +22,7 @@ import {
     artistTarget,
     dailyForPeriod,
     dailyNote,
+    dayMonth,
     firstHeardNote,
     formatListeningTime,
     genresNote,
@@ -169,7 +170,7 @@ export const StatTiles = ({ summary }: { summary: LbBotListeningSummary }) => {
                     <Tile
                         label="Busiest day"
                         note={summary.busiestDay ? playsLabel(summary.busiestDay.count) : undefined}
-                        value={summary.busiestDay ? summary.busiestDay.date : '–'}
+                        value={summary.busiestDay ? dayMonth(summary.busiestDay.date) : '–'}
                     />
                 </>
             ) : (
@@ -327,20 +328,20 @@ export const HoursChart = ({ summary }: { summary: LbBotListeningSummary }) => {
  *  (`DiscoverRow` over the Home page's `GridCarousel`): arrows, paging, card sizing. */
 const RankingRow = ({
     cards,
-    period,
-    reason,
     subject,
     title,
+    ...why
 }: {
     cards: { content: ReactNode; id: string }[];
-    period: LbBotListeningPeriod;
-    /** Replaces the "Your most played ..." line. */
-    reason?: string;
     subject: string;
     title: string;
-}) => (
+} & (
+    | { period: LbBotListeningPeriod; reason?: never }
+    /** Replaces the "Your most played ..." line: no period to phrase. */
+    | { period?: never; reason: string }
+)) => (
     <DiscoverRow
-        because={reason ?? `Your most played ${subject} ${periodPhrase(period)}.`}
+        because={why.reason ?? `Your most played ${subject} ${periodPhrase(why.period)}.`}
         cards={cards}
         isEmpty={cards.length === 0}
         title={title}
@@ -523,7 +524,6 @@ export const FirstHeard = ({ summary }: { summary: LbBotListeningSummary }) => {
     return (
         <RankingRow
             cards={artistCards(firstHeard.artists)}
-            period={String(year) as LbBotListeningPeriod}
             reason={firstHeardNote(firstHeard.count, firstHeard.artists.length, year)}
             subject="artists"
             title={`First heard in ${year}`}

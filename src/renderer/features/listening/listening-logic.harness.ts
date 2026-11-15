@@ -9,9 +9,11 @@ import {
     DAILY_CAP,
     dailyForPeriod,
     dailyNote,
+    dayMonth,
     DEFAULT_TAB,
     describeStoredListens,
     emptyPeriodText,
+    fetchableYear,
     firstHeardNote,
     formatListeningTime,
     genresNote,
@@ -153,35 +155,72 @@ test('monthBars: all zeros and no months do not divide by zero', () => {
     assert.deepEqual(monthBars([]), []);
 });
 
-test('yearHeatmapGrid: whole weeks from the first Monday inside the year', () => {
-    // 2026-01-01 is a Thursday: the first Monday is 2026-01-05.
+test('yearHeatmapGrid: the leading week is padded, so every day sits in its weekday row', () => {
+    // 2026-01-01 is a Thursday: Monday to Wednesday of that first week are empty cells.
     const grid = yearHeatmapGrid(days('2026-01-01', 365));
     assert.ok(grid.columns.every((c) => c.length === 7));
-    assert.equal(grid.columns[0][0]?.date, '2026-01-05');
-    // 365 days minus the 4 leading ones = 361, in 52 columns (the last one padded).
+    assert.deepEqual(
+        grid.columns[0].map((c) => c?.date ?? null),
+        [null, null, null, '2026-01-01', '2026-01-02', '2026-01-03', '2026-01-04'],
+    );
+    // All 365 days are drawn (none dropped): 3 + 365 = 368 slots = 53 columns, the last one padded.
     const cells = grid.columns.flat().filter((c) => c !== null);
-    assert.equal(cells.length, 361);
-    assert.equal(cells[360]?.date, '2026-12-31');
-    assert.equal(grid.columns.length, 52);
+    assert.equal(cells.length, 365);
+    assert.equal(cells[364]?.date, '2026-12-31');
+    assert.equal(grid.columns.length, 53);
+    // 31 December 2026 is a Thursday: row 3 of the last column.
+    assert.equal(grid.columns[52][3]?.date, '2026-12-31');
 });
 
-test('yearHeatmapGrid: one day of a year (1 January) is drawn, not an error', () => {
-    const grid = yearHeatmapGrid([{ count: 3, date: '2026-01-01' }]);
-    assert.equal(grid.columns.flat().filter((c) => c !== null).length, 1);
+test('yearHeatmapGrid: a year that starts on a Monday has no padding', () => {
+    const grid = yearHeatmapGrid(days('2024-01-01', 366));
+    assert.equal(grid.columns[0][0]?.date, '2024-01-01');
+    assert.equal(grid.columns.flat().filter((c) => c !== null).length, 366);
+});
+
+test('yearHeatmapGrid: 1 to 6 January of the running year draw their days in their weekday rows', () => {
+    // Only 1 January (a Thursday) so far: one cell, in the Thursday row, not the Monday row.
+    const one = yearHeatmapGrid([{ count: 3, date: '2026-01-01' }]);
+    assert.equal(one.columns.length, 1);
+    assert.equal(one.columns[0][3]?.date, '2026-01-01');
+    assert.equal(one.columns[0].filter((c) => c !== null).length, 1);
+    assert.equal(one.max, 3);
+    // Four days in (Thursday to Sunday) all stay, and a Monday after them starts the next column.
+    const five = yearHeatmapGrid(days('2026-01-01', 5));
+    assert.equal(five.columns.length, 2);
+    assert.equal(five.columns[1][0]?.date, '2026-01-05');
     assert.deepEqual(yearHeatmapGrid([]).columns, []);
 });
 
-test('yearHeatmapCaption: names the year and the days before the first Monday that are not drawn', () => {
+test('yearHeatmapGrid: levels scale to the busiest day, none for a day without plays', () => {
+    const grid = yearHeatmapGrid(days('2026-01-05', 3, (i) => [0, 1, 4][i]));
+    assert.deepEqual(
+        grid.columns[0].slice(0, 3).map((c) => c?.level),
+        [0, 1, 4],
+    );
+});
+
+test('yearHeatmapCaption: names the year and that weeks start on Monday, and drops no day', () => {
     assert.equal(
         yearHeatmapCaption(days('2026-01-01', 365), 2026),
-        'Plays per day in 2026, in weeks from Monday 5 January. 1 to 4 January are not drawn.',
-    );
-    // A year that starts on a Monday leaves nothing out.
-    assert.equal(
-        yearHeatmapCaption(days('2024-01-01', 366), 2024),
-        'Plays per day in 2024, in weeks from Monday 1 January.',
+        'Plays per day in 2026, one square per day, weeks starting on Monday.',
     );
     assert.equal(yearHeatmapCaption([], 2026), '');
+});
+
+test("fetchableYear: rolling periods and years up to the app zone's year are asked for; a later year is not", () => {
+    assert.equal(fetchableYear('30d', 2026), true);
+    assert.equal(fetchableYear('all', 2026), true);
+    assert.equal(fetchableYear('2025', 2026), true);
+    assert.equal(fetchableYear('2026', 2026), true);
+    // The menu is UTC, the window the app's zone: lb-bot answers 400 to a year ahead of it.
+    assert.equal(fetchableYear('2027', 2026), false);
+});
+
+test('dayMonth: one short style for a date on this page', () => {
+    assert.equal(dayMonth('2026-03-04'), '4 Mar');
+    assert.equal(dayMonth('2026-12-31'), '31 Dec');
+    assert.equal(dayMonth(''), '');
 });
 
 test('emptyPeriodText: rolling, a past year, and the running or a later year', () => {
@@ -210,8 +249,8 @@ test('firstHeardNote: the count, and that only the most played are shown when th
 });
 
 test('yearStreakRange: the first and last day of the longest run, nothing when there is none', () => {
-    assert.equal(yearStreakRange('2026-03-04', '2026-03-19'), '2026-03-04 to 2026-03-19');
-    assert.equal(yearStreakRange('2026-03-04', '2026-03-04'), '2026-03-04');
+    assert.equal(yearStreakRange('2026-03-04', '2026-03-19'), '4 Mar to 19 Mar');
+    assert.equal(yearStreakRange('2026-03-04', '2026-03-04'), '4 Mar');
     assert.equal(yearStreakRange(null, null), '');
     assert.equal(yearStreakRange(undefined, undefined), '');
 });
@@ -465,6 +504,9 @@ test('L3 the screenshot case: 2026-06-21 (a Sunday) to 2026-10-10 starts on 2026
 test('L3 heatmapCaption names the drawn span, says the picker does not change it, and never claims a year', () => {
     const caption = heatmapCaption(days('2026-06-15', 112));
     assert.match(caption, /does not change/i);
+    // The picker is drawn first on Activity: the caption points up at it, not down.
+    assert.doesNotMatch(caption, /below/i);
+    assert.match(caption, /above/i);
     assert.equal(heatmapCaption([]), '');
     // Less than a week with no Monday inside is said in days.
     assert.match(heatmapCaption(days('2026-06-16', 3)), /3 days/);
@@ -636,7 +678,7 @@ test('periodPhrase: the reason line of a ranking names the period it covers', ()
     assert.equal(periodPhrase('7d'), 'in the last 7 days');
     assert.equal(periodPhrase('30d'), 'in the last 30 days');
     assert.equal(periodPhrase('90d'), 'in the last 90 days');
-    assert.equal(periodPhrase('365d'), 'in the last year');
+    assert.equal(periodPhrase('365d'), 'in the last 12 months');
     assert.equal(periodPhrase('all'), 'of all time');
     assert.equal(periodPhrase('2025'), 'in 2025');
     assert.equal(periodPhrase('2026'), 'in 2026');
