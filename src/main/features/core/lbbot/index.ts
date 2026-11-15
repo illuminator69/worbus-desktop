@@ -44,6 +44,7 @@ import type {
     LbBotMetaCredit,
     LbBotMetaLink,
     LbBotMetaRelation,
+    LbBotMonthCount,
     LbBotOverride,
     LbBotOverrideList,
     LbBotOverrideRemoved,
@@ -959,6 +960,10 @@ ipcMain.handle('lbbot-listening-status', async (): Promise<LbBotResult<LbBotList
             oldest: nullableNum(d.oldest),
             state: d.state as LbBotListeningState,
             total: nullableNum(d.total),
+            // An lb-bot from before years sends none: no choices, never an error.
+            years: Array.isArray(d.years)
+                ? d.years.filter((y): y is number => Number.isInteger(y))
+                : [],
         },
         error: '',
         ok: true,
@@ -972,6 +977,14 @@ const toDayCounts = (value: unknown): LbBotDayCount[] =>
         const r = row as Json;
         const date = str(r.date);
         return date ? [{ count: num(r.count), date }] : [];
+    });
+
+const toMonthCounts = (value: unknown): LbBotMonthCount[] =>
+    (Array.isArray(value) ? value : []).flatMap((row): LbBotMonthCount[] => {
+        if (!row || typeof row !== 'object') return [];
+        const r = row as Json;
+        const month = str(r.month);
+        return month ? [{ count: num(r.count), month }] : [];
     });
 
 const rowsOf = (value: unknown): Json[] =>
@@ -1025,8 +1038,31 @@ ipcMain.handle(
         const totals = d.totals as Json;
         const streak = (d.streak && typeof d.streak === 'object' ? d.streak : {}) as Json;
         const hours = Array.isArray(d.hours) ? d.hours.map(num) : [];
+        // A calendar year's fields (discovery stage 1): each is carried only when lb-bot sent it,
+        // so a rolling period's body is rebuilt exactly as before.
+        const yearFields: Partial<LbBotListeningSummary> = {};
+        if (Array.isArray(d.days)) yearFields.days = toDayCounts(d.days);
+        if (Array.isArray(d.months)) yearFields.months = toMonthCounts(d.months);
+        if (typeof d.partial === 'boolean') yearFields.partial = d.partial;
+        if (typeof d.year === 'number' && Number.isInteger(d.year)) yearFields.year = d.year;
+        if (d.busiestDay === null) yearFields.busiestDay = null;
+        else if (d.busiestDay && typeof d.busiestDay === 'object') {
+            const b = d.busiestDay as Json;
+            yearFields.busiestDay = str(b.date) ? { count: num(b.count), date: str(b.date) } : null;
+        }
+        // `null` is a real answer ("cannot be known while the import is partial"); absent is not.
+        if (d.firstHeard === null) yearFields.firstHeard = null;
+        else if (d.firstHeard && typeof d.firstHeard === 'object') {
+            const f = d.firstHeard as Json;
+            yearFields.firstHeard = {
+                artists: rowsOf(f.artists).map(toTopArtist),
+                count: num(f.count),
+            };
+        }
+        const dateOrNull = (value: unknown): null | string => str(value) || null;
         return {
             data: {
+                ...yearFields,
                 daily: toDayCounts(d.daily),
                 generatedAt: num(d.generatedAt),
                 genrePlays: num(d.genrePlays),
@@ -1035,7 +1071,13 @@ ipcMain.handle(
                 // Always 24 slots so the chart can index by hour.
                 hours: Array.from({ length: 24 }, (_, hour) => hours[hour] ?? 0),
                 period: str(d.period),
-                streak: { current: num(streak.current), longest: num(streak.longest) },
+                streak: {
+                    // No `current` in a year; `from` / `to` only when the body names them.
+                    ...(typeof streak.current === 'number' ? { current: num(streak.current) } : {}),
+                    ...('from' in streak ? { from: dateOrNull(streak.from) } : {}),
+                    longest: num(streak.longest),
+                    ...('to' in streak ? { to: dateOrNull(streak.to) } : {}),
+                },
                 topAlbums: rowsOf(d.topAlbums).map(toTopAlbum),
                 topArtists: rowsOf(d.topArtists).map(toTopArtist),
                 topTracks: rowsOf(d.topTracks).map(toTopTrack),
