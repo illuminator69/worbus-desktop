@@ -156,6 +156,35 @@
     text-align: center;
 }
 
+/* A calendar year's plays by month: twelve slots always, so a running year's unreached months stay
+   empty and a bar is never a page wide. */
+.months {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 6px;
+    align-items: end;
+    height: 90px;
+}
+
+.month-labels {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 6px;
+    text-align: center;
+}
+
+/* The period control with up to eight choices: it keeps its natural width and scrolls inside its own
+   box when the page is narrower, instead of clipping a label or pushing the page sideways. */
+.period-scroll {
+    display: flex;
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.period-scroll > * {
+    flex: none;
+}
+
 .clip {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -168,6 +197,9 @@
     display: flex;
     flex-direction: column;
     gap: var(--theme-spacing-xl);
+
+    /* The previous period's body is dimmed while the new one loads: ease in and out of it. */
+    transition: opacity 150ms ease;
 }
 
 /* B-407 review L1: an artist link whose library lookup is running. */

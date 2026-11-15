@@ -22,18 +22,23 @@ import {
     artistTarget,
     dailyForPeriod,
     dailyNote,
+    firstHeardNote,
     formatListeningTime,
     genresNote,
     heatmapCaption,
     heatmapGrid,
     hoursBars,
     listeningTimeNote,
+    monthBars,
     periodPhrase,
     playsLabel,
     ReadState,
     recentRowView,
     trackCardView,
     unownedAlbumRelease,
+    yearHeatmapCaption,
+    yearHeatmapGrid,
+    yearStreakRange,
 } from '/@/renderer/features/listening/listening-logic';
 import { useLibraryContextMenu } from '/@/renderer/features/shared/hooks/use-library-context-menu';
 import { AppRoute } from '/@/renderer/router/routes';
@@ -47,6 +52,7 @@ import {
     LbBotListeningPeriod,
     LbBotListeningSummary,
     LbBotRecentRow,
+    LbBotTopArtist,
     LbBotUnownedRow,
 } from '/@/shared/types/lbbot-types';
 
@@ -141,6 +147,7 @@ const Tile = ({ label, note, value }: { label: string; note?: string; value: str
 
 export const StatTiles = ({ summary }: { summary: LbBotListeningSummary }) => {
     const { streak, totals } = summary;
+    const isYear = typeof summary.year === 'number';
     return (
         <div className={styles.tiles}>
             <Tile label="Plays" value={totals.plays.toLocaleString()} />
@@ -151,23 +158,44 @@ export const StatTiles = ({ summary }: { summary: LbBotListeningSummary }) => {
             />
             <Tile label="Artists" value={totals.artists.toLocaleString()} />
             <Tile label="Albums" value={totals.albums.toLocaleString()} />
-            <Tile label="Current streak" value={`${streak.current} d`} />
-            <Tile label="Longest streak" value={`${streak.longest} d`} />
+            {isYear ? (
+                <>
+                    {/* A year has no "current" streak: the longest run inside it, with its two days. */}
+                    <Tile
+                        label="Longest run"
+                        note={yearStreakRange(streak.from, streak.to)}
+                        value={`${streak.longest} d`}
+                    />
+                    <Tile
+                        label="Busiest day"
+                        note={summary.busiestDay ? playsLabel(summary.busiestDay.count) : undefined}
+                        value={summary.busiestDay ? summary.busiestDay.date : '–'}
+                    />
+                </>
+            ) : (
+                <>
+                    <Tile label="Current streak" value={`${streak.current ?? 0} d`} />
+                    <Tile label="Longest streak" value={`${streak.longest} d`} />
+                </>
+            )}
         </div>
     );
 };
 
-/**
- * The year-ish at a glance: lb-bot's `heatmap` is always the last 112 days ending
- * today, whatever period is picked, so it does not follow the picker and says so.
- * The cells after today in the last week are faint placeholders, not gaps: they
- * keep every row running to the same end.
- */
-export const Heatmap = ({ summary }: { summary: LbBotListeningSummary }) => {
-    const { columns } = heatmapGrid(summary.heatmap);
+/** The weeks grid: columns are weeks, rows are weekdays. The cells after today in the last week are
+ *  faint placeholders, not gaps: they keep every row running to the same end. */
+const HeatmapGrid = ({
+    columns,
+    note,
+    title,
+}: {
+    columns: ReturnType<typeof heatmapGrid>['columns'];
+    note: string;
+    title: string;
+}) => {
     if (columns.length === 0) return null;
     return (
-        <Section note={heatmapCaption(summary.heatmap)} title="Activity">
+        <Section note={note} title={title}>
             <div className={styles.heatmap}>
                 {columns.flatMap((week, w) =>
                     week.map((cell, d) =>
@@ -188,6 +216,31 @@ export const Heatmap = ({ summary }: { summary: LbBotListeningSummary }) => {
                 )}
             </div>
         </Section>
+    );
+};
+
+/**
+ * The year-ish at a glance: lb-bot's `heatmap` is always the last 112 days ending
+ * today, whatever rolling period is picked, so it does not follow the picker and says so.
+ */
+export const Heatmap = ({ summary }: { summary: LbBotListeningSummary }) => (
+    <HeatmapGrid
+        columns={heatmapGrid(summary.heatmap).columns}
+        note={heatmapCaption(summary.heatmap)}
+        title="Activity"
+    />
+);
+
+/** A calendar year's days, titled with the year: it follows the picker, so it sits under it. */
+export const YearHeatmap = ({ summary }: { summary: LbBotListeningSummary }) => {
+    const days = summary.days ?? [];
+    const year = summary.year ?? 0;
+    return (
+        <HeatmapGrid
+            columns={yearHeatmapGrid(days).columns}
+            note={yearHeatmapCaption(days, year)}
+            title={`Activity in ${year}`}
+        />
     );
 };
 
@@ -212,6 +265,33 @@ export const DailyChart = ({
                         style={{ height: `${max > 0 ? Math.round((day.count / max) * 100) : 0}%` }}
                         title={`${day.date}: ${playsLabel(day.count)}`}
                     />
+                ))}
+            </div>
+        </Section>
+    );
+};
+
+/** A calendar year's plays by month, in `DailyChart`'s place: twelve slots, the months not yet reached left empty. */
+export const MonthChart = ({ summary }: { summary: LbBotListeningSummary }) => {
+    const bars = monthBars(summary.months ?? []);
+    if (bars.length === 0) return null;
+    return (
+        <Section note={`Plays per calendar month in ${summary.year ?? ''}.`} title="Plays by month">
+            <div className={styles.months}>
+                {bars.map((bar) => (
+                    <div
+                        className={styles.bar}
+                        key={bar.label}
+                        style={{ height: `${Math.round(bar.ratio * 100)}%` }}
+                        title={`${bar.label}: ${playsLabel(bar.count)}`}
+                    />
+                ))}
+            </div>
+            <div className={styles.monthLabels}>
+                {bars.map((bar) => (
+                    <Text isMuted key={bar.label} size="xs">
+                        {bar.label}
+                    </Text>
                 ))}
             </div>
         </Section>
@@ -248,16 +328,19 @@ export const HoursChart = ({ summary }: { summary: LbBotListeningSummary }) => {
 const RankingRow = ({
     cards,
     period,
+    reason,
     subject,
     title,
 }: {
     cards: { content: ReactNode; id: string }[];
     period: LbBotListeningPeriod;
+    /** Replaces the "Your most played ..." line. */
+    reason?: string;
     subject: string;
     title: string;
 }) => (
     <DiscoverRow
-        because={`Your most played ${subject} ${periodPhrase(period)}.`}
+        because={reason ?? `Your most played ${subject} ${periodPhrase(period)}.`}
         cards={cards}
         isEmpty={cards.length === 0}
         title={title}
@@ -275,6 +358,48 @@ const useGo = () => {
     };
 };
 
+/** The artist cards of a ranking row: the top-artists list's own, so "First heard" is built as it is. */
+const useArtistCards = () => {
+    // B-407: an artist lb-bot did not match is looked up in the library by name (B-313's rule).
+    const { isPending: pendingArtist, open: openArtist } = useOpenLbBotArtist();
+    const openMenu = useLibraryContextMenu();
+    return (artists: LbBotTopArtist[]) =>
+        artists.map((artist, i) => {
+            const view = artistCardView(artist, i + 1);
+            return {
+                content: (
+                    <DiscoverTile
+                        imageId={view.imageId}
+                        isBusy={pendingArtist({ mbid: artist.mbid, name: artist.name })}
+                        isRound
+                        itemType={LibraryItem.ALBUM_ARTIST}
+                        onClick={
+                            view.linked
+                                ? () =>
+                                      openArtist({
+                                          artistId: artist.ndArtistId,
+                                          mbid: artist.mbid,
+                                          name: artist.name,
+                                      })
+                                : undefined
+                        }
+                        onContextMenu={(event) =>
+                            void openMenu(
+                                event,
+                                artist.ndArtistId
+                                    ? { id: artist.ndArtistId, kind: 'artist' }
+                                    : null,
+                            )
+                        }
+                        subtitle={view.subtitle}
+                        title={view.title}
+                    />
+                ),
+                id: `artist-${artist.mbid}-${artist.name}-${i}`,
+            };
+        });
+};
+
 export const TopLists = ({
     period,
     summary,
@@ -283,8 +408,7 @@ export const TopLists = ({
     summary: LbBotListeningSummary;
 }) => {
     const go = useGo();
-    // B-407: an artist lb-bot did not match is looked up in the library by name (B-313's rule).
-    const { isPending: pendingArtist, open: openArtist } = useOpenLbBotArtist();
+    const artistCards = useArtistCards();
     const openMenu = useLibraryContextMenu();
     const openSongMenu = useHistoryContextMenu();
     return (
@@ -336,40 +460,7 @@ export const TopLists = ({
                 title="Top albums"
             />
             <RankingRow
-                cards={summary.topArtists.map((artist, i) => {
-                    const view = artistCardView(artist, i + 1);
-                    return {
-                        content: (
-                            <DiscoverTile
-                                imageId={view.imageId}
-                                isBusy={pendingArtist({ mbid: artist.mbid, name: artist.name })}
-                                isRound
-                                itemType={LibraryItem.ALBUM_ARTIST}
-                                onClick={
-                                    view.linked
-                                        ? () =>
-                                              openArtist({
-                                                  artistId: artist.ndArtistId,
-                                                  mbid: artist.mbid,
-                                                  name: artist.name,
-                                              })
-                                        : undefined
-                                }
-                                onContextMenu={(event) =>
-                                    void openMenu(
-                                        event,
-                                        artist.ndArtistId
-                                            ? { id: artist.ndArtistId, kind: 'artist' }
-                                            : null,
-                                    )
-                                }
-                                subtitle={view.subtitle}
-                                title={view.title}
-                            />
-                        ),
-                        id: `artist-${artist.mbid}-${artist.name}-${i}`,
-                    };
-                })}
+                cards={artistCards(summary.topArtists)}
                 period={period}
                 subject="artists"
                 title="Top artists"
@@ -420,6 +511,23 @@ export const TopLists = ({
                 title="Top tracks"
             />
         </Stack>
+    );
+};
+
+/** A year's "First heard in 2026" row: artists whose first stored listen falls in it, built as the
+ *  top-artists list is. Absent when lb-bot could not know (`null`, a partial import) or found none. */
+export const FirstHeard = ({ summary }: { summary: LbBotListeningSummary }) => {
+    const artistCards = useArtistCards();
+    const { firstHeard, year } = summary;
+    if (!firstHeard || firstHeard.artists.length === 0 || typeof year !== 'number') return null;
+    return (
+        <RankingRow
+            cards={artistCards(firstHeard.artists)}
+            period={String(year) as LbBotListeningPeriod}
+            reason={firstHeardNote(firstHeard.count, firstHeard.artists.length, year)}
+            subject="artists"
+            title={`First heard in ${year}`}
+        />
     );
 };
 

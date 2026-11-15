@@ -16,20 +16,26 @@ import {
 import { useListeningSync } from '/@/renderer/features/lbbot/hooks/use-sync-watch';
 import {
     DailyChart,
+    FirstHeard,
     Genres,
     Heatmap,
     HoursChart,
+    MonthChart,
     RecentSection,
     StatTiles,
     TopLists,
     UnownedSection,
+    YearHeatmap,
 } from '/@/renderer/features/listening/components/listening-sections';
 import {
     DEFAULT_PERIOD,
     DEFAULT_TAB,
+    emptyPeriodText,
     LISTENING_TABS,
     ListeningTab,
+    partialYearNote,
     periodOptions,
+    periodOrDefault,
     readState,
     showsPeriodPicker,
     statusLines,
@@ -64,29 +70,43 @@ const errorOf = (error: Error | null): null | { message: string; status: number 
 const when = (epochSeconds: null | number): string =>
     epochSeconds ? new Date(epochSeconds * 1000).toLocaleString() : 'never';
 
-/** The one period control: drawn on the tabs whose content it changes (L2). */
+/** The one period control: drawn on the tabs whose content it changes (L2). Its choices are the
+ *  rolling periods and the calendar years lb-bot holds; up to eight, so it scrolls inside its own
+ *  box rather than clip a label or widen the page. */
 const PeriodPicker = ({
     onChange,
+    options,
     value,
 }: {
     onChange: (period: LbBotListeningPeriod) => void;
+    options: { label: string; value: LbBotListeningPeriod }[];
     value: LbBotListeningPeriod;
 }) => (
-    <SegmentedControl
-        data={periodOptions([])}
-        onChange={(next) => onChange(next as LbBotListeningPeriod)}
-        value={value}
-    />
+    <div className={styles.periodScroll}>
+        <SegmentedControl
+            data={options}
+            onChange={(next) => onChange(next as LbBotListeningPeriod)}
+            value={value}
+        />
+    </div>
 );
 
 const ListeningRoute = () => {
-    const [period, setPeriod] = useState<LbBotListeningPeriod>(DEFAULT_PERIOD);
+    const [chosen, setPeriod] = useState<LbBotListeningPeriod>(DEFAULT_PERIOD);
     const [tab, setTab] = useState<ListeningTab>(DEFAULT_TAB);
     const [unownedKind, setUnownedKind] = useState<'album' | 'artist'>('album');
 
     const available = useLbBotAvailable();
     const supported = useListeningSupported();
     const statusQuery = useListeningStatus();
+    // A body persisted before years carries none: no year choices, never an error. The running year
+    // is the app's clock; the choices are UTC, so the newest may still be empty here.
+    const years = statusQuery.data?.years;
+    const options = useMemo(() => periodOptions(years ?? []), [years]);
+    const thisYear = new Date().getFullYear();
+    // A period held in state that the status no longer offers is the default (read the status
+    // first: with none read yet the choice stands).
+    const period = statusQuery.data ? periodOrDefault(chosen, options) : chosen;
     const view = statusQuery.data ? statusView(statusQuery.data) : null;
     const off = view?.kind === 'off';
     const older = [statusQuery.error].some(isListeningUnavailable);
@@ -122,6 +142,12 @@ const ListeningRoute = () => {
     const canSync = supported && !older && !off;
     const summaryTab = tab === 'overview' || tab === 'activity';
     const picker = showsPeriodPicker(tab) && !!summary && !off;
+    // The body is drawn by what it IS, not by what is picked: while the new period loads, the
+    // previous body stays dimmed in its own layout and nothing collapses in between.
+    const bodyYear = summary && typeof summary.year === 'number' ? summary.year : null;
+    const bodyPeriod = (summary?.period || period) as LbBotListeningPeriod;
+    const partialNote =
+        bodyYear !== null && summary?.partial === true ? partialYearNote(bodyYear) : '';
 
     return (
         <ForkListPage
@@ -247,25 +273,63 @@ const ListeningRoute = () => {
                     )}
 
                 {tab === 'overview' && picker && (
-                    <PeriodPicker onChange={setPeriod} value={period} />
+                    <PeriodPicker onChange={setPeriod} options={options} value={period} />
                 )}
 
                 {tab === 'overview' && summary && !off && (
                     <div className={styles.stack} style={{ opacity: placeholder ? 0.5 : 1 }}>
-                        {summary.totals.plays === 0 && view?.kind !== 'importing' && (
-                            <Text isMuted>No listens in this period.</Text>
+                        {partialNote && (
+                            <Text isMuted size="sm">
+                                {partialNote}
+                            </Text>
                         )}
+                        {/* A partial year is not called empty: it is called incomplete. */}
+                        {summary.totals.plays === 0 &&
+                            view?.kind !== 'importing' &&
+                            !partialNote && (
+                                <Text isMuted>{emptyPeriodText(bodyPeriod, thisYear)}</Text>
+                            )}
                         <StatTiles summary={summary} />
-                        <TopLists period={period} summary={summary} />
+                        <TopLists period={bodyPeriod} summary={summary} />
+                        {bodyYear !== null && <FirstHeard summary={summary} />}
                         <Genres summary={summary} />
                     </div>
                 )}
 
                 {tab === 'activity' && summary && !off && (
                     <div className={styles.stack} style={{ opacity: placeholder ? 0.5 : 1 }}>
-                        <Heatmap summary={summary} />
-                        {picker && <PeriodPicker onChange={setPeriod} value={period} />}
-                        <DailyChart period={period} summary={summary} />
+                        {partialNote && (
+                            <Text isMuted size="sm">
+                                {partialNote}
+                            </Text>
+                        )}
+                        {bodyYear === null ? (
+                            <>
+                                {/* The 112-day map does not follow the picker, so the picker sits under it. */}
+                                <Heatmap summary={summary} />
+                                {picker && (
+                                    <PeriodPicker
+                                        onChange={setPeriod}
+                                        options={options}
+                                        value={period}
+                                    />
+                                )}
+                                <DailyChart period={bodyPeriod} summary={summary} />
+                            </>
+                        ) : (
+                            <>
+                                {/* A year's map and months follow the picker, so they sit under it. */}
+                                {picker && (
+                                    <PeriodPicker
+                                        onChange={setPeriod}
+                                        options={options}
+                                        value={period}
+                                    />
+                                )}
+                                <YearHeatmap summary={summary} />
+                                <MonthChart summary={summary} />
+                            </>
+                        )}
                         <HoursChart summary={summary} />
                     </div>
                 )}
@@ -290,7 +354,7 @@ const ListeningRoute = () => {
 
                 {tab === 'not-in-library' && supported && !off && !unavailable && (
                     <>
-                        <PeriodPicker onChange={setPeriod} value={period} />
+                        <PeriodPicker onChange={setPeriod} options={options} value={period} />
                         <UnownedSection
                             kind={unownedKind}
                             onKind={setUnownedKind}

@@ -589,3 +589,9 @@ export const yearStreakRange = (
     if (!from || !to) return '';
     return from === to ? from : `${from} to ${to}`;
 };
+
+/** The reason line of the "First heard in 2026" row: how many, and that only the most played are shown. */
+export const firstHeardNote = (count: number, shown: number, year: number): string => {
+    const lead = `${count} ${count === 1 ? 'artist' : 'artists'} you first heard in ${year}`;
+    return count > shown ? `${lead}; the ${shown} you played most are shown.` : `${lead}.`;
+};

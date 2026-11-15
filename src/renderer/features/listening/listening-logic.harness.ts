@@ -12,6 +12,7 @@ import {
     DEFAULT_TAB,
     describeStoredListens,
     emptyPeriodText,
+    firstHeardNote,
     formatListeningTime,
     genresNote,
     heatmapCaption,
@@ -196,6 +197,15 @@ test('partialYearNote: says the year is incomplete and why, never more', () => {
     assert.equal(
         partialYearNote(2024),
         'The import has not reached the start of 2024 yet, so this year is incomplete.',
+    );
+});
+
+test('firstHeardNote: the count, and that only the most played are shown when there are more', () => {
+    assert.equal(firstHeardNote(1, 1, 2026), '1 artist you first heard in 2026.');
+    assert.equal(firstHeardNote(7, 7, 2026), '7 artists you first heard in 2026.');
+    assert.equal(
+        firstHeardNote(41, 10, 2026),
+        '41 artists you first heard in 2026; the 10 you played most are shown.',
     );
 });
 
