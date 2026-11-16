@@ -39,11 +39,13 @@ export type DiscoverRowId =
     | 'charts'
     | 'editorial'
     | 'fresh'
+    | 'lb-charts'
     | 'listenbrainz'
     | 'mixes'
     | 'mood'
     | 'rediscovery'
-    | 'similar-artists';
+    | 'similar-artists'
+    | 'weekly-missing';
 
 /**
  * Render order. Your own things first, then what is new, then who you are
@@ -88,6 +90,12 @@ export const DISCOVER_ROWS: DiscoverRowDefinition[] = [
         title: 'Charts',
     },
     {
+        // Discovery stage 2: ListenBrainz's sitewide chart, beside Deezer's and as weak a claim.
+        capability: { kind: 'lbbot', route: 'GET /lb/charts/listenbrainz' },
+        id: 'lb-charts',
+        title: 'Most played on ListenBrainz this week',
+    },
+    {
         capability: { kind: 'lbbot', route: 'GET /lb/deezer/editorial' },
         id: 'editorial',
         title: 'Editorial picks',
@@ -99,6 +107,13 @@ export const DISCOVER_ROWS: DiscoverRowDefinition[] = [
         capability: { kind: 'library' },
         id: 'listenbrainz',
         title: 'Made for you by ListenBrainz',
+    },
+    {
+        // The albums those playlists name that the library lacks (the primary user's only; the
+        // row's read is gated on the listening role).
+        capability: { kind: 'lbbot', route: 'GET /lb/playlists/missing' },
+        id: 'weekly-missing',
+        title: 'From your weekly playlists, not in your library',
     },
     {
         capability: { kind: 'library' },
