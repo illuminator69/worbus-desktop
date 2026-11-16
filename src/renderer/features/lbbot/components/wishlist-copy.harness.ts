@@ -407,6 +407,10 @@ test('with_approval_off_a_waiting_ask_reads_as_wanted', () => {
     const on = { ...answer, asksNeedApproval: true };
     assert.equal(wishlistAsRead(on), on);
     assert.equal(wishlistAsRead({ ...answer, entries: [] }).entries.length, 0);
+    // Every reader of the wishlist gets it so: the read selects through it.
+    const hooks = readFileSync(new URL('../hooks/use-lbbot.ts', import.meta.url), 'utf8');
+    const hook = hooks.slice(hooks.indexOf('export const useLbBotWishlist ='));
+    assert.match(hook.slice(0, hook.indexOf('\n};')), /select: wishlistAsRead,/);
 });
 
 // Fix round, finding 4: the read is keyed by role and account, so an answer read as an admin (with
