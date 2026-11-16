@@ -27,9 +27,11 @@ import {
     clipTooShort,
     findOutcome,
     nextClipState,
+    playingIdentity,
     resumeAllowed,
 } from '/@/renderer/features/preview/clip-logic';
 import { usePreviewAvailable } from '/@/renderer/features/preview/hooks/use-preview';
+import { useRadioStore } from '/@/renderer/features/radio/hooks/use-radio-player';
 import { useHubStore, usePlayerStore, useSettingsStore } from '/@/renderer/store';
 import { logger } from '/@/renderer/utils/logger';
 import { PlayerStatus, PlayerType } from '/@/shared/types/types';
@@ -149,6 +151,13 @@ export const useClipsOffered = (): boolean => {
     return provided && available;
 };
 
+/** What the main player plays now: the radio stream while radio is active, else the queue entry. */
+const playingNow = () =>
+    playingIdentity({
+        radioStreamUrl: useRadioStore.getState().currentStreamUrl,
+        songId: usePlayerStore.getState().getCurrentSong()?._uniqueId,
+    });
+
 /** This device is the active one and its own player is playing. */
 const mainPlayingHere = () =>
     !isRemoteSessionActive() && usePlayerStore.getState().player.status === PlayerStatus.PLAYING;
@@ -166,7 +175,7 @@ const useClipController = (
 ): { player: ClipPlayer; progress: ProgressStore; reset: () => void } => {
     const [state, setState] = useState<ClipState>(CLIP_IDLE);
     const [progress] = useState(createProgressStore);
-    /** The queue entry the clip paused (review Q1): the music comes back only to it. */
+    /** The queue entry or radio stream the clip paused (review Q1, R2): the music comes back only to it. */
     const pausedSongRef = useRef<string | undefined>(undefined);
     const stateRef = useRef<ClipState>(CLIP_IDLE);
     const tracksRef = useRef(tracks);
@@ -198,7 +207,7 @@ const useClipController = (
             stateRef.current = step.state;
             if (step.stopAudio) releaseElement();
             if (step.pauseMain) {
-                pausedSongRef.current = usePlayerStore.getState().getCurrentSong()?._uniqueId;
+                pausedSongRef.current = playingNow();
                 enginePausedRef.current = whenEnginePaused(ENGINE_PAUSE_CAP_MS);
                 notePauseRequest();
                 usePlayerStore.getState().mediaPause();
@@ -209,7 +218,7 @@ const useClipController = (
                     { songId: pausedSongRef.current },
                     {
                         remote: isRemoteSessionActive(),
-                        songId: player.getCurrentSong()?._uniqueId,
+                        songId: playingNow(),
                         status: player.player.status,
                     },
                 );

@@ -237,11 +237,26 @@ export const nextClipState = (state: ClipState, event: ClipEvent): ClipStep => {
 /**
  * Review Q1: whether the clip may give the music back. Only to the player it paused, as it left it:
  * still paused (not stopped by the user, a media key, the queue ending or another device clearing
- * it), on the same queue entry (`_uniqueId`; Next, Previous or a queue edit while paused move it),
- * and with no other device holding the session.
+ * it), on the same queue entry (`_uniqueId`; Next, Previous or a queue edit while paused move it) or
+ * the same radio stream (`playingIdentity`), and with no other device holding the session.
  */
 export const resumeAllowed = (
     paused: { songId: string | undefined },
     now: { remote: boolean; songId: string | undefined; status: string },
 ): boolean =>
     !now.remote && now.status === 'paused' && !!paused.songId && now.songId === paused.songId;
+
+/**
+ * Review R2: what the main player is playing, for `resumeAllowed`'s snapshot. While internet radio is
+ * active that is its stream (radio plays with the queue left alone, often empty), else the queue
+ * entry. Undefined when neither is there.
+ */
+export const playingIdentity = (now: {
+    radioStreamUrl: null | string | undefined;
+    songId: string | undefined;
+}): string | undefined =>
+    now.radioStreamUrl
+        ? `radio:${now.radioStreamUrl}`
+        : now.songId
+          ? `queue:${now.songId}`
+          : undefined;

@@ -57,18 +57,32 @@ test('a body that ends cleanly short of its Content-Length arrived in part', asy
     assert.deepEqual(await readClipAudio(res), { ok: false, status: 200, truncated: true });
 });
 
-test('a declared body over the cap is refused before it is read', async () => {
+// A stream that ends (so a missing cap fails the deep-equal rather than hanging, review R1), lazily
+// (`highWaterMark: 0`, so nothing is pulled unless the body is read), and a timeout as a backstop.
+test('a declared body over the cap is refused before it is read', { timeout: 5000 }, async () => {
     let pulled = false;
-    const body = new ReadableStream<Uint8Array>({
-        pull() {
-            pulled = true;
+    const body = new ReadableStream<Uint8Array>(
+        {
+            pull(controller) {
+                pulled = true;
+                controller.enqueue(bytes(10));
+                controller.close();
+            },
         },
-    });
+        { highWaterMark: 0 },
+    );
     const res = new Response(body, {
         headers: { ...mpeg, 'content-length': String(CLIP_MAX_BYTES + 1) },
     });
     assert.deepEqual(await readClipAudio(res), { ok: false, status: 200, tooLarge: true });
     assert.equal(pulled, false);
+});
+
+test('a 200 with no body is the server not answering, status 0 (review R3)', async () => {
+    assert.deepEqual(await readClipAudio(new Response(null, { status: 200 })), {
+        ok: false,
+        status: 0,
+    });
 });
 
 test('an undeclared body that grows over the cap is cut while it is read', async () => {

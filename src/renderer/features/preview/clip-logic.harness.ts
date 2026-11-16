@@ -4,6 +4,7 @@ import test from 'node:test';
 
 import type { LbBotClip, LbBotClipAudio, LbBotResult } from '../../../shared/types/lbbot-types.ts';
 
+import { readClipAudio } from '../../../shared/utils/clip-audio-read.ts';
 import {
     CLIP_IDLE,
     clipOffered,
@@ -13,6 +14,7 @@ import {
     durationMsOf,
     findOutcome,
     nextClipState,
+    playingIdentity,
     resumeAllowed,
 } from './clip-logic.ts';
 
@@ -594,4 +596,77 @@ test('Q4: both engines signal the end of their fade (Ruling 5)', () => {
         );
         assert.match(effect.slice(0, 200), /noteEnginePaused\(\)/, engine);
     }
+});
+
+// ---------------------------------------------------------------------------
+// Residual fix (review R2, R3; ledger Ruling 17)
+// ---------------------------------------------------------------------------
+
+/** R2: internet radio plays with the queue left alone (often empty): its stream is what was paused. */
+const radioNow = (streamUrl: null | string, songId?: string) =>
+    playingIdentity({ radioStreamUrl: streamUrl, songId });
+
+test('playingIdentity: the radio stream while radio is active, else the queue entry', () => {
+    assert.equal(radioNow('http://radio.example/a'), 'radio:http://radio.example/a');
+    assert.equal(radioNow('http://radio.example/a', 'q-1'), 'radio:http://radio.example/a');
+    assert.equal(radioNow(null, 'q-1'), 'queue:q-1');
+    assert.equal(radioNow(null), undefined);
+});
+
+const onRadio = { songId: radioNow('http://radio.example/a') };
+
+test('R2: radio on an empty queue, still paused on the same stream, resumes', () => {
+    assert.equal(
+        resumeAllowed(onRadio, {
+            remote: false,
+            songId: radioNow('http://radio.example/a'),
+            status: 'paused',
+        }),
+        true,
+    );
+});
+
+test('R2: another stream, radio stopped, or a remote: no resume', () => {
+    assert.equal(
+        resumeAllowed(onRadio, {
+            remote: false,
+            songId: radioNow('http://radio.example/b'),
+            status: 'paused',
+        }),
+        false,
+        'another station',
+    );
+    assert.equal(
+        resumeAllowed(onRadio, { remote: false, songId: radioNow(null), status: 'stopped' }),
+        false,
+        'radio stopped, nothing current',
+    );
+    assert.equal(
+        resumeAllowed(onRadio, { remote: false, songId: radioNow(null, 'q-1'), status: 'paused' }),
+        false,
+        'radio stopped, the queue handed back paused',
+    );
+    assert.equal(
+        resumeAllowed(onRadio, {
+            remote: false,
+            songId: radioNow('http://radio.example/a'),
+            status: 'stopped',
+        }),
+        false,
+        'stopped on the same stream',
+    );
+    assert.equal(
+        resumeAllowed(onRadio, {
+            remote: true,
+            songId: radioNow('http://radio.example/a'),
+            status: 'paused',
+        }),
+        false,
+        'another device took over',
+    );
+});
+
+test('R3: a 200 with no body leaves the row saying "Couldn\'t check for a clip"', async () => {
+    const audio = await readClipAudio(new Response(null, { status: 200 }));
+    assert.equal(clipOutcome(found, audio), 'couldNotCheck');
 });
