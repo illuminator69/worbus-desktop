@@ -62,9 +62,10 @@ export const durationMsOf = (track: { durationSeconds?: number }): number | unde
 };
 
 /**
- * Ruling 8: with no Content-Length to check the bytes against, a clip whose decoded length is under 80 %
- * of the find's `seconds` arrived in part (a truncated MP3 plays its first second and ends cleanly).
- * An unknown length (NaN, Infinity) or a find without `seconds` is not judged.
+ * Ruling 8: a clip whose decoded length is under 80 % of the find's `seconds` (lb-bot says 30) arrived
+ * in part - a truncated MP3 plays its first second and ends cleanly. Checked on every clip: the hub's
+ * Content-Length is that of the body it buffered, so it cannot show a cut before the hub. An unknown
+ * length (NaN, Infinity) or a find without `seconds` is not judged.
  */
 export const clipTooShort = (loadedSeconds: number, findSeconds: number): boolean =>
     findSeconds > 0 && Number.isFinite(loadedSeconds) && loadedSeconds < 0.8 * findSeconds;

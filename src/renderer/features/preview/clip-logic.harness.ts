@@ -341,7 +341,7 @@ test('a stop with nothing playing does nothing', () => {
     assert.equal(main.state, CLIP_IDLE);
 });
 
-test("clipTooShort (Ruling 8, no Content-Length): under 80 % of the find's seconds", () => {
+test("clipTooShort (Ruling 8): under 80 % of the find's seconds", () => {
     assert.equal(clipTooShort(1.0, 30), true, 'the first 16 KB plays a second');
     assert.equal(clipTooShort(23.9, 30), true);
     assert.equal(clipTooShort(24, 30), false);

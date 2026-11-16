@@ -437,9 +437,6 @@ export interface LbBotClip {
  */
 export interface LbBotClipAudio {
     bytes?: Uint8Array;
-    /** The body matched the Content-Length the hub sent. False or absent: none was sent, so the
-     *  renderer checks the decoded length against the find's `seconds` instead (Ruling 8). */
-    lengthChecked?: boolean;
     mime?: string;
     ok: boolean;
     status: number;

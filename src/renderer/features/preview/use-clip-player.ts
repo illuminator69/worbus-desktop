@@ -237,8 +237,10 @@ const useClipController = (tracks: ClipTrack[]): ClipPlayer => {
             dispatch({ token, type: 'decodeFailed' });
         });
         on('loadedmetadata', () => {
-            // Ruling 8: with no Content-Length checked in main, the decoded length is the check.
-            if (!audio.lengthChecked && clipTooShort(el.duration, findSeconds)) {
+            // Ruling 8, on every clip: main checks the bytes against the hub's Content-Length, but the
+            // hub computes that from the body it buffered, so a clip cut short before the hub arrives
+            // whole-looking. The decoded length against the find's 30 s catches both.
+            if (clipTooShort(el.duration, findSeconds)) {
                 logger.warn('Clip shorter than its find says', {
                     duration: el.duration,
                     findSeconds,

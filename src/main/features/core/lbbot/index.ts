@@ -1754,7 +1754,6 @@ ipcMain.handle(
         }
         return {
             bytes,
-            lengthChecked: expected !== null,
             mime: (res.headers.get('content-type') ?? '').split(';')[0].trim() || 'audio/mpeg',
             ok: true,
             status: res.status,
