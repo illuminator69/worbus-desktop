@@ -5,6 +5,7 @@ import type {
     LbBotAlbumState,
     LbBotAlbumStateQuery,
     LbBotArtistCandidate,
+    LbBotArtistPopularity,
     LbBotArtistScan,
     LbBotBrowse,
     LbBotBrowseAlbum,
@@ -34,6 +35,7 @@ import type {
     LbBotIndexPage,
     LbBotIndexStart,
     LbBotLinkKind,
+    LbBotListenBrainzChart,
     LbBotListeningState,
     LbBotListeningStatus,
     LbBotListeningSummary,
@@ -49,6 +51,7 @@ import type {
     LbBotOverrideList,
     LbBotOverrideRemoved,
     LbBotOverrideSet,
+    LbBotPlaylistsMissing,
     LbBotPreview,
     LbBotRecent,
     LbBotRecentRow,
@@ -83,6 +86,11 @@ import { BrowserWindow, ipcMain, Notification } from 'electron';
 import { getHubConfig, hubAuth } from '../hub';
 import { albumSourcesParams } from './album-sources-params';
 import { indexArtistBody } from './index-artist-body';
+import {
+    toArtistPopularity,
+    toListenBrainzChart,
+    toPlaylistsMissing,
+} from './listenbrainz-reads-body';
 
 import { getMainWindow } from '/@/main/index';
 import { toFindIt } from '/@/shared/utils/find-it';
@@ -2568,6 +2576,43 @@ ipcMain.handle(
                 limit: String(args?.limit ?? 20),
             }),
         ),
+);
+
+// Discovery stage 2: three ListenBrainz reads, fail-soft like the album shelf above (null hides
+// the surface). The bodies are allow-listed in `listenbrainz-reads-body.ts`.
+
+// How much ListenBrainz's users play each of an artist's release groups. lb-bot marks `popular`;
+// an artist ListenBrainz does not know answers `known: false`, which is an answer, not a failure.
+ipcMain.handle(
+    'lbbot-artist-popularity',
+    async (_event, args: { mbid?: string }): Promise<LbBotArtistPopularity | null> => {
+        if (!args?.mbid) return null;
+        return toArtistPopularity(await get('/lb/artist/popularity', { mbid: args.mbid }));
+    },
+);
+
+// ListenBrainz's sitewide chart, ownership-marked by release-group id. `ready: false` while
+// ListenBrainz computes the range.
+ipcMain.handle(
+    'lbbot-lb-chart',
+    async (
+        _event,
+        args: { limit?: number; range?: string },
+    ): Promise<LbBotListenBrainzChart | null> =>
+        toListenBrainzChart(
+            await get('/lb/charts/listenbrainz', {
+                limit: String(args?.limit ?? 20),
+                range: args?.range || 'week',
+            }),
+        ),
+);
+
+// The albums the weekly playlists name that the library lacks: the primary user's (lb-bot answers
+// anyone else 403 `primary_only`, which `request` already passes on as a refusal).
+ipcMain.handle(
+    'lbbot-playlists-missing',
+    async (): Promise<LbBotPlaylistsMissing | null> =>
+        toPlaylistsMissing(await get('/lb/playlists/missing')),
 );
 
 // The genre ids the two feeds above accept. Its own route rather than a table

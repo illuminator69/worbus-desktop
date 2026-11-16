@@ -5,6 +5,7 @@ import type {
     LbBotAlbumState,
     LbBotAlbumStateQuery,
     LbBotArtistCandidate,
+    LbBotArtistPopularity,
     LbBotBrowse,
     LbBotCover,
     LbBotDeezerGenres,
@@ -19,6 +20,7 @@ import type {
     LbBotIndexKeys,
     LbBotIndexPage,
     LbBotIndexStart,
+    LbBotListenBrainzChart,
     LbBotListeningStatus,
     LbBotListeningSummary,
     LbBotMergeJob,
@@ -28,6 +30,7 @@ import type {
     LbBotOverrideList,
     LbBotOverrideRemoved,
     LbBotOverrideSet,
+    LbBotPlaylistsMissing,
     LbBotPreview,
     LbBotRecent,
     LbBotReleaseDetail,
@@ -373,6 +376,19 @@ const deezerEditorial = (limit?: number, genre?: string): Promise<LbBotBrowse | 
 const deezerGenres = (): Promise<LbBotDeezerGenres | null> =>
     ipcRenderer.invoke('lbbot-deezer-genres');
 
+/** Discovery stage 2: ListenBrainz's plays per release group of an artist (by MBID), each row
+ *  marked `popular` by lb-bot. Null when we could not ask. */
+const artistPopularity = (mbid: string): Promise<LbBotArtistPopularity | null> =>
+    ipcRenderer.invoke('lbbot-artist-popularity', { mbid });
+
+/** ListenBrainz's sitewide chart for a week, month or year, ownership-marked by id. */
+const listenBrainzChart = (range = 'week', limit = 20): Promise<LbBotListenBrainzChart | null> =>
+    ipcRenderer.invoke('lbbot-lb-chart', { limit, range });
+
+/** The albums the weekly playlists name that the library lacks (the primary user only). */
+const playlistsMissing = (): Promise<LbBotPlaylistsMissing | null> =>
+    ipcRenderer.invoke('lbbot-playlists-missing');
+
 /** Deezer as a third similarity source. Same answer shape as `artistSimilar`
  *  on purpose — it marks ownership identically, so the two rows share one
  *  renderer and cannot drift apart. */
@@ -430,6 +446,7 @@ export const lbBot = {
     albumTracklist,
     allowMp3,
     artistLookup,
+    artistPopularity,
     artistRelated,
     artistSearch,
     artistSimilar,
@@ -453,6 +470,7 @@ export const lbBot = {
     indexChanges,
     indexKeys,
     indexRelease,
+    listenBrainzChart,
     listeningRecent,
     listeningStatus,
     listeningSummary,
@@ -470,6 +488,7 @@ export const lbBot = {
     overrideRemove,
     overrides,
     overrideSet,
+    playlistsMissing,
     resolveLink,
     status,
     wishlist,

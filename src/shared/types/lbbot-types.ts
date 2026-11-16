@@ -355,6 +355,19 @@ export interface LbBotArtistCandidate {
     type: string;
 }
 
+/**
+ * `GET /lb/artist/popularity?mbid=`: how much ListenBrainz's users play each of an artist's
+ * release groups, in ListenBrainz's order. `known: false` is an artist ListenBrainz does not know
+ * (its 401), an answer like any other: no rows, no sort, no label.
+ */
+export interface LbBotArtistPopularity {
+    albums: LbBotPopularityAlbum[];
+    /** Unix seconds lb-bot fetched it. */
+    fetchedAt: number;
+    known: boolean;
+    mbid: string;
+}
+
 export interface LbBotBrowse {
     albums: LbBotBrowseAlbum[];
     artists: LbBotBrowseArtist[];
@@ -846,6 +859,39 @@ export interface LbBotIndexStart {
  */
 export type LbBotLinkKind = 'album' | 'artist' | 'track' | 'unknown';
 
+/**
+ * `GET /lb/charts/listenbrainz?range=&limit=`: ListenBrainz's sitewide most played release groups
+ * and artists. `ready: false` (lists empty) while ListenBrainz computes the range.
+ */
+export interface LbBotListenBrainzChart {
+    albums: LbBotListenBrainzChartAlbum[];
+    artists: LbBotListenBrainzChartArtist[];
+    fetchedAt: number;
+    range: string;
+    ready: boolean;
+}
+
+export interface LbBotListenBrainzChartAlbum {
+    artist: string;
+    artistMbids: string[];
+    coverUrl: string;
+    plays: number;
+    /** Navidrome album id, when the library holds the release group; may be empty on an owned row. */
+    releaseAlbumId: string;
+    /** The index holds the release group in any state but missing (by id, never by name). */
+    releaseOwned: boolean;
+    rgid: string;
+    title: string;
+}
+
+export interface LbBotListenBrainzChartArtist {
+    artistId: string;
+    mbid: string;
+    name: string;
+    owned: boolean;
+    plays: number;
+}
+
 /** A rolling period, or one calendar year as its four digits ("2026"): lb-bot answers a year over
  *  `[1 January, 1 January of the next year)` in the caller's zone (discovery stage 1). */
 export type LbBotListeningPeriod = '7d' | '30d' | '90d' | '365d' | 'all' | `${number}`;
@@ -1093,6 +1139,47 @@ export interface LbBotOverrideSet {
     mbid: string;
     name: string;
     taskId: string;
+}
+
+export interface LbBotPlaylistMissingAlbum {
+    album: string;
+    artist: string;
+    coverUrl: string;
+    groupId: string;
+    missingCount: number;
+    /** The playlists that named the album. */
+    playlists: string[];
+    rgid: string;
+    total: number;
+}
+
+/**
+ * `GET /lb/playlists/missing` (the primary user only): the albums the ListenBrainz weekly playlists
+ * name that the library lacks. `scannedAt: null` is "no scan yet".
+ */
+export interface LbBotPlaylistsMissing {
+    albums: LbBotPlaylistMissingAlbum[];
+    /** Tracks the playlists name outside any album group: a count, not tiles. */
+    looseTracks: number;
+    /** Groups scanned before lb-bot recorded their release group, listed after the next scan. */
+    pendingRescan: number;
+    /** Unix seconds of the last playlist scan, null before one. */
+    scannedAt: null | number;
+}
+
+/** One release group of {@link LbBotArtistPopularity}. */
+export interface LbBotPopularityAlbum {
+    listeners: number;
+    plays: number;
+    /**
+     * lb-bot's mark: among the three highest `plays` of type Album with no secondary type (by
+     * ListenBrainz's types and lb-bot's index). Read, never recomputed here.
+     */
+    popular: boolean;
+    rgid: string;
+    secondaryTypes: string[];
+    /** The release group's primary type, as ListenBrainz names it ("Album", "Single"). */
+    type: string;
 }
 
 export interface LbBotPreview {

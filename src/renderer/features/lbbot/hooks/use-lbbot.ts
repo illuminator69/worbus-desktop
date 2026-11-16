@@ -5,6 +5,7 @@ import type {
     LbBotAlbumOverrideRow,
     LbBotAlbumState,
     LbBotArtistCandidate,
+    LbBotArtistPopularity,
     LbBotBrowse,
     LbBotCover,
     LbBotDeezerGenres,
@@ -16,6 +17,7 @@ import type {
     LbBotGap,
     LbBotGapAction,
     LbBotGapSource,
+    LbBotListenBrainzChart,
     LbBotListeningPeriod,
     LbBotListeningStatus,
     LbBotListeningSummary,
@@ -25,6 +27,7 @@ import type {
     LbBotMeta,
     LbBotOverrideRemoved,
     LbBotOverrideSet,
+    LbBotPlaylistsMissing,
     LbBotPreview,
     LbBotRecent,
     LbBotRelease,
@@ -343,11 +346,15 @@ const LB_OWNERSHIP_KINDS = new Set([
     'artist-similar',
     'discography',
     'fresh-releases',
+    // Discovery stage 2: the ListenBrainz chart marks ownership by release-group id, and the
+    // weekly playlists' missing albums leave the list when one lands.
+    'lb-chart',
     // I-006: listening rows carry `owned` / album ids, and an unowned-album tile
     // must not keep offering a download once the library holds the record.
     'listening-recent',
     'listening-summary',
     'listening-unowned',
+    'playlists-missing',
     'wishlist',
 ]);
 
@@ -3275,6 +3282,76 @@ export const useLbBotDeezerGenres = () => {
     return useShownWithHub(query);
 };
 
+// ---------------------------------------------------------------------------
+// Discovery stage 2: three ListenBrainz reads
+// ---------------------------------------------------------------------------
+
+/**
+ * ListenBrainz's plays for an artist's release groups (I-005), keyed by the artist MBID. Absent
+ * (no MBID, an older hub or lb-bot, ListenBrainz down) the page keeps today's order, offers no
+ * sort and labels nothing; `known: false` (an artist ListenBrainz does not know) does the same.
+ * The Deezer rows' staleness: lb-bot keeps the answer a day and the hub an hour.
+ */
+export const useLbBotArtistPopularity = (mbid?: null | string) => {
+    const available = useLbBotAvailable();
+    const supported = useHubSupports('GET /lb/artist/popularity');
+    const query = useQuery<LbBotArtistPopularity | null>({
+        enabled: !!lbBot && available && supported && !!mbid,
+        gcTime: 60 * 60 * 1000,
+        queryFn: () => lbBot!.artistPopularity(mbid!),
+        queryKey: ['lbbot', 'artist-popularity', mbid],
+        refetchOnWindowFocus: false,
+        staleTime: 60 * 60 * 1000,
+    });
+    return useShownWithHub(query);
+};
+
+/**
+ * ListenBrainz's sitewide chart (I-004), the `lb-charts` Discover row. An answer that is not
+ * ready yet (ListenBrainz computing the range, `ready: false`) is stale at once, so the next
+ * mount asks again; a ready one keeps the Deezer rows' hour.
+ */
+export const useLbBotListenBrainzChart = (
+    range: 'month' | 'week' | 'year' = 'week',
+    limit = 20,
+) => {
+    const available = useLbBotAvailable();
+    const supported = useHubSupports('GET /lb/charts/listenbrainz');
+    const query = useQuery<LbBotListenBrainzChart | null>({
+        enabled: !!lbBot && available && supported,
+        gcTime: 60 * 60 * 1000,
+        queryFn: () => lbBot!.listenBrainzChart(range, limit),
+        queryKey: ['lbbot', 'lb-chart', range, limit],
+        refetchOnWindowFocus: false,
+        staleTime: (q) => (q.state.data?.ready === false ? 0 : 60 * 60 * 1000),
+    });
+    return useShownWithHub(query);
+};
+
+const PLAYLISTS_MISSING_KEY = ['lbbot', 'playlists-missing'] as const;
+
+/**
+ * The albums the ListenBrainz weekly playlists name that the library lacks (I-055), the
+ * `weekly-missing` Discover row. The primary user's only (lb-bot reads one ListenBrainz account):
+ * gated on the listening role as My Listening is, so nobody else asks and is refused.
+ */
+export const useLbBotPlaylistsMissing = () => {
+    const available = useLbBotAvailable();
+    const supported = useHubSupports('GET /lb/playlists/missing');
+    const primary = allows(useHubRoles(), 'listening');
+    const query = useQuery<LbBotPlaylistsMissing | null>({
+        enabled: !!lbBot && available && supported && primary,
+        gcTime: 60 * 60 * 1000,
+        queryFn: () => lbBot!.playlistsMissing(),
+        queryKey: [...PLAYLISTS_MISSING_KEY],
+        refetchOnWindowFocus: false,
+        staleTime: 60 * 60 * 1000,
+    });
+    const shown = useShownWithHub(query);
+    // A demotion keeps the last answer in the cache; it is not this user's to see.
+    return primary ? shown : ({ ...shown, data: undefined } as typeof shown);
+};
+
 /**
  * Where a Deezer browse tile should open.
  *
@@ -3772,6 +3849,9 @@ export const useLbBotActivity = () => {
 export const invalidateNeedYouReads = (): void => {
     void queryClient.invalidateQueries({ exact: true, queryKey: [...ACTIVITY_KEY] });
     void queryClient.invalidateQueries({ exact: true, queryKey: [...ATTENTION_KEY] });
+    // The hub drops `/lb/playlists/missing` on the same frames (LB_ATTENTION_ROUTES): a fill that
+    // settles can take an album off the weekly row.
+    void queryClient.invalidateQueries({ exact: true, queryKey: [...PLAYLISTS_MISSING_KEY] });
 };
 
 export const useLbBotWishlist = () => {
