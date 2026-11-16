@@ -2,7 +2,11 @@ import { Fragment, Suspense, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, Link, Navigate, useParams, useSearchParams } from 'react-router';
 
-import { albumPageOffer, albumPageState } from '/@/renderer/features/discography/album-page-state';
+import {
+    albumPageOffer,
+    albumPageState,
+    wishlistControl,
+} from '/@/renderer/features/discography/album-page-state';
 import { AlbumRequestBox } from '/@/renderer/features/lbbot/components/album-request-box';
 import { NotOwnedAlbum } from '/@/renderer/features/lbbot/components/not-owned-album';
 import ghostStyles from '/@/renderer/features/lbbot/components/not-owned-album.module.css';
@@ -18,6 +22,8 @@ import {
     useLbBotAvailable,
     useLbBotDiscography,
     useLbBotDownloadsShown,
+    useLbBotWishlist,
+    useWishlistWho,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { Fold } from '/@/renderer/features/motion/fold';
 import { ForkDetailPage } from '/@/renderer/features/shared/components/fork-detail-page';
@@ -140,7 +146,28 @@ const LbBotExternalAlbumRoute = () => {
     });
     // Worbus P1: with downloading off the page offers the wishlist and one plain line, never Find
     // sources, the request box or its quality picker (and so never a slskd search).
-    const offer = albumPageOffer(state, useLbBotDownloadsShown());
+    // Non-admin asks (B-408's desktop half): a non-admin on a server that gets albums is told only
+    // an admin can, never that the server is not set up for it.
+    const who = useWishlistWho();
+    const offer = albumPageOffer(state, useLbBotDownloadsShown(), who);
+    const wishlist = useLbBotWishlist().data;
+    const control = wishlistControl(
+        wishlist?.entries.find((entry) => entry.rgid === rgid),
+        {
+            admin: who.admin,
+            asksNeedApproval: wishlist?.asksNeedApproval ?? false,
+            downloadsOn: who.modeShown,
+        },
+    );
+    // One line under the buttons: where this person's ask stands when there is one to say, else
+    // why there is no Find sources.
+    const offerLine = control.sentence
+        ? t(control.sentence)
+        : offer === 'adminOnly'
+          ? t('naviConnect.asks.adminOnly')
+          : offer === 'wishlistOnly'
+            ? t('naviConnect.albumPage.downloadsOff')
+            : '';
     // The request box mounts the first time this album's page offers sources and then stays, so
     // downloading turning off mid-search folds it closed instead of dropping it (About and the
     // tracklist ease up rather than jump). A page opened while off never mounts it: no read runs
@@ -218,17 +245,34 @@ const LbBotExternalAlbumRoute = () => {
                                             : t('naviConnect.albumPage.findSources')}
                                     </Button>
                                 )}
-                                <WishlistButton artist={artistName} rgid={rgid} title={title} />
+                                <WishlistButton
+                                    artist={artistName}
+                                    control={control}
+                                    rgid={rgid}
+                                    title={title}
+                                />
                             </Group>
-                            <Fold name="downloads-off" open={offer === 'wishlistOnly'}>
-                                <Text
-                                    className={ghostStyles.offLine}
-                                    data-downloads-off=""
-                                    isMuted
-                                    size="sm"
-                                >
-                                    {t('naviConnect.albumPage.downloadsOff')}
-                                </Text>
+                            <Fold name="downloads-off" open={!!offerLine || !!control.note}>
+                                {offerLine && (
+                                    <Text
+                                        className={ghostStyles.offLine}
+                                        data-downloads-off={offer}
+                                        isMuted
+                                        size="sm"
+                                    >
+                                        {offerLine}
+                                    </Text>
+                                )}
+                                {/* An admin's decline note, verbatim (the asker's own row only). */}
+                                {control.note && (
+                                    <Text
+                                        className={ghostStyles.offLine}
+                                        data-ask-note=""
+                                        size="sm"
+                                    >
+                                        {control.note}
+                                    </Text>
+                                )}
                             </Fold>
                         </div>
                     )}

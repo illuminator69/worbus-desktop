@@ -1938,6 +1938,18 @@
             "releasesFromMusicBrainz_other": "{{count}} releases, from MusicBrainz",
             "similar": "Similar artists"
         },
+        "asks": {
+            "adminOnly": "Only an admin of this server can get albums.",
+            "approve": "Approve",
+            "ask": "Ask for this album",
+            "asked": "Asked. An admin of this server decides.",
+            "askedButton": "Asked",
+            "askedFor": "Asked for",
+            "decline": "Decline",
+            "declined": "Declined",
+            "wanted": "On the list. The server is looking for it.",
+            "withdraw": "Withdraw"
+        },
         "audioMuse": {
             "token": "AudioMuse access token",
             "token_description": "Only needed without a Worbus Server, which holds this itself.",

@@ -40,6 +40,7 @@ import type {
     LbBotTracklist,
     LbBotUnowned,
     LbBotWishlist,
+    LbBotWishlistWrite,
 } from '/@/shared/types/lbbot-types';
 import type { LbBotActivityRequest } from '/@/shared/utils/lbbot-activity';
 import type { LbBotAttentionAlbum, LbBotAttentionFolder } from '/@/shared/utils/lbbot-attention';
@@ -3789,42 +3790,80 @@ export const useLbBotWishlist = () => {
 };
 
 /**
- * Add to / remove from the wishlist, invalidating the list either way.
+ * Non-admin asks (2026-11-15): who is adding to the wishlist - lb-bot's admin flag (`hub.store.user`;
+ * an older hub that names nobody reads as admin, today's words) - and whether the server gets
+ * albums at all (the mode alone: `useLbBotDownloadsShown` also folds in the role, so it is false for
+ * every non-admin).
+ */
+export const useWishlistWho = (): { admin: boolean; modeShown: boolean } => ({
+    admin: allows(useHubRoles(), 'downloads'),
+    modeShown: downloadsShown(useLbBotModeValue()),
+});
+
+/**
+ * Add to / remove from the wishlist, and (an admin) decide an ask, then re-read the list.
  *
- * The add is offered on exactly one thing: a fill that failed `no_source`.
- * Everything else either retries usefully or needs fixing in lb-bot, and
- * offering a wishlist button there would be a second dead end wearing a
- * different label.
+ * The add is offered on a fill that failed `no_source`, and on a not-owned album's page.
+ * Everything else either retries usefully or needs fixing in lb-bot, and offering a wishlist button
+ * there would be a second dead end wearing a different label.
+ *
+ * Non-admin asks: a write answers the caller's own list after it, which is put in place at once
+ * (the control shows "Asked" without first going back to "Ask for this album" while the re-read is
+ * out); the re-read follows for the envelope. A refusal changes nothing and says lb-bot's sentence
+ * (`asks_limit`: the limit's words; `not_yours`; a 503 means try again).
  */
 export const useWishlistActions = () => {
     const queryClient = useQueryClient();
 
-    const invalidate = useCallback(
-        () => queryClient.invalidateQueries({ queryKey: ['lbbot', 'wishlist'] }),
+    const settle = useCallback(
+        (result: LbBotResult<LbBotWishlistWrite>): boolean => {
+            if (!result.ok) {
+                toast.error({ message: result.error || 'lb-bot would not take that request.' });
+                return false;
+            }
+            const entries = result.data?.entries;
+            if (entries) {
+                queryClient.setQueryData<LbBotWishlist>(['lbbot', 'wishlist'], (previous) =>
+                    previous ? { ...previous, entries } : previous,
+                );
+            }
+            void queryClient.invalidateQueries({ queryKey: ['lbbot', 'wishlist'] });
+            // To fix counts the asks (`/lb/attention`'s `counts.asks`); an admin's read only.
+            void queryClient.invalidateQueries({ exact: true, queryKey: [...ATTENTION_KEY] });
+            return true;
+        },
         [queryClient],
     );
 
     const add = useCallback(
         async (args: { artist: string; rgid: string; title: string }): Promise<boolean> => {
             if (!lbBot) return false;
-            const result = await lbBot.wishlistAdd(args);
-            if (result.ok) void invalidate();
-            else toast.error({ message: result.error || 'lb-bot would not take that request.' });
-            return result.ok;
+            return settle(await lbBot.wishlistAdd(args));
         },
-        [invalidate],
+        [settle],
     );
 
     const remove = useCallback(
         async (rgid: string): Promise<boolean> => {
             if (!lbBot) return false;
-            const result = await lbBot.wishlistRemove(rgid);
-            if (result.ok) void invalidate();
-            else toast.error({ message: result.error || 'lb-bot would not take that request.' });
-            return result.ok;
+            return settle(await lbBot.wishlistRemove(rgid));
         },
-        [invalidate],
+        [settle],
     );
 
-    return { add, remove };
+    /** The answer, so the page can say whether it changed the row; null on a refusal. */
+    const decide = useCallback(
+        async (args: {
+            decision: 'approve' | 'decline';
+            note?: string;
+            rgid: string;
+        }): Promise<LbBotWishlistWrite | null> => {
+            if (!lbBot?.wishlistDecide) return null;
+            const result = await lbBot.wishlistDecide(args);
+            return settle(result) ? result.data : null;
+        },
+        [settle],
+    );
+
+    return { add, decide, remove };
 };
