@@ -87,6 +87,7 @@ import { albumSourcesParams } from './album-sources-params';
 import { indexArtistBody } from './index-artist-body';
 
 import { getMainWindow } from '/@/main/index';
+import { readClipAudio } from '/@/shared/utils/clip-audio-read';
 import { toFindIt } from '/@/shared/utils/find-it';
 import {
     activityRequests,
@@ -1687,8 +1688,6 @@ ipcMain.handle(
     },
 );
 
-/** A clip is about half a megabyte (30 s at 128 kbps); anything over this is not one. */
-const CLIP_MAX_BYTES = 2 * 1024 * 1024;
 /** The hub's own lb-bot timeout is 20 s; this side gives up just after it. */
 const CLIP_AUDIO_TIMEOUT_MS = 22_000;
 
@@ -1713,51 +1712,15 @@ ipcMain.handle(
             console.error(`[lbbot] GET /lb/clip/audio - ${String(error)}`);
             return { ok: false, status: 0 };
         }
-        if (!res.ok || !res.body) {
-            if (!res.ok) console.error(`[lbbot] GET /lb/clip/audio → ${res.status}`);
-            await res.body?.cancel().catch(() => undefined);
-            return { ok: false, status: res.status };
+        if (!res.ok) console.error(`[lbbot] GET /lb/clip/audio → ${res.status}`);
+        // The cap, the Content-Length check and a stalled body: `readClipAudio` (with a harness).
+        const out = await readClipAudio(res);
+        if (res.ok && !out.ok) {
+            console.error(
+                `[lbbot] GET /lb/clip/audio body - ${out.tooLarge ? 'too large' : out.truncated ? 'cut short' : 'stalled'}`,
+            );
         }
-        const declared = Number(res.headers.get('content-length'));
-        const expected = Number.isFinite(declared) && declared > 0 ? declared : null;
-        if (expected !== null && expected > CLIP_MAX_BYTES) {
-            await res.body.cancel().catch(() => undefined);
-            return { ok: false, status: res.status, tooLarge: true };
-        }
-        const chunks: Uint8Array[] = [];
-        let received = 0;
-        const reader = res.body.getReader();
-        try {
-            for (;;) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                received += value.byteLength;
-                if (received > CLIP_MAX_BYTES) {
-                    await reader.cancel().catch(() => undefined);
-                    return { ok: false, status: res.status, tooLarge: true };
-                }
-                chunks.push(value);
-            }
-        } catch (error) {
-            // The headers said 200 and the body broke off: a clip that arrived in part.
-            console.error(`[lbbot] GET /lb/clip/audio body - ${String(error)}`);
-            return { ok: false, status: res.status, truncated: true };
-        }
-        if (expected !== null && received < expected) {
-            return { ok: false, status: res.status, truncated: true };
-        }
-        const bytes = new Uint8Array(received);
-        let offset = 0;
-        for (const chunk of chunks) {
-            bytes.set(chunk, offset);
-            offset += chunk.byteLength;
-        }
-        return {
-            bytes,
-            mime: (res.headers.get('content-type') ?? '').split(';')[0].trim() || 'audio/mpeg',
-            ok: true,
-            status: res.status,
-        };
+        return out;
     },
 );
 

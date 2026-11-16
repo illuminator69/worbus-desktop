@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import type { LbBotClip, LbBotClipAudio, LbBotResult } from '../../../shared/types/lbbot-types.ts';
@@ -12,6 +13,7 @@ import {
     durationMsOf,
     findOutcome,
     nextClipState,
+    resumeAllowed,
 } from './clip-logic.ts';
 
 /**
@@ -505,4 +507,91 @@ test('Play clips while a single clip plays takes its pause over', () => {
     assert.equal(walk.resumeMain, false);
     assert.equal(walk.stopAudio, true);
     assert.equal(walk.state.pausedMain, true);
+});
+
+// ---------------------------------------------------------------------------
+// Fix round (review Q1, Q2, Q4)
+// ---------------------------------------------------------------------------
+
+/** Q1: the clip gives the music back only to the player it paused, as it left it. */
+const paused = { songId: 'q-7' };
+const still = { remote: false, songId: 'q-7', status: 'paused' };
+
+test('resumeAllowed: the same song, still paused here, nothing else active', () => {
+    assert.equal(resumeAllowed(paused, still), true);
+});
+
+test('resumeAllowed: the user or a media key pressed Stop during the clip', () => {
+    assert.equal(resumeAllowed(paused, { ...still, status: 'stopped' }), false);
+});
+
+test('resumeAllowed: another device cleared the queue (stopped, nothing current)', () => {
+    assert.equal(resumeAllowed(paused, { ...still, songId: undefined, status: 'stopped' }), false);
+});
+
+test('resumeAllowed: the queue ended', () => {
+    assert.equal(resumeAllowed(paused, { ...still, status: 'stopped' }), false);
+});
+
+test('resumeAllowed: Next or Previous while paused moved to another song', () => {
+    assert.equal(resumeAllowed(paused, { ...still, songId: 'q-8' }), false);
+    assert.equal(resumeAllowed(paused, { ...still, songId: 'q-6' }), false);
+});
+
+test('resumeAllowed: a queue edit while paused took the paused song away', () => {
+    assert.equal(resumeAllowed(paused, { ...still, songId: 'q-9' }), false);
+    assert.equal(resumeAllowed(paused, { ...still, songId: undefined }), false);
+});
+
+test('resumeAllowed: another device took the session over', () => {
+    assert.equal(resumeAllowed(paused, { ...still, remote: true }), false);
+});
+
+test('resumeAllowed: already playing again, or nothing was snapshotted', () => {
+    assert.equal(resumeAllowed(paused, { ...still, status: 'playing' }), false);
+    assert.equal(resumeAllowed({ songId: undefined }, { ...still, songId: undefined }), false);
+});
+
+test('Q2: reset on a new track list clears a row outcome', () => {
+    const first = nextClipState(CLIP_IDLE, tap(4));
+    const said = nextClipState(first.state, {
+        outcome: 'none',
+        token: first.state.token,
+        type: 'answer',
+    });
+    const step = nextClipState(said.state, { type: 'reset' });
+    assert.equal(step.state.phase, 'idle');
+    assert.equal(step.state.row, null);
+    assert.equal(step.resumeMain, false);
+    assert.equal(step.stopAudio, false);
+});
+
+test('Q2: reset during a clip or a walk stops it and gives the music back, once', () => {
+    const walk = nextClipState(CLIP_IDLE, playAll(5));
+    const playing = nextClipState(walk.state, { token: walk.state.token, type: 'started' });
+    const step = nextClipState(playing.state, { type: 'reset' });
+    assert.equal(step.state.phase, 'idle');
+    assert.equal(step.state.walk, null);
+    assert.equal(step.stopAudio, true);
+    assert.equal(step.resumeMain, true);
+    // A late answer of the old list's clip changes nothing.
+    const late = nextClipState(step.state, { token: walk.state.token, type: 'ended' });
+    assert.equal(late.state, step.state);
+});
+
+test('Q2: reset with nothing to clear does nothing', () => {
+    assert.equal(nextClipState(CLIP_IDLE, { type: 'reset' }).state, CLIP_IDLE);
+});
+
+test('Q4: both engines signal the end of their fade (Ruling 5)', () => {
+    for (const engine of ['web-player.tsx', 'mpv-player.tsx']) {
+        const source = readFileSync(
+            new URL(`../player/audio-player/${engine}`, import.meta.url),
+            'utf8',
+        );
+        const effect = source.slice(
+            source.indexOf('if (was && localPlayerStatus === PlayerStatus.PAUSED)'),
+        );
+        assert.match(effect.slice(0, 200), /noteEnginePaused\(\)/, engine);
+    }
 });

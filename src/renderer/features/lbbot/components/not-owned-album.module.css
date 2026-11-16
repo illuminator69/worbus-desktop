@@ -91,14 +91,41 @@
     color: var(--theme-colors-foreground-muted);
 }
 
-/* Clips: a row's outcome, a second line inside the 38 px row, so the list does not move. */
+/* Clips: the title and, on its own line after it, a row's outcome. The title keeps its place (same
+   start, same line, same height); only its room shrinks, and a long title still ellipsises. */
+.track-cell {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    min-width: 0;
+}
+
+.track-cell .track-title {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
 .clip-outcome {
-    display: block;
+    flex: 0 0 auto;
+    max-width: 55%;
     overflow: hidden;
     text-overflow: ellipsis;
     font-size: 12px;
-    line-height: 1.3;
     color: var(--theme-colors-foreground-muted);
+    white-space: nowrap;
+}
+
+/* Clips: the outcome said aloud, off screen. */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    white-space: nowrap;
+    border: 0;
+    clip-path: inset(50%);
 }
 
 .pickers {

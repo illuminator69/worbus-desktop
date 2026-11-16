@@ -9,7 +9,11 @@ import {
     usePreviewAvailable,
     useResolvePreview,
 } from '/@/renderer/features/preview/hooks/use-preview';
-import { useClipPlayer, useClipsOffered } from '/@/renderer/features/preview/use-clip-player';
+import {
+    useClipPlayer,
+    useClipProgress,
+    useClipsOffered,
+} from '/@/renderer/features/preview/use-clip-player';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Button } from '/@/shared/components/button/button';
 import { Icon } from '/@/shared/components/icon/icon';
@@ -125,7 +129,7 @@ const ClipButton = ({ row, title }: { row: number; title: string }) => {
     const { t } = useTranslation();
     const clips = useClipPlayer();
     if (!clips) return null;
-    const { phase, progress } = clips.state;
+    const { phase } = clips.state;
     const mine = clips.state.row === row;
     const active = mine && (phase === 'loading' || phase === 'playing');
     const glyph =
@@ -160,18 +164,7 @@ const ClipButton = ({ row, title }: { row: number; title: string }) => {
             variant="subtle"
         >
             <span className={styles.glyph}>
-                {mine && phase === 'playing' && (
-                    <svg aria-hidden className={styles.ring} viewBox="0 0 24 24">
-                        <circle className={styles.ringTrack} cx="12" cy="12" r="10.5" />
-                        <circle
-                            className={styles.ringArc}
-                            cx="12"
-                            cy="12"
-                            r="10.5"
-                            strokeDashoffset={RING * (1 - progress)}
-                        />
-                    </svg>
-                )}
+                {mine && phase === 'playing' && <ClipRing />}
                 <Icon animate={glyph === 'spinner' ? 'spin' : undefined} icon={glyph} size="sm" />
             </span>
         </ActionIcon>
@@ -180,6 +173,23 @@ const ClipButton = ({ row, title }: { row: number; title: string }) => {
 
 /** The ring's circumference (r = 10.5). */
 const RING = 2 * Math.PI * 10.5;
+
+/** The playing clip's ring: the only part of the page that follows the clip's progress (review Q5). */
+const ClipRing = () => {
+    const progress = useClipProgress();
+    return (
+        <svg aria-hidden className={styles.ring} viewBox="0 0 24 24">
+            <circle className={styles.ringTrack} cx="12" cy="12" r="10.5" />
+            <circle
+                className={styles.ringArc}
+                cx="12"
+                cy="12"
+                r="10.5"
+                strokeDashoffset={RING * (1 - progress)}
+            />
+        </svg>
+    );
+};
 
 /**
  * The album header's Play clips (design §4.1): every row's clip in order, skipping rows with none and

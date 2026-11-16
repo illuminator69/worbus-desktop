@@ -84,6 +84,8 @@ export const clipTooShort = (loadedSeconds: number, findSeconds: number): boolea
  * - `mainStarted`: the main player went PLAYING for a reason that is not the clip's (a media key, MPRIS,
  *   the player bar, a transfer here), or another device took the session: stop, resume nothing.
  * - `stop`: the user's stop, or leaving the page or the window.
+ * - `reset`: the track list changed (another edition, another album on the same route): stop as
+ *   `stop` does, and clear any row's outcome, since row n is now another track (review Q2).
  */
 export type ClipEvent =
     | { count: number; mainPlaying: boolean; type: 'playAll' }
@@ -94,6 +96,7 @@ export type ClipEvent =
     | { token: number; type: 'ended' }
     | { token: number; type: 'started' }
     | { type: 'mainStarted' }
+    | { type: 'reset' }
     | { type: 'stop' };
 
 export type ClipPhase = 'couldNotCheck' | 'failed' | 'idle' | 'loading' | 'none' | 'playing';
@@ -213,6 +216,10 @@ export const nextClipState = (state: ClipState, event: ClipEvent): ClipStep => {
         case 'progress':
             if (event.token !== state.token || state.phase !== 'playing') return step(state);
             return step({ ...state, progress: Math.min(1, Math.max(0, event.progress)) });
+        case 'reset':
+            if (isActive(state)) return finish(state, 'idle', true);
+            if (state.phase === 'idle' && state.row === null) return step(state);
+            return step({ ...state, phase: 'idle', progress: 0, row: null, walk: null });
         case 'started':
             if (event.token !== state.token || state.phase !== 'loading') return step(state);
             return step({ ...state, phase: 'playing', progress: 0 });
@@ -226,3 +233,15 @@ export const nextClipState = (state: ClipState, event: ClipEvent): ClipStep => {
             return begin(state, event.row, event.mainPlaying, null);
     }
 };
+
+/**
+ * Review Q1: whether the clip may give the music back. Only to the player it paused, as it left it:
+ * still paused (not stopped by the user, a media key, the queue ending or another device clearing
+ * it), on the same queue entry (`_uniqueId`; Next, Previous or a queue edit while paused move it),
+ * and with no other device holding the session.
+ */
+export const resumeAllowed = (
+    paused: { songId: string | undefined },
+    now: { remote: boolean; songId: string | undefined; status: string },
+): boolean =>
+    !now.remote && now.status === 'paused' && !!paused.songId && now.songId === paused.songId;

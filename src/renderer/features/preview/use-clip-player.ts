@@ -27,6 +27,7 @@ import {
     clipTooShort,
     findOutcome,
     nextClipState,
+    resumeAllowed,
 } from '/@/renderer/features/preview/clip-logic';
 import { usePreviewAvailable } from '/@/renderer/features/preview/hooks/use-preview';
 import { useHubStore, usePlayerStore, useSettingsStore } from '/@/renderer/store';
@@ -84,6 +85,8 @@ export interface ClipPlayer {
     play: (row: number) => void;
     /** Play clips: every row's clip in order; while it runs, Stop clips. */
     playAll: () => void;
+    /** The clip's state. Its `progress` is not kept current here (review Q5): read it with
+     *  `useClipProgress`, so only the playing row's ring re-renders as the clip plays. */
     state: ClipState;
     stop: () => void;
 }
@@ -93,18 +96,57 @@ const ClipPlayerContext = createContext<ClipPlayer | null>(null);
 /** The page's clip player, or null outside an album page that provides one. */
 export const useClipPlayer = (): ClipPlayer | null => useContext(ClipPlayerContext);
 
-/**
- * Whether this page's rows offer clips (design §4.2 MEANING): a clip player is provided, the
- * full-length preview is not there (it wins), the hub announces both clip routes, and no find in this
- * session has answered 404.
- */
-export const useClipsOffered = (): boolean => {
-    const provided = useClipPlayer() !== null;
+/** The playing clip's position, 0 to 1, apart from the page's clip state (review Q5). */
+interface ProgressStore {
+    get: () => number;
+    set: (value: number) => void;
+    subscribe: (listener: () => void) => () => void;
+}
+
+const createProgressStore = (): ProgressStore => {
+    let value = 0;
+    const listeners = new Set<() => void>();
+    return {
+        get: () => value,
+        set: (next) => {
+            if (next === value) return;
+            value = next;
+            for (const listener of listeners) listener();
+        },
+        subscribe: (listener) => {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+        },
+    };
+};
+
+const IDLE_PROGRESS = createProgressStore();
+const ClipProgressContext = createContext<ProgressStore>(IDLE_PROGRESS);
+
+/** The playing clip's progress (0 to 1). Only the playing row's ring reads it. */
+export const useClipProgress = (): number => {
+    const store = useContext(ClipProgressContext);
+    return useSyncExternalStore(store.subscribe, store.get);
+};
+
+/** The full-length preview is not there (it wins), the hub announces both clip routes, and no find in
+ *  this session has answered 404. */
+const useClipsAvailable = (): boolean => {
     const fullPreview = usePreviewAvailable();
     const findRoute = useHubAnnounces('GET /lb/clip');
     const audioRoute = useHubAnnounces('GET /lb/clip/audio');
     const none = useNoClipsHere();
-    return provided && clipOffered({ audioRoute, findRoute, fullPreview, noClipsHere: none });
+    return clipOffered({ audioRoute, findRoute, fullPreview, noClipsHere: none });
+};
+
+/**
+ * Whether this page's rows offer clips (design §4.2 MEANING): a clip player is provided and clips are
+ * available (`useClipsAvailable`).
+ */
+export const useClipsOffered = (): boolean => {
+    const provided = useClipPlayer() !== null;
+    const available = useClipsAvailable();
+    return provided && available;
 };
 
 /** This device is the active one and its own player is playing. */
@@ -119,8 +161,13 @@ interface ClipElement {
 
 const failedFind = (): LbBotResult<LbBotClip> => ({ data: null, error: '', ok: false, status: 0 });
 
-const useClipController = (tracks: ClipTrack[]): ClipPlayer => {
+const useClipController = (
+    tracks: ClipTrack[],
+): { player: ClipPlayer; progress: ProgressStore; reset: () => void } => {
     const [state, setState] = useState<ClipState>(CLIP_IDLE);
+    const [progress] = useState(createProgressStore);
+    /** The queue entry the clip paused (review Q1): the music comes back only to it. */
+    const pausedSongRef = useRef<string | undefined>(undefined);
     const stateRef = useRef<ClipState>(CLIP_IDLE);
     const tracksRef = useRef(tracks);
     tracksRef.current = tracks;
@@ -151,22 +198,33 @@ const useClipController = (tracks: ClipTrack[]): ClipPlayer => {
             stateRef.current = step.state;
             if (step.stopAudio) releaseElement();
             if (step.pauseMain) {
+                pausedSongRef.current = usePlayerStore.getState().getCurrentSong()?._uniqueId;
                 enginePausedRef.current = whenEnginePaused(ENGINE_PAUSE_CAP_MS);
                 notePauseRequest();
                 usePlayerStore.getState().mediaPause();
             }
-            if (
-                step.resumeMain &&
-                usePlayerStore.getState().player.status !== PlayerStatus.PLAYING &&
-                !isRemoteSessionActive()
-            ) {
-                notePlayRequest();
-                usePlayerStore.getState().mediaPlay();
+            if (step.resumeMain) {
+                const player = usePlayerStore.getState();
+                const allowed = resumeAllowed(
+                    { songId: pausedSongRef.current },
+                    {
+                        remote: isRemoteSessionActive(),
+                        songId: player.getCurrentSong()?._uniqueId,
+                        status: player.player.status,
+                    },
+                );
+                pausedSongRef.current = undefined;
+                if (allowed) {
+                    notePlayRequest();
+                    player.mediaPlay();
+                }
             }
-            setState(step.state);
+            progress.set(step.state.phase === 'playing' ? step.state.progress : 0);
+            // A progress tick moves only the ring (review Q5); the page's state is left alone.
+            if (event.type !== 'progress') setState(step.state);
             if (step.load) void loadRef.current(step.load.row, step.load.token);
         },
-        [releaseElement],
+        [releaseElement, progress],
     );
 
     loadRef.current = async (row: number, token: number) => {
@@ -319,6 +377,7 @@ const useClipController = (tracks: ClipTrack[]): ClipPlayer => {
         [dispatch],
     );
     const stop = useCallback(() => dispatch({ type: 'stop' }), [dispatch]);
+    const reset = useCallback(() => dispatch({ type: 'reset' }), [dispatch]);
 
     // Leaving (design §4.2 LIFECYCLE). The window minimized or hidden to the tray: main tells us
     // (Ruling 4), and the clip stops and gives the music back. The window closing for good unloads
@@ -331,15 +390,18 @@ const useClipController = (tracks: ClipTrack[]): ClipPlayer => {
     }, [releaseElement]);
 
     const count = tracks.length;
-    return useMemo(
+    const player = useMemo(
         () => ({ count, play, playAll, state, stop }),
         [count, play, playAll, state, stop],
     );
+    return { player, progress, reset };
 };
 
 /**
  * Provides the page's clip player. `tracks` is the track list in row order (a row is its index); a
- * different list (another edition) stops what plays, since its rows mean other tracks.
+ * different list (another edition, another album on the same route) resets it, since its rows mean
+ * other tracks (review Q2). Clips stopping being offered (the full-length preview arriving, the hub
+ * or lb-bot losing the routes) resets it too, or a playing clip would lose its controls (review Q9).
  */
 export const ClipPlayerProvider = ({
     children,
@@ -348,8 +410,15 @@ export const ClipPlayerProvider = ({
     children: ReactNode;
     tracks: ClipTrack[];
 }) => {
-    const player = useClipController(tracks);
-    const { stop } = player;
-    useEffect(() => stop, [stop, tracks]);
-    return createElement(ClipPlayerContext.Provider, { value: player }, children);
+    const { player, progress, reset } = useClipController(tracks);
+    useEffect(() => reset, [reset, tracks]);
+    const available = useClipsAvailable();
+    useEffect(() => {
+        if (!available) reset();
+    }, [available, reset]);
+    return createElement(
+        ClipPlayerContext.Provider,
+        { value: player },
+        createElement(ClipProgressContext.Provider, { value: progress }, children),
+    );
 };

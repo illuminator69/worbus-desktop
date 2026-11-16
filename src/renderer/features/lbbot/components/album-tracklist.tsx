@@ -69,7 +69,8 @@ export const AlbumTracklist = ({
     const { t } = useTranslation();
     const { releasesQuery, tracklistQuery, variant, variants } = request;
     const tracks = tracklistQuery.data?.tracks ?? [];
-    // Clips: the one row a clip's outcome is about says it under its title (the row keeps its height).
+    // Clips: the one row a clip's outcome is about says it after its title, on the title's own line, so
+    // the title never moves (review Q6), and the page's live region says it aloud (review Q7).
     const clips = useClipPlayer();
     const clipsOffered = useClipsOffered();
     const outcomeRow = clips?.state.row ?? null;
@@ -79,9 +80,15 @@ export const AlbumTracklist = ({
         clips?.state.phase === 'failed'
             ? t(`naviConnect.clips.${clips.state.phase}`)
             : '';
+    const outcomeTitle = outcomeRow === null ? '' : (tracks[outcomeRow]?.title ?? '');
+    const announced = outcome && outcomeTitle ? `${outcomeTitle}: ${outcome}` : '';
     return (
         <section data-album-tracklist="">
             <h2 className={styles.label}>{t('naviConnect.albumPage.tracklist')}</h2>
+            {/* Always mounted, so a screen reader hears each outcome as it changes (review Q7). */}
+            <div aria-live="polite" className={styles.visuallyHidden} data-clip-announce="">
+                {announced}
+            </div>
             <div className={styles.pickers}>
                 {releasesQuery.isLoading && <Skeleton height={30} />}
                 {!releasesQuery.isLoading && !releasesQuery.data && (
@@ -131,8 +138,8 @@ export const AlbumTracklist = ({
                             key={`${track.position}-${track.title}`}
                         >
                             <span className={styles.trackNumber}>{track.position}</span>
-                            <span className={styles.trackTitle}>
-                                {track.title}
+                            <span className={styles.trackCell}>
+                                <span className={styles.trackTitle}>{track.title}</span>
                                 {outcome && outcomeRow === index && (
                                     <span className={styles.clipOutcome} data-clip-outcome="">
                                         {outcome}
