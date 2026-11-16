@@ -3775,9 +3775,29 @@ export const invalidateNeedYouReads = (): void => {
     void queryClient.invalidateQueries({ exact: true, queryKey: [...ATTENTION_KEY] });
 };
 
+/**
+ * Non-admin asks: lb-bot's `wishlistChanged` notice (a `library` frame, PROTOCOL §15.1) - an ask, a
+ * decision or a withdrawal, on any device. The wishlist is re-read; an admin's To fix counts the
+ * asks, so its `/lb/attention` read is too (a non-admin has none: the read is admin only).
+ */
+export const invalidateWishlistReads = (): void => {
+    void queryClient.invalidateQueries({ queryKey: ['lbbot', 'wishlist'] });
+    void queryClient.invalidateQueries({ exact: true, queryKey: [...ATTENTION_KEY] });
+};
+
 export const useLbBotWishlist = () => {
     const available = useLbBotAvailable();
     const supported = useHubSupports('GET /lb/wishlist');
+    // Non-admin asks: an admin's answer names who asked and who decided. When this user's admin
+    // flag changes (a `user` frame) the answer read for the other role goes, not merely stale.
+    const admin = allows(useHubRoles(), 'downloads');
+    const readAs = useRef(admin);
+    useEffect(() => {
+        if (readAs.current === admin) return;
+        readAs.current = admin;
+        void queryClient.cancelQueries({ exact: true, queryKey: ['lbbot', 'wishlist'] });
+        queryClient.removeQueries({ exact: true, queryKey: ['lbbot', 'wishlist'] });
+    }, [admin]);
     const query = useQuery<LbBotWishlist>({
         enabled: !!lbBot && available && supported,
         gcTime: 5 * 60 * 1000,

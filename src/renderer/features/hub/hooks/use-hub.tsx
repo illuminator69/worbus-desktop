@@ -51,6 +51,7 @@ import {
     silentSignIn,
     upgradeFromToken,
 } from '/@/renderer/features/hub/utils/hub-signin-actions';
+import { libraryFrameAction } from '/@/renderer/features/hub/utils/library-frame';
 import {
     closeLoad,
     expectLoad,
@@ -100,6 +101,7 @@ import {
     clearLbBotStatus,
     invalidateLbBotOwnership,
     invalidateNeedYouReads,
+    invalidateWishlistReads,
     markLbBotUnreachable,
     refreshLbBotOverrides,
     useLbBotLibraryRefresh,
@@ -2087,6 +2089,12 @@ export const useHub = () => {
             } else if (msg.t === 'mixes') {
                 useMixesStore.getState().actions.setMixes(mixesFromHub(msg.mixes));
             } else if (msg.t === 'library') {
+                // Non-admin asks: lb-bot's wishlist notice re-reads the wishlist (an admin also
+                // To fix's counts) and nothing else - it is not a library change.
+                if (libraryFrameAction(msg) === 'wishlist') {
+                    invalidateWishlistReads();
+                    return;
+                }
                 // lb-bot placed an album somewhere on the network. Whichever
                 // device did the asking, every device's idea of what the library
                 // holds — and of what lb-bot still calls missing — is now stale.
