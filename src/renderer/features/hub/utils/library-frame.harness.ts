@@ -41,5 +41,6 @@ test('the_hub_hook_returns_before_the_library_refresh_on_a_wishlist_notice', () 
     assert.ok(wish > 0, 'the library branch does not ask libraryFrameAction');
     assert.ok(wish < branch.indexOf('libraryRefresh.current('), 'the refresh runs first');
     assert.ok(wish < branch.indexOf('refreshLbBotOverrides('), 'the overrides re-read runs first');
-    assert.match(branch, /invalidateWishlistReads\(\)/);
+    // The re-read and nothing after it: without the `return` every notice refreshes the library.
+    assert.match(branch, /invalidateWishlistReads\(\);\s*return;/);
 });

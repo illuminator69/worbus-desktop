@@ -9,6 +9,7 @@ import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import {
     askLine,
     placeRows,
+    rememberRows,
     rowActions,
     sectionRows,
     wishlistEmptyLine,
@@ -85,12 +86,15 @@ export const WishlistList = () => {
     // Placed once per read (adjusting state while rendering): a new read places only new rows.
     const [placed, setPlaced] = useState<null | WishlistPlacement>(null);
     const [placedFor, setPlacedFor] = useState<LbBotWishlist | undefined>(undefined);
+    // Every row read this visit, for one that then leaves elsewhere (Ruling 18).
+    const [seen, setSeen] = useState<Record<string, LbBotWishlistEntry>>({});
     const entries = data?.entries ?? [];
     const sections = wishlistSections(entries, who.admin);
     const placement = data && placedFor !== data ? placeRows(placed, sections) : placed;
     if (data && placedFor !== data) {
         setPlacedFor(data);
         setPlaced(placement);
+        setSeen(rememberRows(seen, entries));
     }
     // The answer dropped (another account signed in on this device, `clearLbQueries`): nothing of
     // the last one's rows, placed or taken off, is kept for the next.
@@ -98,6 +102,7 @@ export const WishlistList = () => {
         setPlacedFor(undefined);
         setPlaced(null);
         setGone({});
+        setSeen({});
     }
     // lb-bot's own cadence, rather than a number written here. The whole
     // mechanism is waiting, so "how long" is the first question this list has to
@@ -123,12 +128,13 @@ export const WishlistList = () => {
     }
 
     const byId = new Map(entries.map((entry) => [entry.rgid, entry]));
-    const asked = sectionRows(placement?.asked ?? [], byId, gone);
-    const list = sectionRows(placement?.list ?? [], byId, gone);
-    const declined = sectionRows(placement?.declined ?? [], byId, gone);
+    const asked = sectionRows(placement?.asked ?? [], byId, gone, seen);
+    const list = sectionRows(placement?.list ?? [], byId, gone, seen);
+    const declined = sectionRows(placement?.declined ?? [], byId, gone, seen);
 
     if (!asked.length && !list.length && !declined.length) {
-        const empty = wishlistEmptyLine(downloadsShown, everyHours);
+        // The server's mode, whoever reads it, as the rows' lines (note 9).
+        const empty = wishlistEmptyLine(who.modeShown, everyHours);
         return <Text isMuted>{t(empty.key, empty.values)}</Text>;
     }
 
@@ -267,12 +273,20 @@ export const WishlistList = () => {
             );
         }
         const entry = shown.entry;
+        // Gone elsewhere (another device): as last read, dimmed, nothing to do to it (Ruling 18).
+        const stale = shown.kind === 'stale';
         // A wanted row's search lines follow the server's mode, whoever reads them.
         const lines = entry.state === 'wanted' ? wishlistRowLines(who.modeShown, entry) : null;
         const ask = askLine(entry, who.admin, who.modeShown);
-        const actions = rowActions(entry, who.admin, downloadsShown, canDecide);
+        const actions = stale ? [] : rowActions(entry, who.admin, downloadsShown, canDecide);
         return (
-            <div className={styles.row} data-wishlist-state={entry.state} key={entry.rgid}>
+            <div
+                aria-disabled={stale || undefined}
+                className={styles.row}
+                data-wishlist-state={stale ? 'stale' : entry.state}
+                key={entry.rgid}
+                style={stale ? { opacity: 0.5 } : undefined}
+            >
                 <ItemImage
                     className={styles.image}
                     containerClassName={styles.cover}
@@ -325,7 +339,7 @@ export const WishlistList = () => {
                 </Stack>
                 <Group gap="xs" wrap="nowrap">
                     {actions.map((action) => buttons[action](entry, busy === entry.rgid))}
-                    {!actions.includes('find') && (
+                    {!stale && !actions.includes('find') && (
                         <Button onClick={() => open(entry)} variant="subtle">
                             {t('naviConnect.wishlist.open')}
                         </Button>

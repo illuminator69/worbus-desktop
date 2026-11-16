@@ -111,10 +111,12 @@ const shown = (...args: Parameters<typeof wishlistControl>) => {
         label: words(c.label),
         note: c.note,
         sentence: words(c.sentence),
+        tick: c.tick,
     };
 };
 
 const ROW = {
+    legacy: false,
     mine: false,
     note: '',
     rgid: 'rg-1',
@@ -130,6 +132,7 @@ test('a_non_admin_asks_for_an_album_and_sees_where_the_ask_stands', () => {
         label: 'Ask for this album',
         note: '',
         sentence: null,
+        tick: false,
     });
     assert.deepEqual(shown({ ...ROW, mine: true, state: 'asked' }, ASKER), {
         action: 'withdraw',
@@ -137,6 +140,7 @@ test('a_non_admin_asks_for_an_album_and_sees_where_the_ask_stands', () => {
         label: 'Asked',
         note: '',
         sentence: 'Asked. An admin of this server decides.',
+        tick: false,
     });
     // Approved, or somebody else's wanted row: the server looks for it. Only their own can go.
     assert.deepEqual(shown({ ...ROW, mine: true }, ASKER), {
@@ -145,6 +149,7 @@ test('a_non_admin_asks_for_an_album_and_sees_where_the_ask_stands', () => {
         label: 'On the wishlist',
         note: '',
         sentence: 'On the list. The server is looking for it.',
+        tick: true,
     });
     assert.deepEqual(shown(ROW, ASKER), {
         action: null,
@@ -152,6 +157,7 @@ test('a_non_admin_asks_for_an_album_and_sees_where_the_ask_stands', () => {
         label: 'On the wishlist',
         note: '',
         sentence: 'On the list. The server is looking for it.',
+        tick: true,
     });
     assert.deepEqual(
         shown({ ...ROW, mine: true, note: 'Already on vinyl', state: 'declined' }, ASKER),
@@ -161,6 +167,7 @@ test('a_non_admin_asks_for_an_album_and_sees_where_the_ask_stands', () => {
             label: 'Declined',
             note: 'Already on vinyl',
             sentence: null,
+            tick: false,
         },
     );
 });
@@ -175,7 +182,7 @@ test('downloading_off_a_wanted_row_is_saved_for_later_never_looking', () => {
     );
 });
 
-test('an_admin_or_approval_off_keeps_todays_words', () => {
+test('an_admin_or_approval_off_adds_with_todays_words', () => {
     for (const opts of [ADMIN, { ...ADMIN, downloadsOn: false }]) {
         assert.deepEqual(shown(undefined, opts), {
             action: 'add',
@@ -183,46 +190,67 @@ test('an_admin_or_approval_off_keeps_todays_words', () => {
             label: 'Add to wishlist',
             note: '',
             sentence: null,
+            tick: false,
         });
-        for (const state of ['wanted', 'asked', 'declined'] as const) {
-            assert.deepEqual(shown({ ...ROW, state }, opts), {
-                action: 'remove',
-                actionLabel: 'Remove',
-                label: 'On the wishlist',
-                note: '',
-                sentence: null,
-            });
-        }
+        assert.deepEqual(shown(ROW, opts), {
+            action: 'remove',
+            actionLabel: 'Remove',
+            label: 'On the wishlist',
+            note: '',
+            sentence: null,
+            tick: true,
+        });
     }
     const plain = { ...ASKER, asksNeedApproval: false };
     assert.equal(shown(undefined, plain).label, 'Add to wishlist');
     assert.equal(shown(undefined, plain).action, 'add');
+    // Their own wanted row says where it stands; only theirs can go (403 not_yours, B-441).
     assert.deepEqual(shown({ ...ROW, mine: true }, plain), {
         action: 'withdraw',
         actionLabel: 'Withdraw',
         label: 'On the wishlist',
         note: '',
-        sentence: null,
+        sentence: 'On the list. The server is looking for it.',
+        tick: true,
     });
-    // Not theirs: nothing to remove (lb-bot answers 403 not_yours, B-441).
     assert.equal(shown(ROW, plain).action, null);
 });
 
-test('an_old_lbbot_entry_keeps_todays_words', () => {
-    // An lb-bot from before asks: main reads its rows `wanted`, not `mine`, and approval off.
-    const old = { admin: false, asksNeedApproval: false, downloadsOn: true };
-    assert.equal(shown(undefined, old).label, 'Add to wishlist');
-    assert.deepEqual(shown(ROW, old), {
-        action: null,
-        actionLabel: null,
-        label: 'On the wishlist',
+// Fix round, finding 7: an admin's album page says what an ask is, not "On the wishlist" with a
+// tick; it is decided on the wishlist page, and Remove stays.
+test('an_admins_album_page_names_an_ask_and_a_decline', () => {
+    assert.deepEqual(shown({ ...ROW, state: 'asked' }, ADMIN), {
+        action: 'remove',
+        actionLabel: 'Remove',
+        label: 'Asked',
         note: '',
+        sentence: 'Waiting for an admin to approve or decline.',
+        tick: false,
+    });
+    assert.deepEqual(shown({ ...ROW, note: 'Already on vinyl', state: 'declined' }, ADMIN), {
+        action: 'remove',
+        actionLabel: 'Remove',
+        label: 'Declined',
+        note: 'Already on vinyl',
         sentence: null,
+        tick: false,
     });
 });
 
-test('a_refused_ask_leaves_the_control_asking', () => {
-    // `asks_limit` (409): nothing was added, so the list the control reads has no row for it.
-    assert.equal(shown(undefined, ASKER).label, 'Ask for this album');
-    assert.equal(shown(undefined, ASKER).action, 'ask');
+// Fix round, Ruling 17: an lb-bot before asks (its rows carry no `state`): today's control, Remove
+// for everyone, no ask copy.
+test('an_old_lbbot_entry_keeps_todays_control', () => {
+    const old = { admin: false, asksNeedApproval: false, downloadsOn: true };
+    const legacy = { ...ROW, legacy: true };
+    assert.equal(shown(undefined, old).label, 'Add to wishlist');
+    for (const opts of [old, ASKER, ADMIN]) {
+        assert.deepEqual(shown(legacy, opts), {
+            action: 'remove',
+            actionLabel: 'Remove',
+            label: 'On the wishlist',
+            note: '',
+            sentence: null,
+            tick: true,
+        });
+    }
 });

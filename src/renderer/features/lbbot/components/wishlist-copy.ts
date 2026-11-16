@@ -79,6 +79,8 @@ interface AskRow {
     askers?: { askedAt: number; user: string }[];
     decidedAt?: number;
     decidedBy?: string;
+    /** An lb-bot from before asks (Ruling 17): today's page. */
+    legacy?: boolean;
     mine: boolean;
     rgid: string;
     state: string;
@@ -120,9 +122,11 @@ export const rowActions = (
     canDownload: boolean,
     canDecide = true,
 ): WishlistRowAction[] => {
+    const find: WishlistRowAction[] = canDownload ? ['find'] : [];
+    // An lb-bot before asks lets anyone remove any row: today's page (Ruling 17).
+    if (row.legacy) return admin ? [...find, 'remove'] : ['remove'];
     if (!admin) return row.mine ? ['withdraw'] : [];
     const decide = (actions: WishlistRowAction[]) => (canDecide ? actions : []);
-    const find: WishlistRowAction[] = canDownload ? ['find'] : [];
     if (row.state === 'asked') return [...decide(['approve', 'decline']), ...find, 'remove'];
     if (row.state === 'declined') return [...decide(['approve']), 'remove'];
     return [...find, 'remove'];
@@ -138,6 +142,7 @@ export const askLine = (
     admin: boolean,
     downloadsOn: boolean,
 ): (CopyLine & { at: number }) | null => {
+    if (row.legacy) return null;
     if (admin) {
         if (row.state === 'asked') {
             const askers = row.askers ?? [];
@@ -167,8 +172,8 @@ export const askLine = (
     return downloadsOn ? { at: 0, key: 'naviConnect.asks.wanted' } : null;
 };
 
-/** Where each row stands, decided when the page loads: a row that appears later goes on top of
- *  its own section, and nothing already placed moves (no row jumps under the pointer). */
+/** Where each row stands, decided when the page loads: a row that appears later goes to the end of
+ *  its own section, and nothing already placed moves (Ruling 18: no row moves under the pointer). */
 export type WishlistPlacement = Record<WishlistSection, string[]>;
 
 const SECTIONS: readonly WishlistSection[] = ['asked', 'list', 'declined'];
@@ -181,7 +186,7 @@ export const placeRows = (
     const next = { asked: [], declined: [], list: [] } as WishlistPlacement;
     for (const k of SECTIONS) {
         const fresh = sections[k].map((r) => r.rgid).filter((id) => !known.has(id));
-        next[k] = [...fresh, ...(placed?.[k] ?? [])];
+        next[k] = [...(placed?.[k] ?? []), ...fresh];
     }
     return next;
 };
@@ -193,20 +198,71 @@ export interface WishlistGone {
 }
 
 export type WishlistShownRow<T> =
-    | { entry: T; kind: 'row' }
+    | { entry: T; kind: 'row' | 'stale' }
     | { how: WishlistGone['how']; kind: 'gone'; rgid: string; title: string };
+
+/** Every row read during this visit, as last read (for a row that then leaves elsewhere). */
+export const rememberRows = <T extends { rgid: string }>(
+    seen: Readonly<Record<string, T>>,
+    entries: readonly T[],
+): Record<string, T> => ({ ...seen, ...Object.fromEntries(entries.map((e) => [e.rgid, e])) });
 
 /** One section's rows as drawn: each placed row from the last read, in its place with its state
  *  now; a row this page removed or withdrew from, and the read no longer has, as a line saying so;
- *  a row gone some other way (another device) is not drawn. */
+ *  a row gone some other way (another device) as it was last read, `stale` (dimmed, no actions),
+ *  until the next visit (Ruling 18). */
 export const sectionRows = <T extends { rgid: string }>(
     ids: readonly string[],
     byId: ReadonlyMap<string, T>,
     gone: Readonly<Record<string, WishlistGone>>,
+    seen: Readonly<Record<string, T>>,
 ): WishlistShownRow<T>[] =>
     ids.flatMap((rgid): WishlistShownRow<T>[] => {
         const entry = byId.get(rgid);
         if (entry) return [{ entry, kind: 'row' }];
         const mark = gone[rgid];
-        return mark ? [{ how: mark.how, kind: 'gone', rgid, title: mark.title }] : [];
+        if (mark) return [{ how: mark.how, kind: 'gone', rgid, title: mark.title }];
+        const last = seen[rgid];
+        return last ? [{ entry: last, kind: 'stale' }] : [];
     });
+
+/**
+ * Fix round, finding 1: the cached list after a write. A refusal (409 `asks_limit`, 403
+ * `not_yours`, a 503) leaves it exactly as it was - the album page's control then still asks; a
+ * success that carried the caller's list after it puts that list in place (the envelope comes with
+ * the re-read).
+ */
+export const wishlistAfterWrite = <W extends { entries: unknown[] }>(
+    previous: undefined | W,
+    result: { data: null | { entries: null | W['entries'] }; ok: boolean },
+): undefined | W => {
+    const entries = result.ok ? result.data?.entries : null;
+    return previous && entries ? { ...previous, entries } : previous;
+};
+
+/**
+ * Ruling 16: with lb-bot's approval switched off it sweeps waiting asks as wanted (they keep
+ * `state: asked` in its answer), so the app reads them as `wanted` everywhere. On: the answer as
+ * it came, the same object.
+ */
+export const wishlistAsRead = <
+    W extends { asksNeedApproval: boolean; entries: { state: string }[] },
+>(
+    answer: W,
+): W =>
+    answer.asksNeedApproval || !answer.entries.some((e) => e.state === 'asked')
+        ? answer
+        : {
+              ...answer,
+              entries: answer.entries.map((e) =>
+                  e.state === 'asked' ? { ...e, state: 'wanted' } : e,
+              ),
+          };
+
+/** Fix round, finding 4: the read's cache key, per role and account (an admin's answer holds names). */
+export const wishlistQueryKey = (admin: boolean, account: string): string[] => [
+    'lbbot',
+    'wishlist',
+    admin ? 'admin' : 'user',
+    account,
+];

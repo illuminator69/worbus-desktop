@@ -60,6 +60,7 @@ export const wishlistEntry = (row: unknown): LbBotWishlistEntry[] => {
             decidedBy: str(r.decidedBy),
             lastReason: str(r.lastReason),
             lastTriedAt: num(r.lastTriedAt),
+            legacy: typeof r.state !== 'string',
             mine: r.mine === true,
             note: str(r.note),
             rgid,

@@ -37,6 +37,7 @@ test('an_old_lbbot_row_reads_wanted_and_not_mine', () => {
             decidedBy: '',
             lastReason: 'No peer had it.',
             lastTriedAt: 1_700_000_500,
+            legacy: true,
             mine: false,
             note: '',
             rgid: 'rg-old',
@@ -187,4 +188,14 @@ test('a_write_answer_carries_the_state_withdrawn_and_the_list_after_it', () => {
         withdrawn: false,
     });
     assert.equal(wishlistWrite(null).entries, null);
+});
+
+// Fix round (Ruling 17): a row with no `state` is from an lb-bot before asks, and says so, so the
+// app keeps today's behaviour there (Remove for everyone, no ask copy). A row that carries a state,
+// even one this app does not know, is from an lb-bot with asks.
+test('a_row_says_whether_it_came_from_an_lbbot_before_asks', () => {
+    assert.equal(wishlistEntry(OLD_ROW)[0].legacy, true);
+    for (const state of ['wanted', 'asked', 'declined', 'maybe']) {
+        assert.equal(wishlistEntry({ ...OLD_ROW, state })[0].legacy, false, state);
+    }
 });

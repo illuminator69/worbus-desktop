@@ -1502,6 +1502,9 @@ export interface LbBotWishlistEntry {
     lastReason: string;
     /** Unix seconds of the last re-search; 0 before the first. */
     lastTriedAt: number;
+    /** The row carried no `state`: an lb-bot from before asks, whose page is today's (Remove for
+     *  everyone, no ask copy). */
+    legacy: boolean;
     /** The caller asked for it or added it. False from an lb-bot before asks. */
     mine: boolean;
     /** The decline's note, verbatim; '' unless `declined` (a non-admin sees it on a `mine` row). */

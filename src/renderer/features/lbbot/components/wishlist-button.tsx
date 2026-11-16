@@ -58,10 +58,8 @@ export const WishlistButton = ({
             <Button
                 data-wishlist-on=""
                 disabled
-                // A declined ask is a state, not a done thing: no tick on it.
-                leftSection={
-                    control.label.endsWith('.declined') ? undefined : <Icon icon="check" />
-                }
+                // A tick only on the list: an ask or a decline is a state, not a done thing.
+                leftSection={control.tick ? <Icon icon="check" /> : undefined}
                 variant="default"
             >
                 {t(control.label)}

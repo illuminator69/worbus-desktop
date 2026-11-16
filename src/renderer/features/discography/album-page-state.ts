@@ -50,13 +50,24 @@ export interface WishlistControl {
     sentence: null | string;
 }
 
+export interface WishlistControl {
+    action: null | WishlistControlAction;
+    actionLabel: null | string;
+    label: string;
+    note: string;
+    sentence: null | string;
+    tick: boolean;
+}
+
 /**
  * Non-admin asks (2026-11-15): the album page's wishlist control, as en.json keys. `label` is the
- * first button (it acts when `action` is `add` or `ask`, else it is a state shown disabled);
- * `actionLabel` the second button's words, for `remove` or `withdraw`; `sentence` the line under
- * them; `note` an admin's decline note, verbatim. A non-admin's add is an ask while lb-bot's
- * approval is on, and they can withdraw only their own row (B-441). An admin, or approval off, or
- * an lb-bot from before asks (its rows read `wanted`, not `mine`, approval off): today's words.
+ * first button (it acts when `action` is `add` or `ask`, else it is a state shown disabled, with a
+ * tick only when `tick`: on the list); `actionLabel` the second button's words, for `remove` or
+ * `withdraw`; `sentence` the line under them; `note` the decline note, verbatim. A non-admin's add
+ * is an ask while lb-bot's approval is on, and they can withdraw only their own row (B-441). An
+ * admin keeps Remove and reads an ask or a decline by its name (they decide on the wishlist page).
+ * With approval off an `asked` row arrives here already read as `wanted` (`wishlistAsRead`, Ruling
+ * 16). An lb-bot from before asks (`legacy` rows): today's control, Remove for everyone (Ruling 17).
  * `downloadsOn` is the server's mode (`downloadsShown(mode)`), not the role.
  */
 export type WishlistControlAction = 'add' | 'ask' | 'remove' | 'withdraw';
@@ -64,7 +75,7 @@ export type WishlistControlAction = 'add' | 'ask' | 'remove' | 'withdraw';
 const ON_WISHLIST = 'naviConnect.request.onWishlist';
 
 export const wishlistControl = (
-    entry: null | undefined | { mine: boolean; note: string; state: string },
+    entry: null | undefined | { legacy?: boolean; mine: boolean; note: string; state: string },
     opts: { admin: boolean; asksNeedApproval: boolean; downloadsOn: boolean },
 ): WishlistControl => {
     const control = (
@@ -83,14 +94,23 @@ export const wishlistControl = (
         label,
         note,
         sentence,
+        tick: label === ON_WISHLIST,
     });
-    const asks = !opts.admin && opts.asksNeedApproval;
     if (!entry) {
-        return asks
+        return !opts.admin && opts.asksNeedApproval
             ? control('naviConnect.asks.ask', 'ask')
             : control('naviConnect.request.addWishlist', 'add');
     }
-    if (opts.admin) return control(ON_WISHLIST, 'remove');
+    if (entry.legacy) return control(ON_WISHLIST, 'remove');
+    if (opts.admin) {
+        if (entry.state === 'asked') {
+            return control('naviConnect.asks.askedButton', 'remove', 'naviConnect.toFix.asksLine');
+        }
+        if (entry.state === 'declined') {
+            return control('naviConnect.asks.declined', 'remove', null, entry.note);
+        }
+        return control(ON_WISHLIST, 'remove');
+    }
     const own = entry.mine ? 'withdraw' : null;
     if (entry.mine && entry.state === 'asked') {
         return control('naviConnect.asks.askedButton', own, 'naviConnect.asks.asked');
@@ -98,7 +118,6 @@ export const wishlistControl = (
     if (entry.mine && entry.state === 'declined') {
         return control('naviConnect.asks.declined', own, null, entry.note);
     }
-    if (!asks) return control(ON_WISHLIST, own);
     return control(
         ON_WISHLIST,
         own,

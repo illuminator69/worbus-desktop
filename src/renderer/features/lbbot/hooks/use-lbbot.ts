@@ -74,6 +74,11 @@ import {
     listingNeedsAsking,
     sourceKey,
 } from '/@/renderer/features/lbbot/components/source-cards-model';
+import {
+    wishlistAfterWrite,
+    wishlistAsRead,
+    wishlistQueryKey,
+} from '/@/renderer/features/lbbot/components/wishlist-copy';
 import { gapProgress } from '/@/renderer/features/lbbot/gap-stage';
 import {
     type GapEntry,
@@ -3785,25 +3790,28 @@ export const invalidateWishlistReads = (): void => {
     void queryClient.invalidateQueries({ exact: true, queryKey: [...ATTENTION_KEY] });
 };
 
+/** The wishlist read's key for the signed-in user (`wishlistQueryKey`: role and account). */
+const useWishlistQueryKey = (): string[] => {
+    const admin = allows(useHubRoles(), 'downloads');
+    const account = useHubStore((state) => state.user?.name ?? '');
+    return useMemo(() => wishlistQueryKey(admin, account), [admin, account]);
+};
+
 export const useLbBotWishlist = () => {
     const available = useLbBotAvailable();
     const supported = useHubSupports('GET /lb/wishlist');
-    // Non-admin asks: an admin's answer names who asked and who decided. When this user's admin
-    // flag changes (a `user` frame) the answer read for the other role goes, not merely stale.
-    const admin = allows(useHubRoles(), 'downloads');
-    const readAs = useRef(admin);
-    useEffect(() => {
-        if (readAs.current === admin) return;
-        readAs.current = admin;
-        void queryClient.cancelQueries({ exact: true, queryKey: ['lbbot', 'wishlist'] });
-        queryClient.removeQueries({ exact: true, queryKey: ['lbbot', 'wishlist'] });
-    }, [admin]);
+    // Non-admin asks: an admin's answer names who asked and who decided, and every answer is the
+    // caller's own (`mine`, `askedAt`), so the read is keyed by role and account: after a demotion
+    // or another account's sign-in the other answer is never the one shown (finding 4).
+    const key = useWishlistQueryKey();
     const query = useQuery<LbBotWishlist>({
         enabled: !!lbBot && available && supported,
         gcTime: 5 * 60 * 1000,
         queryFn: () => lbBot!.wishlist(),
-        queryKey: ['lbbot', 'wishlist'],
+        queryKey: key,
         refetchOnWindowFocus: true,
+        // Ruling 16: with approval off a waiting ask reads as wanted.
+        select: wishlistAsRead,
         staleTime: 60 * 1000,
     });
     return useShownWithHub(query);
@@ -3835,24 +3843,24 @@ export const useWishlistWho = (): { admin: boolean; modeShown: boolean } => ({
 export const useWishlistActions = () => {
     const queryClient = useQueryClient();
 
+    const key = useWishlistQueryKey();
+
     const settle = useCallback(
         (result: LbBotResult<LbBotWishlistWrite>): boolean => {
+            // A refusal leaves the list as it was (`wishlistAfterWrite`, finding 1).
+            queryClient.setQueryData<LbBotWishlist>(key, (previous) =>
+                wishlistAfterWrite(previous, result),
+            );
             if (!result.ok) {
                 toast.error({ message: result.error || 'lb-bot would not take that request.' });
                 return false;
-            }
-            const entries = result.data?.entries;
-            if (entries) {
-                queryClient.setQueryData<LbBotWishlist>(['lbbot', 'wishlist'], (previous) =>
-                    previous ? { ...previous, entries } : previous,
-                );
             }
             void queryClient.invalidateQueries({ queryKey: ['lbbot', 'wishlist'] });
             // To fix counts the asks (`/lb/attention`'s `counts.asks`); an admin's read only.
             void queryClient.invalidateQueries({ exact: true, queryKey: [...ATTENTION_KEY] });
             return true;
         },
-        [queryClient],
+        [key, queryClient],
     );
 
     const add = useCallback(
