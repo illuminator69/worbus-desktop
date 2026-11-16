@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import styles from './preview-button.module.css';
 
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { beginQueueSession } from '/@/renderer/features/player/utils/saved-queue-source';
@@ -6,7 +9,9 @@ import {
     usePreviewAvailable,
     useResolvePreview,
 } from '/@/renderer/features/preview/hooks/use-preview';
+import { useClipPlayer, useClipsOffered } from '/@/renderer/features/preview/use-clip-player';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
+import { Icon } from '/@/shared/components/icon/icon';
 import { toast } from '/@/shared/components/toast/toast';
 import { Play } from '/@/shared/types/types';
 
@@ -42,16 +47,33 @@ interface PreviewButtonProps {
     /** Queued after the current track rather than replacing the queue: pressing
      *  preview on an album page should not destroy what is playing. */
     playNext?: boolean;
+    /**
+     * Clips (stage B): this row's index in the page's track list. Without the full-length preview,
+     * and with the hub announcing the clip routes, the control plays the row's 30-second clip on the
+     * page's clip player (`ClipPlayerProvider`) instead - never through the queue.
+     */
+    row?: number;
     title: string;
 }
 
-export const PreviewButton = ({ album, artist, coverUrl, playNext, title }: PreviewButtonProps) => {
+export const PreviewButton = ({
+    album,
+    artist,
+    coverUrl,
+    playNext,
+    row,
+    title,
+}: PreviewButtonProps) => {
     const available = usePreviewAvailable();
+    const clipsOffered = useClipsOffered();
     const resolvePreview = useResolvePreview();
     const player = usePlayer();
     const [busy, setBusy] = useState(false);
 
-    if (!available || !artist || !title) return null;
+    if (!artist || !title) return null;
+    if (!available) {
+        return clipsOffered && row !== undefined ? <ClipButton row={row} title={title} /> : null;
+    }
 
     return (
         <ActionIcon
@@ -89,3 +111,70 @@ export const PreviewButton = ({ album, artist, coverUrl, playNext, title }: Prev
         />
     );
 };
+
+/**
+ * A row's clip control (design §4.2 UI): the row's trailing button, idle, loading, playing (a ring with
+ * the clip's progress) or unavailable. It is never disabled, so it keeps focus through every state;
+ * a tap on a loading or playing row stops it, a tap on a row that could not check is the retry. Space
+ * on it is its own action and never the player's play/pause hotkey, which would start the main player
+ * under the clip.
+ */
+const ClipButton = ({ row, title }: { row: number; title: string }) => {
+    const { t } = useTranslation();
+    const clips = useClipPlayer();
+    if (!clips) return null;
+    const { phase, progress } = clips.state;
+    const mine = clips.state.row === row;
+    const active = mine && (phase === 'loading' || phase === 'playing');
+    const glyph =
+        !mine || phase === 'idle'
+            ? 'mediaPlay'
+            : phase === 'loading'
+              ? 'spinner'
+              : phase === 'playing'
+                ? 'mediaStop'
+                : phase === 'couldNotCheck'
+                  ? 'refresh'
+                  : 'circleSlash';
+    return (
+        <ActionIcon
+            aria-label={
+                active ? t('naviConnect.clips.stop') : t('naviConnect.clips.playOf', { title })
+            }
+            data-clip-state={mine ? phase : 'idle'}
+            onClick={(event) => {
+                event.stopPropagation();
+                event.preventDefault();
+                clips.play(row);
+            }}
+            onKeyDown={(event) => {
+                if (event.key !== ' ') return;
+                event.preventDefault();
+                event.stopPropagation();
+                clips.play(row);
+            }}
+            size="compact-sm"
+            tooltip={{ label: active ? t('naviConnect.clips.stop') : t('naviConnect.clips.play') }}
+            variant="subtle"
+        >
+            <span className={styles.glyph}>
+                {mine && phase === 'playing' && (
+                    <svg aria-hidden className={styles.ring} viewBox="0 0 24 24">
+                        <circle className={styles.ringTrack} cx="12" cy="12" r="10.5" />
+                        <circle
+                            className={styles.ringArc}
+                            cx="12"
+                            cy="12"
+                            r="10.5"
+                            strokeDashoffset={RING * (1 - progress)}
+                        />
+                    </svg>
+                )}
+                <Icon animate={glyph === 'spinner' ? 'spin' : undefined} icon={glyph} size="sm" />
+            </span>
+        </ActionIcon>
+    );
+};
+
+/** The ring's circumference (r = 10.5). */
+const RING = 2 * Math.PI * 10.5;

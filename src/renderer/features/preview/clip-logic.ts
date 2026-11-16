@@ -60,3 +60,138 @@ export const durationMsOf = (track: { durationSeconds?: number }): number | unde
         ? Math.round(seconds * 1000)
         : undefined;
 };
+
+/**
+ * Ruling 8: with no Content-Length to check the bytes against, a clip whose decoded length is under 80 %
+ * of the find's `seconds` arrived in part (a truncated MP3 plays its first second and ends cleanly).
+ * An unknown length (NaN, Infinity) or a find without `seconds` is not judged.
+ */
+export const clipTooShort = (loadedSeconds: number, findSeconds: number): boolean =>
+    findSeconds > 0 && Number.isFinite(loadedSeconds) && loadedSeconds < 0.8 * findSeconds;
+
+// ---------------------------------------------------------------------------
+// One clip on a row (Task D2): the page's clip state and the main player's hand-off
+// ---------------------------------------------------------------------------
+
+export type ClipEvent =
+    /** The find and the audio answered: anything but `play` ends the clip with that outcome. */
+    | {
+          mainPlaying: boolean;
+          row: number;
+          /** This device is the active one and its player is playing. */ type: 'tap';
+      }
+    /** The element would not decode (its `error`, a rejected play(), a clip too short). */
+    | { outcome: ClipOutcome; token: number; type: 'answer' }
+    /** The main player went PLAYING for a reason that is not the clip's (a media key, MPRIS, the
+     *  player bar, a transfer here), or another device took the session: stop, resume nothing. */
+    | { progress: number; token: number; type: 'progress' }
+    | { token: number; type: 'decodeFailed' }
+    | { token: number; type: 'ended' }
+    | { token: number; type: 'started' }
+    | { type: 'mainStarted' }
+    /** The user's stop, or leaving the page or the window. */
+    | { type: 'stop' };
+
+export type ClipPhase = 'couldNotCheck' | 'failed' | 'idle' | 'loading' | 'none' | 'playing';
+
+export interface ClipState {
+    /** The clip controller paused the main player and owes it a resume. Only while a clip is loading
+     *  or playing: a second clip takes the first one's pause over (Ruling 6). */
+    pausedMain: boolean;
+    phase: ClipPhase;
+    /** 0 to 1, the clip element's position; 0 until it plays. */
+    progress: number;
+    /** The row (its index in the track list) the phase is about; null when idle. */
+    row: null | number;
+    /** Per tap: an answer carrying an older token is dropped when it lands (review focus 1). */
+    token: number;
+}
+
+export interface ClipStep {
+    /** Fetch and play this row's clip under this token. */
+    load: null | { row: number; token: number };
+    /** Pause the main player (through the local store only). */
+    pauseMain: boolean;
+    /** Resume the main player: the clip paused it and is done with it. */
+    resumeMain: boolean;
+    state: ClipState;
+    /** Stop and drop the clip element that is there now. */
+    stopAudio: boolean;
+}
+
+export const CLIP_IDLE: ClipState = {
+    pausedMain: false,
+    phase: 'idle',
+    progress: 0,
+    row: null,
+    token: 0,
+};
+
+const isActive = (state: ClipState) => state.phase === 'loading' || state.phase === 'playing';
+
+const step = (state: ClipState, effects: Partial<Omit<ClipStep, 'state'>> = {}): ClipStep => ({
+    load: null,
+    pauseMain: false,
+    resumeMain: false,
+    stopAudio: false,
+    ...effects,
+    state,
+});
+
+/** The clip is over: the row shows `phase` (idle clears it), and the main player comes back if the
+ *  clip paused it and `resume` holds. */
+const finish = (state: ClipState, phase: ClipPhase, resume: boolean, stopAudio = true): ClipStep =>
+    step(
+        {
+            ...state,
+            pausedMain: false,
+            phase,
+            progress: 0,
+            row: phase === 'idle' ? null : state.row,
+        },
+        { resumeMain: resume && state.pausedMain, stopAudio },
+    );
+
+export const nextClipState = (state: ClipState, event: ClipEvent): ClipStep => {
+    switch (event.type) {
+        case 'answer': {
+            if (event.token !== state.token || !isActive(state)) return step(state);
+            if (event.outcome === 'play') return step(state);
+            return finish(state, event.outcome === 'noClipsHere' ? 'idle' : event.outcome, true);
+        }
+        case 'decodeFailed':
+            if (event.token !== state.token || !isActive(state)) return step(state);
+            return finish(state, 'failed', true);
+        case 'ended':
+            if (event.token !== state.token || !isActive(state)) return step(state);
+            return finish(state, 'idle', true);
+        case 'mainStarted':
+            if (!isActive(state)) return step(state);
+            return finish(state, 'idle', false);
+        case 'progress':
+            if (event.token !== state.token || state.phase !== 'playing') return step(state);
+            return step({ ...state, progress: Math.min(1, Math.max(0, event.progress)) });
+        case 'started':
+            if (event.token !== state.token || state.phase !== 'loading') return step(state);
+            return step({ ...state, phase: 'playing', progress: 0 });
+        case 'stop':
+            if (!isActive(state)) return step(state);
+            return finish(state, 'idle', true);
+        case 'tap': {
+            // A tap on the row that is loading or playing is its stop.
+            if (isActive(state) && state.row === event.row) return finish(state, 'idle', true);
+            const pauseMain = event.mainPlaying && !state.pausedMain;
+            const token = state.token + 1;
+            return step(
+                {
+                    pausedMain: (isActive(state) && state.pausedMain) || event.mainPlaying,
+                    phase: 'loading',
+                    progress: 0,
+                    row: event.row,
+                    token,
+                },
+                { load: { row: event.row, token }, pauseMain, stopAudio: isActive(state) },
+            );
+        }
+    }
+};

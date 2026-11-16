@@ -1,0 +1,326 @@
+import type { LbBotClip, LbBotClipAudio, LbBotResult } from '/@/shared/types/lbbot-types';
+
+import isElectron from 'is-electron';
+import {
+    createContext,
+    createElement,
+    ReactNode,
+    useCallback,
+    useContext,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+    useSyncExternalStore,
+} from 'react';
+
+import { notePauseRequest, notePlayRequest } from '/@/renderer/features/hub/utils/play-request';
+import { isRemoteSessionActive } from '/@/renderer/features/hub/utils/remote-queue';
+import { useHubAnnounces } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { whenEnginePaused } from '/@/renderer/features/player/utils/engine-paused';
+import {
+    CLIP_IDLE,
+    type ClipEvent,
+    clipOffered,
+    clipOutcome,
+    type ClipState,
+    clipTooShort,
+    findOutcome,
+    nextClipState,
+} from '/@/renderer/features/preview/clip-logic';
+import { usePreviewAvailable } from '/@/renderer/features/preview/hooks/use-preview';
+import { useHubStore, usePlayerStore, useSettingsStore } from '/@/renderer/store';
+import { logger } from '/@/renderer/utils/logger';
+import { PlayerStatus, PlayerType } from '/@/shared/types/types';
+
+/**
+ * Clips, stage B (design §4): one local clip player per album page, outside the queue.
+ *
+ * The bytes come from the main process (`lbbot-clip-audio`, the bearer stays there) and play on an
+ * `<audio>` from a Blob URL that belongs to this page and is dropped when it closes. Nothing here
+ * touches the queue, a saved queue, a cast session, a scrobble or a hub frame of its own.
+ *
+ * The main player's hand-off is spike D0's, measured on both engines: when this device is the active
+ * one and playing, pause it through the local store only (`notePauseRequest` then `mediaPause`, so a
+ * pause never routes to another device), start the clip once the engine has faded out (Ruling 5, at
+ * most 500 ms), and on the clip's end or stop give it back (`notePlayRequest` then `mediaPlay`) only if
+ * the clip paused it, it is still paused, and no other device has the session. The hub sees one
+ * paused and one playing report per run of clips (correction 1: they are real), never a queue change.
+ * The main player starting for any other reason, or another device taking the session, stops the
+ * clip and resumes nothing.
+ */
+
+const lbBot = isElectron() ? window.api?.lbBot : null;
+
+/** Ruling 5: the longest a clip waits for the main player's fade to finish. */
+const ENGINE_PAUSE_CAP_MS = 500;
+
+export interface ClipTrack {
+    album: string;
+    artist: string;
+    durationMs?: number;
+    title: string;
+}
+
+// A find answering 404 is an lb-bot without the route: no clips on this server for the rest of the
+// session (stage A's contract), on every album page.
+let noClipsHere = false;
+const noClipsListeners = new Set<() => void>();
+const markNoClipsHere = () => {
+    if (noClipsHere) return;
+    noClipsHere = true;
+    for (const listener of noClipsListeners) listener();
+};
+const subscribeNoClips = (listener: () => void) => {
+    noClipsListeners.add(listener);
+    return () => noClipsListeners.delete(listener);
+};
+export const useNoClipsHere = (): boolean =>
+    useSyncExternalStore(subscribeNoClips, () => noClipsHere);
+
+export interface ClipPlayer {
+    play: (row: number) => void;
+    state: ClipState;
+    stop: () => void;
+}
+
+const ClipPlayerContext = createContext<ClipPlayer | null>(null);
+
+/** The page's clip player, or null outside an album page that provides one. */
+export const useClipPlayer = (): ClipPlayer | null => useContext(ClipPlayerContext);
+
+/**
+ * Whether this page's rows offer clips (design §4.2 MEANING): a clip player is provided, the
+ * full-length preview is not there (it wins), the hub announces both clip routes, and no find in this
+ * session has answered 404.
+ */
+export const useClipsOffered = (): boolean => {
+    const provided = useClipPlayer() !== null;
+    const fullPreview = usePreviewAvailable();
+    const findRoute = useHubAnnounces('GET /lb/clip');
+    const audioRoute = useHubAnnounces('GET /lb/clip/audio');
+    const none = useNoClipsHere();
+    return provided && clipOffered({ audioRoute, findRoute, fullPreview, noClipsHere: none });
+};
+
+/** This device is the active one and its own player is playing. */
+const mainPlayingHere = () =>
+    !isRemoteSessionActive() && usePlayerStore.getState().player.status === PlayerStatus.PLAYING;
+
+interface ClipElement {
+    abort: AbortController;
+    el: HTMLAudioElement;
+    url: string;
+}
+
+const failedFind = (): LbBotResult<LbBotClip> => ({ data: null, error: '', ok: false, status: 0 });
+
+const useClipController = (tracks: ClipTrack[]): ClipPlayer => {
+    const [state, setState] = useState<ClipState>(CLIP_IDLE);
+    const stateRef = useRef<ClipState>(CLIP_IDLE);
+    const tracksRef = useRef(tracks);
+    tracksRef.current = tracks;
+    const elementRef = useRef<ClipElement | null>(null);
+    /** The wait for the main player's fade, started with the pause it waits on. */
+    const enginePausedRef = useRef<Promise<void>>(Promise.resolve());
+
+    const releaseElement = useCallback(() => {
+        const current = elementRef.current;
+        if (!current) return;
+        elementRef.current = null;
+        // Listeners first: emptying `src` fires an `error` of its own.
+        current.abort.abort();
+        current.el.pause();
+        current.el.removeAttribute('src');
+        current.el.load();
+        URL.revokeObjectURL(current.url);
+    }, []);
+
+    // `dispatch` and `load` call each other; the ref breaks the cycle.
+    const loadRef = useRef<(row: number, token: number) => Promise<void>>(async () => {});
+
+    const dispatch = useCallback(
+        (event: ClipEvent) => {
+            const step = nextClipState(stateRef.current, event);
+            if (step.state === stateRef.current && !step.stopAudio) return;
+            // Before any store call below: their subscribers read this.
+            stateRef.current = step.state;
+            if (step.stopAudio) releaseElement();
+            if (step.pauseMain) {
+                enginePausedRef.current = whenEnginePaused(ENGINE_PAUSE_CAP_MS);
+                notePauseRequest();
+                usePlayerStore.getState().mediaPause();
+            }
+            if (
+                step.resumeMain &&
+                usePlayerStore.getState().player.status !== PlayerStatus.PLAYING &&
+                !isRemoteSessionActive()
+            ) {
+                notePlayRequest();
+                usePlayerStore.getState().mediaPlay();
+            }
+            setState(step.state);
+            if (step.load) void loadRef.current(step.load.row, step.load.token);
+        },
+        [releaseElement],
+    );
+
+    loadRef.current = async (row: number, token: number) => {
+        // Still this tap's clip: a later tap moved the token, a stop or the main player starting left
+        // the phase idle with the same token.
+        const current = () => {
+            const now = stateRef.current;
+            return now.token === token && (now.phase === 'loading' || now.phase === 'playing');
+        };
+        const track = tracksRef.current[row];
+        if (!lbBot || !track) {
+            dispatch({ outcome: 'none', token, type: 'answer' });
+            return;
+        }
+        const find = await lbBot
+            .clipFind({
+                album: track.album,
+                artist: track.artist,
+                durationMs: track.durationMs,
+                title: track.title,
+            })
+            .catch(failedFind);
+        if (!current()) return;
+        const first = findOutcome(find);
+        if (first === 'noClipsHere') markNoClipsHere();
+        if (first !== 'fetch') {
+            dispatch({ outcome: first, token, type: 'answer' });
+            return;
+        }
+        const audio: LbBotClipAudio = await lbBot
+            .clipAudio(find.data!.id)
+            .catch(() => ({ ok: false, status: 0 }));
+        if (!current()) return;
+        const outcome = clipOutcome(find, audio);
+        if (outcome !== 'play') {
+            if (outcome === 'failed')
+                logger.warn('Clip arrived but cannot be played', {
+                    audio: {
+                        status: audio.status,
+                        tooLarge: audio.tooLarge,
+                        truncated: audio.truncated,
+                    },
+                });
+            dispatch({ outcome, token, type: 'answer' });
+            return;
+        }
+
+        const url = URL.createObjectURL(
+            new Blob([audio.bytes as BlobPart], { type: audio.mime || 'audio/mpeg' }),
+        );
+        const el = new Audio();
+        el.preload = 'auto';
+        el.src = url;
+        const abort = new AbortController();
+        elementRef.current = { abort, el, url };
+        const findSeconds = find.data!.seconds;
+        const on = (type: string, handler: () => void) =>
+            el.addEventListener(type, handler, { signal: abort.signal });
+        on('timeupdate', () => {
+            const length =
+                Number.isFinite(el.duration) && el.duration > 0 ? el.duration : findSeconds;
+            if (length > 0)
+                dispatch({ progress: el.currentTime / length, token, type: 'progress' });
+        });
+        on('ended', () => dispatch({ token, type: 'ended' }));
+        on('error', () => {
+            logger.warn('Clip did not decode', { code: el.error?.code });
+            dispatch({ token, type: 'decodeFailed' });
+        });
+        on('loadedmetadata', () => {
+            // Ruling 8: with no Content-Length checked in main, the decoded length is the check.
+            if (!audio.lengthChecked && clipTooShort(el.duration, findSeconds)) {
+                logger.warn('Clip shorter than its find says', {
+                    duration: el.duration,
+                    findSeconds,
+                });
+                dispatch({ token, type: 'decodeFailed' });
+            }
+        });
+
+        // Ruling 7: on the web engine the clip goes to the main player's output device; with mpv (its
+        // devices are mpv's names, not sink ids) it plays on the system default. Volume is the store's,
+        // as a linear gain, on both.
+        const playback = useSettingsStore.getState().playback;
+        if (playback.type === PlayerType.WEB && playback.audioDeviceId && 'setSinkId' in el) {
+            await (el as HTMLAudioElement & { setSinkId: (id: string) => Promise<void> })
+                .setSinkId(playback.audioDeviceId)
+                .catch((error: unknown) => logger.warn('Clip output device not set', { error }));
+        }
+        el.volume = Math.min(1, Math.max(0, (usePlayerStore.getState().player.volume || 0) / 100));
+
+        await enginePausedRef.current;
+        if (!current()) return;
+        try {
+            await el.play();
+        } catch (error) {
+            if (!current()) return;
+            logger.warn('Clip would not play', { error });
+            dispatch({ token, type: 'decodeFailed' });
+            return;
+        }
+        dispatch({ token, type: 'started' });
+    };
+
+    // The main player starting for any reason that is not the clip's own resume (which happens after
+    // the state is idle, so it reads as nothing here): stop, resume nothing. A media key, MPRIS, the
+    // player bar, a transfer to this device.
+    useEffect(
+        () =>
+            usePlayerStore.subscribe((now, before) => {
+                if (
+                    now.player.status === PlayerStatus.PLAYING &&
+                    before.player.status !== PlayerStatus.PLAYING
+                ) {
+                    dispatch({ type: 'mainStarted' });
+                }
+            }),
+        [dispatch],
+    );
+
+    // Another device taking the session during a clip: its transfer carries the position the clip
+    // paused at (spike D0), so nothing is resumed here.
+    useEffect(
+        () =>
+            useHubStore.subscribe((now, before) => {
+                if (
+                    now.activeDeviceId !== before.activeDeviceId &&
+                    now.activeDeviceId !== null &&
+                    now.activeDeviceId !== now.myDeviceId
+                ) {
+                    dispatch({ type: 'mainStarted' });
+                }
+            }),
+        [dispatch],
+    );
+
+    const play = useCallback(
+        (row: number) => dispatch({ mainPlaying: mainPlayingHere(), row, type: 'tap' }),
+        [dispatch],
+    );
+    const stop = useCallback(() => dispatch({ type: 'stop' }), [dispatch]);
+
+    return useMemo(() => ({ play, state, stop }), [play, state, stop]);
+};
+
+/**
+ * Provides the page's clip player. `tracks` is the track list in row order (a row is its index); a
+ * different list (another edition) stops what plays, since its rows mean other tracks.
+ */
+export const ClipPlayerProvider = ({
+    children,
+    tracks,
+}: {
+    children: ReactNode;
+    tracks: ClipTrack[];
+}) => {
+    const player = useClipController(tracks);
+    const { stop } = player;
+    useEffect(() => stop, [stop, tracks]);
+    return createElement(ClipPlayerContext.Provider, { value: player }, children);
+};

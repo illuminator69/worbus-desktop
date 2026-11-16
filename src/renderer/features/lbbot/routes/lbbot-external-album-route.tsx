@@ -20,6 +20,8 @@ import {
     useLbBotDownloadsShown,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { Fold } from '/@/renderer/features/motion/fold';
+import { durationMsOf } from '/@/renderer/features/preview/clip-logic';
+import { ClipPlayerProvider, type ClipTrack } from '/@/renderer/features/preview/use-clip-player';
 import { ForkDetailPage } from '/@/renderer/features/shared/components/fork-detail-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import { AppRoute } from '/@/renderer/router/routes';
@@ -153,6 +155,22 @@ const LbBotExternalAlbumRoute = () => {
     // Find it shows here (and only here), so a persisted About without its links is asked again.
     const meta = useLbBotAlbumMeta(rgid, undefined, { findIt: true }).data;
 
+    // Clips (stage B): the page's track list in row order, as the rows ask for their clips. Memoized
+    // on what it is made of: a new list stops a playing clip (another edition's rows are other tracks).
+    const clipArtist = request.releasesQuery.data?.artist || artistName;
+    const clipAlbum = request.variant?.title || '';
+    const tracklist = request.tracklistQuery.data?.tracks;
+    const clipTracks = useMemo<ClipTrack[]>(
+        () =>
+            (tracklist ?? []).map((track) => ({
+                album: clipAlbum,
+                artist: clipArtist,
+                durationMs: durationMsOf(track),
+                title: track.title,
+            })),
+        [tracklist, clipAlbum, clipArtist],
+    );
+
     if (state === 'redirect' && ownedAlbumId) {
         return (
             <Navigate
@@ -184,91 +202,93 @@ const LbBotExternalAlbumRoute = () => {
     const searching = request.sources.state === 'waiting';
 
     return (
-        <ForkDetailPage
-            headerChildren={
-                <Stack gap="sm">
-                    <Group gap="xs">
-                        {credit.map((part, index) => (
-                            <Fragment key={index}>
-                                {index > 0 && <Text isMuted>·</Text>}
-                                {part}
-                            </Fragment>
-                        ))}
-                    </Group>
-                    {offer !== 'none' && rgid && (
-                        // One tree in both modes, so the wishlist button keeps its place in the
-                        // flow and its state when the mode flips; the off line folds in under
-                        // the buttons, moving nothing above it.
-                        <div>
-                            <Group gap="sm">
-                                {offer === 'sources' && (
-                                    <Button
-                                        data-find-sources=""
-                                        disabled={searching || request.busy}
-                                        leftSection={<Icon icon="search" />}
-                                        onClick={
-                                            searching || request.busy
-                                                ? undefined
-                                                : request.sources.start
-                                        }
-                                        variant="filled"
+        <ClipPlayerProvider tracks={clipTracks}>
+            <ForkDetailPage
+                headerChildren={
+                    <Stack gap="sm">
+                        <Group gap="xs">
+                            {credit.map((part, index) => (
+                                <Fragment key={index}>
+                                    {index > 0 && <Text isMuted>·</Text>}
+                                    {part}
+                                </Fragment>
+                            ))}
+                        </Group>
+                        {offer !== 'none' && rgid && (
+                            // One tree in both modes, so the wishlist button keeps its place in the
+                            // flow and its state when the mode flips; the off line folds in under
+                            // the buttons, moving nothing above it.
+                            <div>
+                                <Group gap="sm">
+                                    {offer === 'sources' && (
+                                        <Button
+                                            data-find-sources=""
+                                            disabled={searching || request.busy}
+                                            leftSection={<Icon icon="search" />}
+                                            onClick={
+                                                searching || request.busy
+                                                    ? undefined
+                                                    : request.sources.start
+                                            }
+                                            variant="filled"
+                                        >
+                                            {searching
+                                                ? t('naviConnect.albumPage.searchingButton')
+                                                : t('naviConnect.albumPage.findSources')}
+                                        </Button>
+                                    )}
+                                    <WishlistButton artist={artistName} rgid={rgid} title={title} />
+                                </Group>
+                                <Fold name="downloads-off" open={offer === 'wishlistOnly'}>
+                                    <Text
+                                        className={ghostStyles.offLine}
+                                        data-downloads-off=""
+                                        isMuted
+                                        size="sm"
                                     >
-                                        {searching
-                                            ? t('naviConnect.albumPage.searchingButton')
-                                            : t('naviConnect.albumPage.findSources')}
-                                    </Button>
-                                )}
-                                <WishlistButton artist={artistName} rgid={rgid} title={title} />
-                            </Group>
-                            <Fold name="downloads-off" open={offer === 'wishlistOnly'}>
-                                <Text
-                                    className={ghostStyles.offLine}
-                                    data-downloads-off=""
-                                    isMuted
-                                    size="sm"
-                                >
-                                    {t('naviConnect.albumPage.downloadsOff')}
-                                </Text>
-                            </Fold>
-                        </div>
-                    )}
-                </Stack>
-            }
-            imageUrl={rgid ? caaCoverUrl(rgid) : null}
-            itemType={LibraryItem.ALBUM}
-            kicker={t('naviConnect.albumPage.kicker')}
-            route={AppRoute.LIBRARY_ALBUMS}
-            title={title || 'Album'}
-        >
-            {!rgid && <Text isMuted>{t('naviConnect.albumPage.noRgid')}</Text>}
-            {state === 'unconfigured' && (
-                <Text isMuted>{t('naviConnect.albumPage.unconfigured')}</Text>
-            )}
-            {state === 'older' && <Text isMuted>{t('naviConnect.albumPage.older')}</Text>}
-            {state === 'loading' && <AlbumPageGhost />}
-            {state === 'ready' && rgid && (
-                <NotOwnedAlbum
-                    artist={artistName}
-                    meta={meta}
-                    request={request}
-                    requestBox={
-                        boxMounted && (
-                            <Fold name="request-offer" open={offer === 'sources'} tall>
-                                <AlbumRequestBox
-                                    artist={artistName}
-                                    coverUrl={caaCoverUrl(rgid)}
-                                    ownedAlbumId={ownedAlbumId ?? null}
-                                    request={request}
-                                    rgid={rgid}
-                                    title={title}
-                                />
-                            </Fold>
-                        )
-                    }
-                    rgid={rgid}
-                />
-            )}
-        </ForkDetailPage>
+                                        {t('naviConnect.albumPage.downloadsOff')}
+                                    </Text>
+                                </Fold>
+                            </div>
+                        )}
+                    </Stack>
+                }
+                imageUrl={rgid ? caaCoverUrl(rgid) : null}
+                itemType={LibraryItem.ALBUM}
+                kicker={t('naviConnect.albumPage.kicker')}
+                route={AppRoute.LIBRARY_ALBUMS}
+                title={title || 'Album'}
+            >
+                {!rgid && <Text isMuted>{t('naviConnect.albumPage.noRgid')}</Text>}
+                {state === 'unconfigured' && (
+                    <Text isMuted>{t('naviConnect.albumPage.unconfigured')}</Text>
+                )}
+                {state === 'older' && <Text isMuted>{t('naviConnect.albumPage.older')}</Text>}
+                {state === 'loading' && <AlbumPageGhost />}
+                {state === 'ready' && rgid && (
+                    <NotOwnedAlbum
+                        artist={artistName}
+                        meta={meta}
+                        request={request}
+                        requestBox={
+                            boxMounted && (
+                                <Fold name="request-offer" open={offer === 'sources'} tall>
+                                    <AlbumRequestBox
+                                        artist={artistName}
+                                        coverUrl={caaCoverUrl(rgid)}
+                                        ownedAlbumId={ownedAlbumId ?? null}
+                                        request={request}
+                                        rgid={rgid}
+                                        title={title}
+                                    />
+                                </Fold>
+                            )
+                        }
+                        rgid={rgid}
+                    />
+                )}
+            </ForkDetailPage>
+        </ClipPlayerProvider>
     );
 };
 

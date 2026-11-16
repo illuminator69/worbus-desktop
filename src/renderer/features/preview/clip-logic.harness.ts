@@ -3,7 +3,16 @@ import test from 'node:test';
 
 import type { LbBotClip, LbBotClipAudio, LbBotResult } from '../../../shared/types/lbbot-types.ts';
 
-import { clipOffered, clipOutcome, durationMsOf, findOutcome } from './clip-logic.ts';
+import {
+    CLIP_IDLE,
+    clipOffered,
+    clipOutcome,
+    type ClipState,
+    clipTooShort,
+    durationMsOf,
+    findOutcome,
+    nextClipState,
+} from './clip-logic.ts';
 
 /**
  * Clips stage B, Task D1: what one tap's two answers mean, and when the control is a clip at all.
@@ -120,4 +129,224 @@ test('durationMsOf: whole milliseconds from MusicBrainz seconds, nothing for no 
     assert.equal(durationMsOf({ durationSeconds: 0 }), undefined);
     assert.equal(durationMsOf({ durationSeconds: -3 }), undefined);
     assert.equal(durationMsOf({ durationSeconds: Number.NaN }), undefined);
+});
+
+// ---------------------------------------------------------------------------
+// Task D2: one clip on a row - the state and the main player's hand-off
+// ---------------------------------------------------------------------------
+
+const tap = (row: number, mainPlaying = true) => ({ mainPlaying, row, type: 'tap' as const });
+
+/** Run events from a state, returning the last step and every pause/resume asked for on the way. */
+const run = (from: ClipState, ...events: Parameters<typeof nextClipState>[1][]) => {
+    let state = from;
+    let pauses = 0;
+    let resumes = 0;
+    let step = nextClipState(state, events[0]);
+    for (const event of events) {
+        step = nextClipState(state, event);
+        state = step.state;
+        if (step.pauseMain) pauses++;
+        if (step.resumeMain) resumes++;
+    }
+    return { pauses, resumes, state, step };
+};
+
+test('a tap while this device plays pauses the main player once and loads that row', () => {
+    const step = nextClipState(CLIP_IDLE, tap(3));
+    assert.equal(step.state.phase, 'loading');
+    assert.equal(step.state.row, 3);
+    assert.equal(step.pauseMain, true);
+    assert.equal(step.state.pausedMain, true);
+    assert.deepEqual(step.load, { row: 3, token: step.state.token });
+    assert.equal(step.resumeMain, false);
+});
+
+test('a tap with nothing playing here (paused, or another device active) pauses nothing', () => {
+    const step = nextClipState(CLIP_IDLE, tap(3, false));
+    assert.equal(step.pauseMain, false);
+    assert.equal(step.state.pausedMain, false);
+    const ended = run(
+        step.state,
+        { token: step.state.token, type: 'started' },
+        {
+            token: step.state.token,
+            type: 'ended',
+        },
+    );
+    assert.equal(ended.resumes, 0, 'nothing was paused, so nothing resumes');
+});
+
+test('a second tap while the first is still loading wins; the first answer is dropped', () => {
+    const first = nextClipState(CLIP_IDLE, tap(1));
+    const second = nextClipState(first.state, tap(2));
+    assert.equal(second.state.row, 2);
+    assert.equal(second.state.phase, 'loading');
+    assert.notEqual(second.state.token, first.state.token);
+    assert.equal(second.pauseMain, false, 'the second takes over the first pause');
+    assert.equal(second.resumeMain, false, 'and does not hand the music back in between');
+    assert.equal(second.state.pausedMain, true);
+    assert.deepEqual(second.load, { row: 2, token: second.state.token });
+    // The first row's late answers change nothing.
+    for (const late of [
+        { outcome: 'none' as const, token: first.state.token, type: 'answer' as const },
+        { token: first.state.token, type: 'started' as const },
+        { progress: 0.5, token: first.state.token, type: 'progress' as const },
+        { token: first.state.token, type: 'ended' as const },
+        { token: first.state.token, type: 'decodeFailed' as const },
+    ]) {
+        const step = nextClipState(second.state, late);
+        assert.equal(step.state, second.state, `late ${late.type}`);
+        assert.equal(step.resumeMain || step.pauseMain || step.stopAudio || !!step.load, false);
+    }
+});
+
+test('two taps on two rows, then the clip ends: one pause and one resume in all', () => {
+    const first = nextClipState(CLIP_IDLE, tap(1));
+    const out = run(
+        first.state,
+        { token: first.state.token, type: 'started' },
+        tap(2, false), // the main player reads paused now: the clip paused it
+        { token: first.state.token + 1, type: 'started' },
+        { token: first.state.token + 1, type: 'ended' },
+    );
+    assert.equal(out.pauses + (first.pauseMain ? 1 : 0), 1);
+    assert.equal(out.resumes, 1);
+    assert.equal(out.state.phase, 'idle');
+});
+
+test('a tap on another row while one plays stops the playing audio', () => {
+    const first = nextClipState(CLIP_IDLE, tap(1));
+    const playing = nextClipState(first.state, { token: first.state.token, type: 'started' });
+    const second = nextClipState(playing.state, tap(4, false));
+    assert.equal(second.stopAudio, true);
+    assert.equal(second.state.row, 4);
+});
+
+test('started, progress and the end: playing with its progress, then the music back', () => {
+    const first = nextClipState(CLIP_IDLE, tap(0));
+    const token = first.state.token;
+    const playing = nextClipState(first.state, { token, type: 'started' });
+    assert.equal(playing.state.phase, 'playing');
+    const half = nextClipState(playing.state, { progress: 0.5, token, type: 'progress' });
+    assert.equal(half.state.progress, 0.5);
+    const ended = nextClipState(half.state, { token, type: 'ended' });
+    assert.equal(ended.state.phase, 'idle');
+    assert.equal(ended.state.row, null);
+    assert.equal(ended.resumeMain, true);
+    assert.equal(ended.state.pausedMain, false);
+});
+
+test('progress before the clip started is not shown', () => {
+    const first = nextClipState(CLIP_IDLE, tap(0));
+    const step = nextClipState(first.state, {
+        progress: 0.4,
+        token: first.state.token,
+        type: 'progress',
+    });
+    assert.equal(step.state.progress, 0);
+});
+
+test('a stop, and a second tap on the playing row, both hand the music back', () => {
+    const first = nextClipState(CLIP_IDLE, tap(2));
+    const playing = nextClipState(first.state, { token: first.state.token, type: 'started' });
+    for (const event of [{ type: 'stop' as const }, tap(2, false)]) {
+        const step = nextClipState(playing.state, event);
+        assert.equal(step.state.phase, 'idle', event.type);
+        assert.equal(step.stopAudio, true, event.type);
+        assert.equal(step.resumeMain, true, event.type);
+        assert.equal(step.load, null, event.type);
+    }
+    // Also while it is still loading (the tap on a spinning row cancels it).
+    const cancel = nextClipState(first.state, tap(2, false));
+    assert.equal(cancel.state.phase, 'idle');
+    assert.equal(cancel.resumeMain, true);
+});
+
+test('the main player starting for another reason stops the clip and resumes nothing', () => {
+    const first = nextClipState(CLIP_IDLE, tap(2));
+    for (const from of [
+        first.state,
+        nextClipState(first.state, { token: first.state.token, type: 'started' }).state,
+    ]) {
+        const step = nextClipState(from, { type: 'mainStarted' });
+        assert.equal(step.state.phase, 'idle', from.phase);
+        assert.equal(step.stopAudio, true, from.phase);
+        assert.equal(step.resumeMain, false, from.phase);
+        assert.equal(step.state.pausedMain, false, from.phase);
+    }
+});
+
+test('a clip that will not decode says so, and what it paused resumes', () => {
+    const first = nextClipState(CLIP_IDLE, tap(5));
+    const playing = nextClipState(first.state, { token: first.state.token, type: 'started' });
+    for (const from of [first.state, playing.state]) {
+        const step = nextClipState(from, { token: first.state.token, type: 'decodeFailed' });
+        assert.equal(step.state.phase, 'failed', from.phase);
+        assert.equal(step.state.row, 5, from.phase);
+        assert.equal(step.stopAudio, true, from.phase);
+        assert.equal(step.resumeMain, true, from.phase);
+    }
+});
+
+test("the find's outcomes show on the row and hand the music back", () => {
+    const first = nextClipState(CLIP_IDLE, tap(1));
+    for (const outcome of ['none', 'couldNotCheck', 'failed'] as const) {
+        const step = nextClipState(first.state, {
+            outcome,
+            token: first.state.token,
+            type: 'answer',
+        });
+        assert.equal(step.state.phase, outcome);
+        assert.equal(step.state.row, 1);
+        assert.equal(step.resumeMain, true, outcome);
+    }
+    const none = nextClipState(first.state, {
+        outcome: 'noClipsHere',
+        token: first.state.token,
+        type: 'answer',
+    });
+    assert.equal(
+        none.state.phase,
+        'idle',
+        'no clips on this server: the control goes, the row says nothing',
+    );
+    assert.equal(none.resumeMain, true);
+    const play = nextClipState(first.state, {
+        outcome: 'play',
+        token: first.state.token,
+        type: 'answer',
+    });
+    assert.equal(play.state, first.state, 'a play answer waits for the element to start');
+});
+
+test('a tap on a row that said "couldn\'t check" is the retry', () => {
+    const first = nextClipState(CLIP_IDLE, tap(1));
+    const said = nextClipState(first.state, {
+        outcome: 'couldNotCheck',
+        token: first.state.token,
+        type: 'answer',
+    });
+    const retry = nextClipState(said.state, tap(1));
+    assert.equal(retry.state.phase, 'loading');
+    assert.equal(retry.pauseMain, true);
+    assert.ok(retry.load);
+});
+
+test('a stop with nothing playing does nothing', () => {
+    const step = nextClipState(CLIP_IDLE, { type: 'stop' });
+    assert.equal(step.state, CLIP_IDLE);
+    assert.equal(step.resumeMain || step.stopAudio, false);
+    const main = nextClipState(CLIP_IDLE, { type: 'mainStarted' });
+    assert.equal(main.state, CLIP_IDLE);
+});
+
+test("clipTooShort (Ruling 8, no Content-Length): under 80 % of the find's seconds", () => {
+    assert.equal(clipTooShort(1.0, 30), true, 'the first 16 KB plays a second');
+    assert.equal(clipTooShort(23.9, 30), true);
+    assert.equal(clipTooShort(24, 30), false);
+    assert.equal(clipTooShort(29.989, 30), false);
+    assert.equal(clipTooShort(Number.NaN, 30), false, 'no length known: not judged');
+    assert.equal(clipTooShort(Number.POSITIVE_INFINITY, 30), false);
+    assert.equal(clipTooShort(5, 0), false, 'the find gave no length');
 });

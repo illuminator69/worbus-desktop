@@ -5,6 +5,7 @@ import { MpvPlayerEngine, MpvPlayerEngineHandle } from './engine/mpv-player-engi
 
 import { usePlayerEvents } from '/@/renderer/features/player/audio-player/hooks/use-player-events';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
+import { noteEnginePaused } from '/@/renderer/features/player/utils/engine-paused';
 import {
     usePlaybackSettings,
     usePlayerActions,
@@ -190,7 +191,10 @@ export function MpvPlayer() {
     useEffect(() => {
         const was = wasLocallyPlayingRef.current;
         wasLocallyPlayingRef.current = localPlayerStatus === PlayerStatus.PLAYING;
-        if (was && localPlayerStatus === PlayerStatus.PAUSED) recordStoppedPosition();
+        if (was && localPlayerStatus === PlayerStatus.PAUSED) {
+            recordStoppedPosition();
+            noteEnginePaused(); // clips: the fade is over (Ruling 5)
+        }
     }, [localPlayerStatus, recordStoppedPosition]);
 
     useEffect(() => {
