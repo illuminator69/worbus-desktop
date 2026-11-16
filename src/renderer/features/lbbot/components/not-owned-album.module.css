@@ -84,6 +84,13 @@
     white-space: nowrap;
 }
 
+/* Clips: where they come from, one line under the track list. */
+.clips-source {
+    margin: 8px 0 0;
+    font-size: 12px;
+    color: var(--theme-colors-foreground-muted);
+}
+
 /* Clips: a row's outcome, a second line inside the 38 px row, so the list does not move. */
 .clip-outcome {
     display: block;

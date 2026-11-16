@@ -6,7 +6,7 @@ import { ReleasePill } from '/@/renderer/features/discography/components/release
 import { type AlbumRequest } from '/@/renderer/features/lbbot/hooks/use-album-request';
 import { caaCoverUrl } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { PreviewButton } from '/@/renderer/features/preview/components/preview-button';
-import { useClipPlayer } from '/@/renderer/features/preview/use-clip-player';
+import { useClipPlayer, useClipsOffered } from '/@/renderer/features/preview/use-clip-player';
 import { Button } from '/@/shared/components/button/button';
 import { SegmentedControl } from '/@/shared/components/segmented-control/segmented-control';
 import { Select } from '/@/shared/components/select/select';
@@ -71,6 +71,7 @@ export const AlbumTracklist = ({
     const tracks = tracklistQuery.data?.tracks ?? [];
     // Clips: the one row a clip's outcome is about says it under its title (the row keeps its height).
     const clips = useClipPlayer();
+    const clipsOffered = useClipsOffered();
     const outcomeRow = clips?.state.row ?? null;
     const outcome =
         clips?.state.phase === 'none' ||
@@ -150,6 +151,11 @@ export const AlbumTracklist = ({
                             </ReleasePill>
                         </div>
                     ))}
+                    {clipsOffered && tracks.length > 0 && (
+                        <p className={styles.clipsSource} data-clips-source="">
+                            {t('naviConnect.clips.source')}
+                        </p>
+                    )}
                     {tracklistQuery.data && tracks.length === 0 && (
                         <p className={styles.muted}>{t('naviConnect.albumPage.noTracklist')}</p>
                     )}

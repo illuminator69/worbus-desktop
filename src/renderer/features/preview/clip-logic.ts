@@ -73,23 +73,26 @@ export const clipTooShort = (loadedSeconds: number, findSeconds: number): boolea
 // One clip on a row (Task D2): the page's clip state and the main player's hand-off
 // ---------------------------------------------------------------------------
 
+/**
+ * What happens to the page's clip player:
+ * - `tap`: a row's control; `mainPlaying` is "this device is the active one and its player plays".
+ * - `playAll`: the header's Play clips over rows 0 to `count - 1` (or, while it runs, its Stop clips).
+ * - `answer`: the find and the audio answered; anything but `play` ends that row's clip with it.
+ * - `progress`, `started`, `ended`: the clip element's own.
+ * - `decodeFailed`: the element would not decode (its `error`, a rejected play(), a clip too short).
+ * - `mainStarted`: the main player went PLAYING for a reason that is not the clip's (a media key, MPRIS,
+ *   the player bar, a transfer here), or another device took the session: stop, resume nothing.
+ * - `stop`: the user's stop, or leaving the page or the window.
+ */
 export type ClipEvent =
-    /** The find and the audio answered: anything but `play` ends the clip with that outcome. */
-    | {
-          mainPlaying: boolean;
-          row: number;
-          /** This device is the active one and its player is playing. */ type: 'tap';
-      }
-    /** The element would not decode (its `error`, a rejected play(), a clip too short). */
+    | { count: number; mainPlaying: boolean; type: 'playAll' }
+    | { mainPlaying: boolean; row: number; type: 'tap' }
     | { outcome: ClipOutcome; token: number; type: 'answer' }
-    /** The main player went PLAYING for a reason that is not the clip's (a media key, MPRIS, the
-     *  player bar, a transfer here), or another device took the session: stop, resume nothing. */
     | { progress: number; token: number; type: 'progress' }
     | { token: number; type: 'decodeFailed' }
     | { token: number; type: 'ended' }
     | { token: number; type: 'started' }
     | { type: 'mainStarted' }
-    /** The user's stop, or leaving the page or the window. */
     | { type: 'stop' };
 
 export type ClipPhase = 'couldNotCheck' | 'failed' | 'idle' | 'loading' | 'none' | 'playing';
@@ -105,6 +108,8 @@ export interface ClipState {
     row: null | number;
     /** Per tap: an answer carrying an older token is dropped when it lands (review focus 1). */
     token: number;
+    /** Play clips is running over rows 0 to `count - 1`; null for a single row's clip. */
+    walk: null | { count: number };
 }
 
 export interface ClipStep {
@@ -125,6 +130,7 @@ export const CLIP_IDLE: ClipState = {
     progress: 0,
     row: null,
     token: 0,
+    walk: null,
 };
 
 const isActive = (state: ClipState) => state.phase === 'loading' || state.phase === 'playing';
@@ -148,26 +154,61 @@ const finish = (state: ClipState, phase: ClipPhase, resume: boolean, stopAudio =
             phase,
             progress: 0,
             row: phase === 'idle' ? null : state.row,
+            walk: null,
         },
         { resumeMain: resume && state.pausedMain, stopAudio },
     );
+
+/** Load `row` under a new token, keeping (or taking) the main player's pause: one pause and one
+ *  resume for a whole run of clips (Ruling 6). */
+const begin = (
+    state: ClipState,
+    row: number,
+    mainPlaying: boolean,
+    walk: ClipState['walk'],
+): ClipStep => {
+    const token = state.token + 1;
+    const held = isActive(state) && state.pausedMain;
+    return step(
+        { pausedMain: held || mainPlaying, phase: 'loading', progress: 0, row, token, walk },
+        { load: { row, token }, pauseMain: mainPlaying && !held, stopAudio: isActive(state) },
+    );
+};
+
+/** This row is done (ended, no clip, would not play): Play clips goes on to the next row, a single
+ *  clip ends there. The last row ends the walk and hands the music back. */
+const onward = (state: ClipState, phase: ClipPhase): ClipStep => {
+    const next = (state.row ?? -1) + 1;
+    if (state.walk && next < state.walk.count) return begin(state, next, false, state.walk);
+    return finish(state, state.walk ? 'idle' : phase, true);
+};
 
 export const nextClipState = (state: ClipState, event: ClipEvent): ClipStep => {
     switch (event.type) {
         case 'answer': {
             if (event.token !== state.token || !isActive(state)) return step(state);
             if (event.outcome === 'play') return step(state);
+            // Play clips skips a row with no clip, or one that would not play, and stops on the
+            // first "couldn't check", which that row then says (review focus 5).
+            if (event.outcome === 'none' || event.outcome === 'failed') {
+                return onward(state, event.outcome);
+            }
             return finish(state, event.outcome === 'noClipsHere' ? 'idle' : event.outcome, true);
         }
         case 'decodeFailed':
             if (event.token !== state.token || !isActive(state)) return step(state);
-            return finish(state, 'failed', true);
+            return onward(state, 'failed');
         case 'ended':
             if (event.token !== state.token || !isActive(state)) return step(state);
-            return finish(state, 'idle', true);
+            return onward(state, 'idle');
         case 'mainStarted':
             if (!isActive(state)) return step(state);
             return finish(state, 'idle', false);
+        case 'playAll':
+            // While it runs, the same button is Stop clips.
+            if (isActive(state) && state.walk) return finish(state, 'idle', true);
+            if (event.count <= 0) return step(state);
+            return begin(state, 0, event.mainPlaying, { count: event.count });
         case 'progress':
             if (event.token !== state.token || state.phase !== 'playing') return step(state);
             return step({ ...state, progress: Math.min(1, Math.max(0, event.progress)) });
@@ -177,21 +218,10 @@ export const nextClipState = (state: ClipState, event: ClipEvent): ClipStep => {
         case 'stop':
             if (!isActive(state)) return step(state);
             return finish(state, 'idle', true);
-        case 'tap': {
-            // A tap on the row that is loading or playing is its stop.
+        case 'tap':
+            // A tap on the row that is loading or playing is its stop; on any other row it plays that
+            // row's clip alone (a running Play clips ends).
             if (isActive(state) && state.row === event.row) return finish(state, 'idle', true);
-            const pauseMain = event.mainPlaying && !state.pausedMain;
-            const token = state.token + 1;
-            return step(
-                {
-                    pausedMain: (isActive(state) && state.pausedMain) || event.mainPlaying,
-                    phase: 'loading',
-                    progress: 0,
-                    row: event.row,
-                    token,
-                },
-                { load: { row: event.row, token }, pauseMain, stopAudio: isActive(state) },
-            );
-        }
+            return begin(state, event.row, event.mainPlaying, null);
     }
 };

@@ -21,6 +21,7 @@ import {
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { Fold } from '/@/renderer/features/motion/fold';
 import { durationMsOf } from '/@/renderer/features/preview/clip-logic';
+import { PlayClipsButton } from '/@/renderer/features/preview/components/preview-button';
 import { ClipPlayerProvider, type ClipTrack } from '/@/renderer/features/preview/use-clip-player';
 import { ForkDetailPage } from '/@/renderer/features/shared/components/fork-detail-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
@@ -238,6 +239,7 @@ const LbBotExternalAlbumRoute = () => {
                                         </Button>
                                     )}
                                     <WishlistButton artist={artistName} rgid={rgid} title={title} />
+                                    <PlayClipsButton />
                                 </Group>
                                 <Fold name="downloads-off" open={offer === 'wishlistOnly'}>
                                     <Text

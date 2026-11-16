@@ -79,7 +79,11 @@ export const useNoClipsHere = (): boolean =>
     useSyncExternalStore(subscribeNoClips, () => noClipsHere);
 
 export interface ClipPlayer {
+    /** How many rows the page's track list has. */
+    count: number;
     play: (row: number) => void;
+    /** Play clips: every row's clip in order; while it runs, Stop clips. */
+    playAll: () => void;
     state: ClipState;
     stop: () => void;
 }
@@ -303,9 +307,32 @@ const useClipController = (tracks: ClipTrack[]): ClipPlayer => {
         (row: number) => dispatch({ mainPlaying: mainPlayingHere(), row, type: 'tap' }),
         [dispatch],
     );
+    const playAll = useCallback(
+        () =>
+            dispatch({
+                count: tracksRef.current.length,
+                mainPlaying: mainPlayingHere(),
+                type: 'playAll',
+            }),
+        [dispatch],
+    );
     const stop = useCallback(() => dispatch({ type: 'stop' }), [dispatch]);
 
-    return useMemo(() => ({ play, state, stop }), [play, state, stop]);
+    // Leaving (design §4.2 LIFECYCLE). The window minimized or hidden to the tray: main tells us
+    // (Ruling 4), and the clip stops and gives the music back. The window closing for good unloads
+    // the page: the clip's element and its bytes are dropped, and nothing is resumed into an app
+    // that is going away.
+    useEffect(() => window.api?.browser?.onWentAway?.(stop), [stop]);
+    useEffect(() => {
+        window.addEventListener('pagehide', releaseElement);
+        return () => window.removeEventListener('pagehide', releaseElement);
+    }, [releaseElement]);
+
+    const count = tracks.length;
+    return useMemo(
+        () => ({ count, play, playAll, state, stop }),
+        [count, play, playAll, state, stop],
+    );
 };
 
 /**

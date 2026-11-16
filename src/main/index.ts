@@ -915,7 +915,17 @@ async function createWindow(first = true): Promise<void> {
         }
     });
 
+    // Clips (stage B, Ruling 4): the renderer gets no signal of its own for these (spike D0:
+    // `backgroundThrottling: false` keeps the page visible and running), so an album page's clip
+    // stops on this one. Close-to-tray and minimize-to-tray both end in `hide`.
+    const sendWentAway = () => {
+        if (mainWindow && !mainWindow.isDestroyed())
+            mainWindow.webContents.send('window-went-away');
+    };
+    mainWindow.on('hide', sendWentAway);
+
     mainWindow.on('minimize', () => {
+        sendWentAway();
         if (store.get('window_minimize_to_tray') === true) {
             log.info('Main window minimized to tray');
             setImmediate(() => {

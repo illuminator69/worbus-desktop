@@ -11,6 +11,7 @@ import {
 } from '/@/renderer/features/preview/hooks/use-preview';
 import { useClipPlayer, useClipsOffered } from '/@/renderer/features/preview/use-clip-player';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
+import { Button } from '/@/shared/components/button/button';
 import { Icon } from '/@/shared/components/icon/icon';
 import { toast } from '/@/shared/components/toast/toast';
 import { Play } from '/@/shared/types/types';
@@ -178,3 +179,27 @@ const ClipButton = ({ row, title }: { row: number; title: string }) => {
 
 /** The ring's circumference (r = 10.5). */
 const RING = 2 * Math.PI * 10.5;
+
+/**
+ * The album header's Play clips (design §4.1): every row's clip in order, skipping rows with none and
+ * stopping on the first that could not be checked; while it runs it is Stop clips. Shown only where
+ * the rows offer clips.
+ */
+export const PlayClipsButton = () => {
+    const { t } = useTranslation();
+    const clips = useClipPlayer();
+    const offered = useClipsOffered();
+    if (!clips || !offered || clips.count === 0) return null;
+    const { phase, walk } = clips.state;
+    const running = !!walk && (phase === 'loading' || phase === 'playing');
+    return (
+        <Button
+            data-play-clips={running ? 'running' : ''}
+            leftSection={<Icon icon={running ? 'mediaStop' : 'mediaPlay'} />}
+            onClick={clips.playAll}
+            variant="default"
+        >
+            {running ? t('naviConnect.clips.stopAll') : t('naviConnect.clips.playAll')}
+        </Button>
+    );
+};
