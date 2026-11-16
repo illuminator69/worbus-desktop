@@ -6,11 +6,14 @@ import test from 'node:test';
 import { isPrivateAddress } from '../../../shared/utils/hub-addresses.ts';
 import { serverVersionCopy } from '../settings/components/server/server-status.ts';
 import {
+    attentionAsks,
     attentionImports,
     importsRow,
     lbPageLink,
+    libraryToFixCount,
     serverVersionOf,
     toFixCount,
+    toFixSection,
 } from './lb-page-link.ts';
 
 /**
@@ -140,4 +143,49 @@ test('the row says the fixed sentences, and its button opens the system browser'
         read('src/renderer/features/library-matches/routes/library-matches-route.tsx'),
         /<ToFixSection \/>/,
     );
+});
+
+// Non-admin asks (2026-11-15), Task D4: the asks waiting for an admin (`/lb/attention`'s
+// `counts.asks`, an admin's read only) are to fix too: Library Matches' number counts them in
+// either downloads mode (an admin decides an ask whether or not the server downloads), and To fix
+// says so in a line that opens the wishlist. An lb-bot from before asks sends no `asks`: 0.
+test('to_fix_counts_the_asks', () => {
+    const answer = { counts: { asks: 3, folders: 2, imports: 1 }, folders: [], foldersCut: 0 };
+    assert.equal(attentionAsks(answer), 3);
+    assert.equal(libraryToFixCount(answer, true), 6);
+    assert.equal(libraryToFixCount(answer, false), 4, 'downloading off: the asks still count');
+    const section = toFixSection(answer, true);
+    assert.equal(section.asks, 3);
+    assert.equal(section.count, 6);
+    assert.equal(toFixSection(answer, false).count, 4);
+    // The ledger's failures stay Activity's.
+    assert.equal(toFixCount([SETTLED_FAILED], answer), 7);
+});
+
+test('an_old_lbbot_counts_no_asks', () => {
+    const old = { counts: { folders: 2, imports: 1 } };
+    assert.equal(attentionAsks(old), 0);
+    assert.equal(libraryToFixCount(old, true), 3);
+    assert.equal(toFixSection(old, true).asks, 0);
+    for (const bad of [
+        null,
+        undefined,
+        {},
+        { counts: { asks: -1 } },
+        { counts: { asks: '3' } },
+        { counts: { asks: 1.5 } },
+    ]) {
+        assert.equal(attentionAsks(bad), 0);
+    }
+});
+
+test('the_to_fix_section_has_a_line_for_the_asks_that_opens_the_wishlist', () => {
+    const section = read('src/renderer/features/lbbot/components/to-fix-section.tsx');
+    assert.match(section, /naviConnect\.toFix\.asks/);
+    assert.match(section, /AppRoute\.WISHLIST/);
+    const en = JSON.parse(read('src/i18n/locales/en.json')) as {
+        naviConnect: { toFix: Record<string, string> };
+    };
+    assert.equal(en.naviConnect.toFix.asks_one, '{{count}} album asked for');
+    assert.equal(en.naviConnect.toFix.asksTitle, 'Albums asked for');
 });

@@ -2089,6 +2089,11 @@
             "title_other": "{{count}} imports need you"
         },
         "toFix": {
+            "asks_one": "{{count}} album asked for",
+            "asks_other": "{{count}} albums asked for",
+            "asksLine": "Waiting for an admin to approve or decline.",
+            "asksOpen": "Open the wishlist",
+            "asksTitle": "Albums asked for",
             "files_one": "{{count}} file",
             "files_other": "{{count}} files",
             "folderAway": "Open lb-bot's page on your home network to file it.",
@@ -2099,7 +2104,7 @@
             "imports_other": "{{count}} imports",
             "intro": "What lb-bot could not finish on its own. Each one opens in lb-bot, where it is fixed.",
             "more": "and {{count}} more in lb-bot",
-            "movedHere": "Imports and downloaded folders to fix are in Library Matches.",
+            "movedHere": "Imports, downloaded folders to file and albums asked for are in Library Matches.",
             "movedOpen": "Open Library Matches",
             "nothing": "Nothing to fix.",
             "summary": "{{count}} to fix: {{parts}}",

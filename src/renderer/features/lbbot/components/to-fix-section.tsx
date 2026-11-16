@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 
 import styles from '../routes/lbbot-downloads-route.module.css';
 
@@ -14,6 +15,7 @@ import {
     lbPlaceLink,
     toFixSection,
 } from '/@/renderer/features/lbbot/lb-page-link';
+import { AppRoute } from '/@/renderer/router/routes';
 import { useHubStore } from '/@/renderer/store/hub.store';
 import { Button } from '/@/shared/components/button/button';
 import { Stack } from '/@/shared/components/stack/stack';
@@ -28,23 +30,25 @@ import { isPrivateAddress } from '/@/shared/utils/hub-addresses';
  * section (failed gaps and requests, picks) and its artists to check.
  *
  * Since the owner's ruling (2026-11-13) it is Library Matches' To fix section, not Activity's. Its
- * number is the chip's and the page header's (lb-bot's `imports + folders`, `libraryToFixCount`),
+ * number is the chip's and the page header's (lb-bot's `imports + folders` and, non-admin asks,
+ * the asks waiting for an admin, with a line that opens the wishlist; `libraryToFixCount`),
  * and the first line says what it is made of: "41 to fix: 16 imports, 25 downloaded folders to
  * file". Activity's own counts are downloads.
  */
 export const ToFixSection = () => {
     const { t } = useTranslation();
+    const navigate = useNavigate();
     const attention = useLbBotAttention().data;
     const downloadsOn = useLbBotDownloadsShown();
     const webUrl = useLbBotWebUrl();
     const activeAddress = useHubStore((s) => s.server?.activeAddress ?? null);
     const section = toFixSection(attention, downloadsOn);
 
+    const folderCount = section.count - section.imports - section.asks;
     const parts = [
         section.imports > 0 ? t('naviConnect.toFix.imports', { count: section.imports }) : '',
-        section.count > section.imports
-            ? t('naviConnect.toFix.folders', { count: section.count - section.imports })
-            : '',
+        folderCount > 0 ? t('naviConnect.toFix.folders', { count: folderCount }) : '',
+        section.asks > 0 ? t('naviConnect.toFix.asks', { count: section.asks }) : '',
     ].filter(Boolean);
 
     return (
@@ -63,6 +67,22 @@ export const ToFixSection = () => {
                 </Text>
             )}
             <ImportsRow />
+            {/* Non-admin asks: decided on the wishlist page, in its Asked for section. */}
+            {section.asks > 0 && (
+                <div className={styles.row} data-to-fix-asks="">
+                    <Stack className={styles.body} gap="0.15rem">
+                        <Text isNoSelect lineClamp={1}>
+                            {t('naviConnect.toFix.asksTitle')} ({section.asks})
+                        </Text>
+                        <Text isMuted size="sm">
+                            {t('naviConnect.toFix.asksLine')}
+                        </Text>
+                    </Stack>
+                    <Button onClick={() => navigate(AppRoute.WISHLIST)} variant="subtle">
+                        {t('naviConnect.toFix.asksOpen')}
+                    </Button>
+                </div>
+            )}
             {section.folders.map((folder) => {
                 const link = lbPlaceLink(webUrl, activeAddress, isPrivateAddress, folder.id);
                 const detail = folderDetail(folder, (count) =>
