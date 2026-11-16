@@ -91,6 +91,7 @@ import {
     toListenBrainzChart,
     toPlaylistsMissing,
 } from './listenbrainz-reads-body';
+import { wishlistNewlyAdded } from './wishlist-add-answer';
 
 import { getMainWindow } from '/@/main/index';
 import { toFindIt } from '/@/shared/utils/find-it';
@@ -2803,9 +2804,8 @@ ipcMain.handle(
         const result = await request('POST', '/lb/wishlist', {
             body: { artist: args.artist, rgid: args.rgid, title: args.title },
         });
-        // `data`: newly added. lb-bot answers an album already on the list `ok` with
-        // `added: false`; an lb-bot that sends no `added` reads as added.
-        return { ...result, data: result.ok && result.data?.added !== false };
+        // `data`: newly added (`wishlistNewlyAdded`: an album already listed is not).
+        return { ...result, data: wishlistNewlyAdded(result) };
     },
 );
 
