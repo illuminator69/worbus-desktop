@@ -1972,6 +1972,7 @@
             "ownershipChip": "Ownership: {{value}}",
             "pill": {
                 "filling": "{{done}}/{{wanted}} filling",
+                "lbPopular": "Popular",
                 "missing": "Missing",
                 "owned": "Owned",
                 "partly": "{{present}} of {{total}}",
@@ -1995,6 +1996,7 @@
             "showAll": "Show all",
             "sort": {
                 "added": "Recently added",
+                "lbPopular": "Popular on ListenBrainz",
                 "plays": "Your plays",
                 "title": "Title",
                 "year": "Year"

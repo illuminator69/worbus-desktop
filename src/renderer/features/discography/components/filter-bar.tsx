@@ -30,6 +30,8 @@ interface FilterBarProps {
     items: DiscographyItem[];
     /** lb-bot knows the artist: the ownership filter means something. */
     known: boolean;
+    /** ListenBrainz answered with plays for the artist: "Popular on ListenBrainz" is offered. */
+    lbPopularity?: boolean;
     /** The Rescan control (Task 4), at the right end. */
     rescan?: ReactNode;
     search: string;
@@ -47,6 +49,7 @@ interface FilterBarProps {
 export const FilterBar = ({
     items,
     known,
+    lbPopularity,
     rescan,
     search,
     searchRef,
@@ -151,7 +154,7 @@ export const FilterBar = ({
                     </button>
                 </DropdownMenu.Target>
                 <DropdownMenu.Dropdown>
-                    {SORTS.map((sort) => (
+                    {(lbPopularity ? [...SORTS, 'lbPopular' as const] : SORTS).map((sort) => (
                         <DropdownMenu.Item
                             isSelected={view.sort === sort}
                             key={sort}

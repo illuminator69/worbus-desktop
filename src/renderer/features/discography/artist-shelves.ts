@@ -27,14 +27,18 @@ const inDefaultOrder = (items: DiscographyItem[]) => sortItems(items, DEFAULT_VI
 /**
  * What the artist is known for here: owned and partly owned releases by plays (ties newest year
  * first, no year last), then releases still syncing newest first, then missing albums (not EPs or
- * other kinds) newest first. Distinct by key, at most `limit`.
+ * other kinds) by ListenBrainz plays when the page has them (ties and the uncounted newest first).
+ * Distinct by key, at most `limit`.
  */
 export const popularReleases = (items: DiscographyItem[], limit: number): DiscographyItem[] => {
     const ordered = inDefaultOrder(items);
     // Array.prototype.sort is stable, so the default order (newest year first) breaks plays ties.
     const owned = ordered.filter(isOwned).sort((a, b) => b.plays - a.plays);
     const syncing = ordered.filter((item) => item.ownership === 'syncing');
-    const missing = ordered.filter((item) => item.ownership === 'missing' && item.kind === 'album');
+    // Discovery stage 2: by ListenBrainz plays; ties and the uncounted keep the default order.
+    const missing = ordered
+        .filter((item) => item.ownership === 'missing' && item.kind === 'album')
+        .sort((a, b) => (b.lbPlays ?? -1) - (a.lbPlays ?? -1));
     const seen = new Set<string>();
     const picked: DiscographyItem[] = [];
     for (const item of [...owned, ...syncing, ...missing]) {

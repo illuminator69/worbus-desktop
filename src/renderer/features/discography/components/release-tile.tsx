@@ -112,6 +112,13 @@ export const ReleaseTile = memo(function ReleaseTile({
                     year={item.year}
                 />
             )}
+            {/* Discovery stage 2: lb-bot's mark, as text at the bottom of the card (the
+                ownership pill holds the cover's top-left). */}
+            {item.lbPopular && (
+                <span className={styles.lbPopular} data-lb-popular="">
+                    {t('naviConnect.discography.pill.lbPopular')}
+                </span>
+            )}
         </div>
     );
 });

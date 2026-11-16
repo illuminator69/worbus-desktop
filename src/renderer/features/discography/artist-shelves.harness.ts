@@ -27,6 +27,8 @@ const item = (over: Partial<DiscographyItem> & { key: string }): DiscographyItem
     fill: null,
     gap: null,
     kind: 'album' as ReleaseKind,
+    lbPlays: null,
+    lbPopular: false,
     ownership: 'owned' as Ownership,
     plays: 0,
     rgid: `rg-${over.key}`,
@@ -242,4 +244,35 @@ test('aFailedLbBotAnswerIsNotScannable', () => {
     assert.equal(lbBotCanScan(undefined), false, 'not configured');
     assert.equal(lbBotCanScan(null), false, 'lb-bot down: the empty line showed with no scan');
     assert.equal(lbBotCanScan({ releases: [] }), true);
+});
+
+// Discovery stage 2 (D2): the albums the library lacks, ordered by ListenBrainz plays.
+
+test('popular_orders_missing_albums_by_listenbrainz_plays', () => {
+    const items = [
+        item({ key: 'own', plays: 3 }),
+        item({ key: 'new-quiet', lbPlays: 10, ownership: 'missing', year: 2024 }),
+        item({ key: 'old-loud', lbPlays: 900, ownership: 'missing', year: 1999 }),
+        item({ key: 'unknown-new', ownership: 'missing', year: 2023 }),
+        item({ key: 'unknown-old', ownership: 'missing', year: 2001 }),
+        item({ key: 'tie-new', lbPlays: 10, ownership: 'missing', year: 2025 }),
+    ];
+    // Owned keep their place and order; then the missing albums by plays, ties and the ones
+    // ListenBrainz does not count by today's newest first.
+    assert.deepEqual(keys(popularReleases(items, 10)), [
+        'own',
+        'old-loud',
+        'tie-new',
+        'new-quiet',
+        'unknown-new',
+        'unknown-old',
+    ]);
+});
+
+test('popular_without_an_answer_is_as_today', () => {
+    const items = [
+        item({ key: 'old', ownership: 'missing', year: 1999 }),
+        item({ key: 'new', ownership: 'missing', year: 2024 }),
+    ];
+    assert.deepEqual(keys(popularReleases(items, 10)), ['new', 'old']);
 });

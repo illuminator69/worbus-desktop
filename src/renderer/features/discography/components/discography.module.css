@@ -78,6 +78,16 @@
     min-width: 0;
 }
 
+/* "Popular" (discovery stage 2): a word under the card, never on the cover's top-left. */
+.lb-popular {
+    display: block;
+    padding: 0 2px;
+    margin-top: 2px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--theme-colors-primary);
+}
+
 .more {
     display: flex;
     justify-content: center;

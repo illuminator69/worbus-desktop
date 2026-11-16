@@ -10,10 +10,12 @@ import {
     filterItems,
     kindSettings,
     type OwnedAlbumInput,
+    popularityOffered,
     type ReleaseRowInput,
     sectionsOf,
     sortItems,
     summaryOf,
+    withPopularity,
 } from './discography-model.ts';
 
 /**
@@ -516,4 +518,80 @@ test('B-455: the rules before are kept', () => {
     assert.equal(pairs('Homogenic', 'Homogénic'), true, 'Latin accents fold');
     assert.equal(pairs('Hail to the Thief', 'Hail to the Thief - Live'), false);
     assert.equal(pairs('(Live)', '(Live)'), false, 'an empty key never pairs');
+});
+
+// Discovery stage 2 (D2): ListenBrainz's plays, joined by release-group id.
+
+const answer = (albums: { plays: number; popular?: boolean; rgid: string }[], known = true) => ({
+    albums: albums.map((a) => ({ popular: false, ...a })),
+    known,
+});
+
+test('buildItems carries no ListenBrainz plays', () => {
+    for (const entry of mixed()) {
+        assert.equal(entry.lbPlays, null);
+        assert.equal(entry.lbPopular, false);
+    }
+});
+
+test("withPopularity joins by rgid and reads lb-bot's mark", () => {
+    const items = withPopularity(
+        mixed(),
+        answer([
+            { plays: 500, popular: true, rgid: 'm1' },
+            { plays: 900, rgid: 'm2' },
+            { plays: 40, popular: true, rgid: 'r2' },
+            { plays: 7, rgid: 'not-here' },
+        ]),
+    );
+    const by = new Map(items.map((entry) => [entry.key, entry]));
+    assert.equal(by.get('m1')?.lbPlays, 500);
+    assert.equal(by.get('m1')?.lbPopular, true);
+    // The most played (a live album here) is not labelled: lb-bot did not mark it.
+    assert.equal(by.get('m2')?.lbPlays, 900);
+    assert.equal(by.get('m2')?.lbPopular, false);
+    // Owned albums join too, by their release-group id.
+    assert.equal(by.get('a-old')?.lbPlays, 40);
+    assert.equal(by.get('a-old')?.lbPopular, true);
+    assert.equal(by.get('a-new')?.lbPlays, null);
+    // Exactly the marked rows carry the label: never recomputed from plays.
+    assert.deepEqual(
+        items
+            .filter((entry) => entry.lbPopular)
+            .map((entry) => entry.key)
+            .sort(),
+        ['a-old', 'm1'],
+    );
+});
+
+test('an unknown artist or no answer changes nothing', () => {
+    const base = mixed();
+    assert.deepEqual(withPopularity(base, null), base);
+    assert.deepEqual(withPopularity(base, undefined), base);
+    assert.deepEqual(
+        withPopularity(base, answer([{ plays: 5, popular: true, rgid: 'm1' }], false)),
+        base,
+    );
+    assert.equal(popularityOffered(null), false);
+    assert.equal(popularityOffered(answer([], true)), false);
+    assert.equal(popularityOffered(answer([{ plays: 5, rgid: 'm1' }], false)), false);
+    assert.equal(popularityOffered(answer([{ plays: 5, rgid: 'm1' }])), true);
+});
+
+test('sortItems lbPopular: every release by ListenBrainz plays, the uncounted last', () => {
+    const items = withPopularity(
+        mixed(),
+        answer([
+            { plays: 500, rgid: 'm1' },
+            { plays: 900, rgid: 'm2' },
+            { plays: 40, rgid: 'r2' },
+        ]),
+    );
+    const sorted = keys(sortItems(items, view({ sort: 'lbPopular' })));
+    assert.deepEqual(sorted.slice(0, 3), ['m2', 'm1', 'a-old']);
+    // The rest by year, newest first, no year last (today's order).
+    assert.deepEqual(sorted.slice(3), ['a-new', 'a-live', 'a-part', 's1']);
+    const asc = keys(sortItems(items, view({ dir: 'asc', sort: 'lbPopular' })));
+    assert.deepEqual(asc.slice(0, 3), ['a-old', 'm1', 'm2']);
+    assert.deepEqual(asc.slice(3), ['a-new', 'a-live', 'a-part', 's1']);
 });

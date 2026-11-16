@@ -17,6 +17,10 @@ export interface DiscographyItem {
     /** The album id for an owned release, the release-group id otherwise. */
     key: string;
     kind: ReleaseKind;
+    /** ListenBrainz's plays for the release group (discovery stage 2), null without an answer. */
+    lbPlays: null | number;
+    /** lb-bot's "Popular" mark: one of the artist's three most played plain albums. */
+    lbPopular: boolean;
     ownership: Ownership;
     plays: number;
     rgid: string;
@@ -27,7 +31,8 @@ export interface DiscographyItem {
 export interface DiscographyView {
     dir: 'asc' | 'desc';
     own: 'all' | Ownership;
-    sort: 'added' | 'plays' | 'title' | 'year';
+    /** `lbPopular`: by ListenBrainz plays, offered only with an answer ({@link popularityOffered}). */
+    sort: 'added' | 'lbPopular' | 'plays' | 'title' | 'year';
     type: 'all' | ReleaseKind;
 }
 
@@ -151,6 +156,8 @@ export const buildItems = (
                 : null,
             key: album.id,
             kind,
+            lbPlays: null,
+            lbPopular: false,
             ownership: partly ? 'partly' : 'owned',
             plays: album.playCount ?? 0,
             rgid,
@@ -183,6 +190,8 @@ export const buildItems = (
             gap: null,
             key: albumId ?? row.rgid,
             kind: releaseKindOf([row.primaryType, ...row.secondaryTypes], false),
+            lbPlays: null,
+            lbPopular: false,
             ownership: albumId
                 ? 'owned'
                 : row.status === 'missing' && !landed
@@ -195,6 +204,33 @@ export const buildItems = (
         });
     }
     return items;
+};
+
+/** What {@link withPopularity} reads of `/lb/artist/popularity`'s answer. */
+export interface PopularityInput {
+    albums: { plays: number; popular: boolean; rgid: string }[];
+    known: boolean;
+}
+
+/** An answer with rows: the ListenBrainz sort is offered and the order and labels apply. */
+export const popularityOffered = (answer: null | PopularityInput | undefined): boolean =>
+    !!answer && answer.known && answer.albums.length > 0;
+
+/**
+ * ListenBrainz's plays and lb-bot's "Popular" mark, joined to the items by release-group id (never
+ * by name). Without an answer with rows (none yet, an unknown artist) the items are returned as
+ * they are. `popular` is lb-bot's (the three most played plain albums): read, never recomputed.
+ */
+export const withPopularity = (
+    items: DiscographyItem[],
+    answer: null | PopularityInput | undefined,
+): DiscographyItem[] => {
+    if (!popularityOffered(answer)) return items;
+    const byRgid = new Map(answer!.albums.map((row) => [row.rgid, row]));
+    return items.map((item) => {
+        const row = item.rgid ? byRgid.get(item.rgid) : undefined;
+        return row ? { ...item, lbPlays: row.plays, lbPopular: row.popular } : item;
+    });
 };
 
 export const filterItems = (items: DiscographyItem[], view: DiscographyView): DiscographyItem[] =>
@@ -233,6 +269,15 @@ export const sortItems = (items: DiscographyItem[], view: DiscographyView): Disc
             }
             return sign * (a.year - b.year) || collator.compare(a.title, b.title);
         });
+    }
+    if (view.sort === 'lbPopular') {
+        // Every release by ListenBrainz plays (the direction flips them); the ones it does not
+        // count follow in today's order, newest first, whatever the direction.
+        const counted = sorted
+            .filter((item) => item.lbPlays !== null)
+            .sort((a, b) => sign * (a.lbPlays! - b.lbPlays!) || byYearDesc(a, b));
+        const rest = sorted.filter((item) => item.lbPlays === null).sort(byYearDesc);
+        return [...counted, ...rest];
     }
     const value = (item: DiscographyItem): null | number =>
         view.sort === 'plays' ? item.plays : item.addedAt;
