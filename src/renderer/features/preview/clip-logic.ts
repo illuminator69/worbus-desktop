@@ -260,3 +260,27 @@ export const playingIdentity = (now: {
         : now.songId
           ? `queue:${now.songId}`
           : undefined;
+
+/**
+ * The owner's answer (ledger Ruling 18): whether a clip pauses the main player. Only this device's own
+ * audio (the web or mpv engine, `PlayerType` `web`/`local`), only while it plays, and only with no other
+ * device holding the session. DLNA and jukebox playback is left alone: the clip plays here beside it,
+ * with no pause, no resume and no hub pause/play pair.
+ */
+export const clipPausesMain = (now: {
+    engine: string;
+    playing: boolean;
+    remote: boolean;
+}): boolean => now.playing && !now.remote && (now.engine === 'web' || now.engine === 'local');
+
+/**
+ * The clip's gain (Ruling 7, and the owner's answer in Ruling 18): the store volume as a linear gain,
+ * muted exactly when the app is muted, as the main player is.
+ */
+export const clipGain = (now: {
+    muted: boolean;
+    volume: number;
+}): { muted: boolean; volume: number } => ({
+    muted: now.muted,
+    volume: Number.isFinite(now.volume) ? Math.min(1, Math.max(0, now.volume / 100)) : 0,
+});

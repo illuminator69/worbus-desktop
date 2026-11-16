@@ -7,8 +7,10 @@ import type { LbBotClip, LbBotClipAudio, LbBotResult } from '../../../shared/typ
 import { readClipAudio } from '../../../shared/utils/clip-audio-read.ts';
 import {
     CLIP_IDLE,
+    clipGain,
     clipOffered,
     clipOutcome,
+    clipPausesMain,
     type ClipState,
     clipTooShort,
     durationMsOf,
@@ -669,4 +671,32 @@ test('R2: another stream, radio stopped, or a remote: no resume', () => {
 test('R3: a 200 with no body leaves the row saying "Couldn\'t check for a clip"', async () => {
     const audio = await readClipAudio(new Response(null, { status: 200 }));
     assert.equal(clipOutcome(found, audio), 'couldNotCheck');
+});
+
+// ---------------------------------------------------------------------------
+// The owner's answers (ledger Ruling 18): DLNA and jukebox are left alone; mute is honoured
+// ---------------------------------------------------------------------------
+
+const here = { engine: 'web', playing: true, remote: false };
+
+test('clipPausesMain: this device playing on the web or mpv engine is paused for a clip', () => {
+    assert.equal(clipPausesMain(here), true);
+    assert.equal(clipPausesMain({ ...here, engine: 'local' }), true);
+});
+
+test('clipPausesMain: DLNA or jukebox playback is left alone (no pause, so no resume, no hub pair)', () => {
+    assert.equal(clipPausesMain({ ...here, engine: 'dlna' }), false);
+    assert.equal(clipPausesMain({ ...here, engine: 'jukebox' }), false);
+});
+
+test('clipPausesMain: nothing playing here, or another device active, pauses nothing', () => {
+    assert.equal(clipPausesMain({ ...here, playing: false }), false);
+    assert.equal(clipPausesMain({ ...here, remote: true }), false);
+});
+
+test("clipGain: the store volume as a linear gain, and the app's mute as the main player has it", () => {
+    assert.deepEqual(clipGain({ muted: false, volume: 30 }), { muted: false, volume: 0.3 });
+    assert.deepEqual(clipGain({ muted: true, volume: 30 }), { muted: true, volume: 0.3 });
+    assert.deepEqual(clipGain({ muted: false, volume: 140 }), { muted: false, volume: 1 });
+    assert.deepEqual(clipGain({ muted: false, volume: Number.NaN }), { muted: false, volume: 0 });
 });

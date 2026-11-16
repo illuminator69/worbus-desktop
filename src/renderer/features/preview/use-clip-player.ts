@@ -21,8 +21,10 @@ import { whenEnginePaused } from '/@/renderer/features/player/utils/engine-pause
 import {
     CLIP_IDLE,
     type ClipEvent,
+    clipGain,
     clipOffered,
     clipOutcome,
+    clipPausesMain,
     type ClipState,
     clipTooShort,
     findOutcome,
@@ -158,9 +160,22 @@ const playingNow = () =>
         songId: usePlayerStore.getState().getCurrentSong()?._uniqueId,
     });
 
-/** This device is the active one and its own player is playing. */
+/** Whether a clip pauses the main player now (`clipPausesMain`): this device's own web or mpv audio,
+ *  playing, with no other device active. DLNA and jukebox playback is left alone (Ruling 18). */
 const mainPlayingHere = () =>
-    !isRemoteSessionActive() && usePlayerStore.getState().player.status === PlayerStatus.PLAYING;
+    clipPausesMain({
+        engine: useSettingsStore.getState().playback.type,
+        playing: usePlayerStore.getState().player.status === PlayerStatus.PLAYING,
+        remote: isRemoteSessionActive(),
+    });
+
+/** The app's volume and mute on the clip's element, as the main player has them (Ruling 18). */
+const applyGain = (el: HTMLAudioElement) => {
+    const { muted, volume } = usePlayerStore.getState().player;
+    const gain = clipGain({ muted, volume });
+    el.volume = gain.volume;
+    el.muted = gain.muted;
+};
 
 interface ClipElement {
     abort: AbortController;
@@ -318,14 +333,14 @@ const useClipController = (
 
         // Ruling 7: on the web engine the clip goes to the main player's output device; with mpv (its
         // devices are mpv's names, not sink ids) it plays on the system default. Volume is the store's,
-        // as a linear gain, on both.
+        // as a linear gain, and the app's mute is honoured, on both (Ruling 18).
         const playback = useSettingsStore.getState().playback;
         if (playback.type === PlayerType.WEB && playback.audioDeviceId && 'setSinkId' in el) {
             await (el as HTMLAudioElement & { setSinkId: (id: string) => Promise<void> })
                 .setSinkId(playback.audioDeviceId)
                 .catch((error: unknown) => logger.warn('Clip output device not set', { error }));
         }
-        el.volume = Math.min(1, Math.max(0, (usePlayerStore.getState().player.volume || 0) / 100));
+        applyGain(el);
 
         await enginePausedRef.current;
         if (!current()) return;
@@ -346,6 +361,15 @@ const useClipController = (
     useEffect(
         () =>
             usePlayerStore.subscribe((now, before) => {
+                // The app's mute and volume follow onto a playing clip, as onto the main player.
+                const element = elementRef.current;
+                if (
+                    element &&
+                    (now.player.muted !== before.player.muted ||
+                        now.player.volume !== before.player.volume)
+                ) {
+                    applyGain(element.el);
+                }
                 if (
                     now.player.status === PlayerStatus.PLAYING &&
                     before.player.status !== PlayerStatus.PLAYING
