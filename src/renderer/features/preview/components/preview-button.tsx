@@ -117,8 +117,9 @@ export const PreviewButton = ({
  * A row's clip control (design §4.2 UI): the row's trailing button, idle, loading, playing (a ring with
  * the clip's progress) or unavailable. It is never disabled, so it keeps focus through every state;
  * a tap on a loading or playing row stops it, a tap on a row that could not check is the retry. Space
- * on it is its own action and never the player's play/pause hotkey, which would start the main player
- * under the clip.
+ * on it stops a loading or playing clip and goes no further (the app's play/pause hotkey would start
+ * the main player instead of giving it back); otherwise Space stays play/pause, as on every button
+ * (B-458, owner's ruling).
  */
 const ClipButton = ({ row, title }: { row: number; title: string }) => {
     const { t } = useTranslation();
@@ -149,7 +150,7 @@ const ClipButton = ({ row, title }: { row: number; title: string }) => {
                 clips.play(row);
             }}
             onKeyDown={(event) => {
-                if (event.key !== ' ') return;
+                if (event.key !== ' ' || !active) return;
                 event.preventDefault();
                 event.stopPropagation();
                 clips.play(row);
