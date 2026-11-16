@@ -6,6 +6,8 @@ import type {
     LbBotAlbumStateQuery,
     LbBotArtistCandidate,
     LbBotBrowse,
+    LbBotClip,
+    LbBotClipAudio,
     LbBotCover,
     LbBotDeezerGenres,
     LbBotDiscography,
@@ -211,6 +213,18 @@ const albumReleases = (rgid: string): Promise<LbBotReleaseDetail | null> =>
 
 const albumTracklist = (releaseMbid: string, albumIds?: string[]): Promise<LbBotTracklist | null> =>
     ipcRenderer.invoke('lbbot-album-tracklist', { albumIds, releaseMbid });
+
+/** Clips (stage B): is there a 30-second clip of this track. A 404 is an lb-bot without the route. */
+const clipFind = (args: {
+    album?: string;
+    artist: string;
+    durationMs?: number;
+    title: string;
+}): Promise<LbBotResult<LbBotClip>> => ipcRenderer.invoke('lbbot-clip-find', args);
+
+/** The clip's bytes for a find's `id`, fetched by the main process (the bearer stays there). */
+const clipAudio = (id: string): Promise<LbBotClipAudio> =>
+    ipcRenderer.invoke('lbbot-clip-audio', { id });
 
 /** Ranked Soulseek folders for one release-group. Slow (a live slskd fan-out). */
 /** `edition` is the release the caller already resolved, so lb-bot can skip
@@ -435,6 +449,8 @@ export const lbBot = {
     artistSimilar,
     attentionCounts,
     cancelAlbum,
+    clipAudio,
+    clipFind,
     deezerChart,
     deezerEditorial,
     deezerGenres,
