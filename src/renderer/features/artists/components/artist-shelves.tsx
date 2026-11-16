@@ -16,6 +16,7 @@ import {
     type DiscographyChip,
     discographyChips,
     discographyLine,
+    holdOrder,
     kindLines,
     lbBotCanScan,
 } from '/@/renderer/features/discography/artist-shelves';
@@ -95,10 +96,26 @@ export const ArtistShelves = ({ artistMbid, artistName, ndId, owned }: ArtistShe
     // A chip the artist no longer has (a rescan, a Settings change) falls back to the first.
     const selected = chips.find((chip) => chip.kind === chosen) ?? chips[0];
     const line = discographyLine(chips, lbBotCanScan(discography.data));
-    const row = useMemo(
-        () => (selected ? chipRow(items, selected, itemsPerRow) : []),
-        [items, itemsPerRow, selected],
+    // Ruling 11: Popular releases keeps the order it first drew in for this visit, so the
+    // ListenBrainz answer arriving after paint (it reorders the missing albums) moves no tile on
+    // screen; a new visit orders afresh. Every other chip's order does not depend on it.
+    const popularPool = useMemo(
+        () =>
+            selected?.kind === 'popular'
+                ? chipRow(items, selected, Number.MAX_SAFE_INTEGER).map((item) => item.key)
+                : null,
+        [items, selected],
     );
+    const [heldPopular, setHeldPopular] = useState<null | string[]>(null);
+    if (heldPopular === null && cq.isCalculated && popularPool && popularPool.length > 0) {
+        setHeldPopular(popularPool);
+    }
+    const row = useMemo(() => {
+        if (!selected) return [];
+        if (selected.kind !== 'popular') return chipRow(items, selected, itemsPerRow);
+        const pool = chipRow(items, selected, Number.MAX_SAFE_INTEGER);
+        return holdOrder(heldPopular, pool).slice(0, itemsPerRow);
+    }, [heldPopular, items, itemsPerRow, selected]);
     // The row arrives once per history entry (R4); Appears on appears with the page.
     const { propsFor } = useArrival(cq.isCalculated && row.length > 0);
 

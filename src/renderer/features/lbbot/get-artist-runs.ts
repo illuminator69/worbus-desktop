@@ -1,0 +1,60 @@
+/**
+ * Discovery stage 2 fix round: "Get this artist" runs, kept outside the dialog so closing it
+ * mid-run neither ends the run nor loses its sentence, a reopen shows the running run, and one run
+ * at a time across the app (the hub has four proxy slots). Pure (no imports), so
+ * `get-artist-runs.harness.ts` runs it.
+ */
+
+export interface GetArtistRun {
+    done: number;
+    /** The closing sentence, null while the run is going. */
+    result: null | string;
+    total: number;
+}
+
+export const createRunStore = () => {
+    const runs = new Map<string, GetArtistRun>();
+    const listeners = new Set<() => void>();
+    const emit = () => {
+        for (const listener of listeners) listener();
+    };
+    const running = () => [...runs.values()].some((run) => run.result === null);
+    return {
+        /** A run is going somewhere: no other may start. */
+        busy: running,
+        clearIfDone: (key: string) => {
+            if (runs.get(key)?.result == null) return;
+            runs.delete(key);
+            emit();
+        },
+        finish: (key: string, result: string) => {
+            const run = runs.get(key);
+            if (!run) return;
+            runs.set(key, { done: run.total, result, total: run.total });
+            emit();
+        },
+        get: (key: string): GetArtistRun | null => runs.get(key) ?? null,
+        progress: (key: string, done: number, total: number) => {
+            const run = runs.get(key);
+            if (!run || run.result !== null) return;
+            runs.set(key, { done, result: null, total });
+            emit();
+        },
+        /** False while any run is going: no overlapping runs. */
+        start: (key: string, total: number): boolean => {
+            if (running()) return false;
+            runs.set(key, { done: 0, result: null, total });
+            emit();
+            return true;
+        },
+        subscribe: (listener: () => void) => {
+            listeners.add(listener);
+            return () => {
+                listeners.delete(listener);
+            };
+        },
+    };
+};
+
+/** The app's one store. */
+export const getArtistRuns = createRunStore();

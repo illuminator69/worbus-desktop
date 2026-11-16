@@ -30,6 +30,11 @@ export interface HeroAction {
     key: string;
     label: string;
     onClick?: () => void;
+    /**
+     * Its place is kept but it is not shown (and not reachable): an action whose answer is still
+     * on its way, so it appearing later moves nothing (discovery stage 2, Ruling 11).
+     */
+    reserved?: boolean;
     to?: string;
     variant: 'accent-outline' | 'filled' | 'outline';
 }
@@ -173,11 +178,15 @@ export const HeroActions = ({
                         ) : (
                             <button
                                 aria-busy={action.busy || undefined}
+                                aria-hidden={action.reserved || undefined}
                                 aria-label={folded ? action.label : undefined}
                                 className={styles.button}
+                                data-reserved={action.reserved ? 'true' : undefined}
                                 data-variant={action.variant}
-                                disabled={action.busy}
+                                disabled={action.busy || action.reserved}
                                 onClick={action.onClick}
+                                style={action.reserved ? { visibility: 'hidden' } : undefined}
+                                tabIndex={action.reserved ? -1 : undefined}
                                 type="button"
                             >
                                 {content}

@@ -112,11 +112,15 @@ export const ReleaseTile = memo(function ReleaseTile({
                     year={item.year}
                 />
             )}
-            {/* Discovery stage 2: lb-bot's mark, as text at the bottom of the card (the
-                ownership pill holds the cover's top-left). */}
+            {/* Discovery stage 2: lb-bot's mark over the cover's bottom-left (the ownership pill
+                holds the top-left), inside the tile's box so a late answer moves nothing. */}
             {item.lbPopular && (
-                <span className={styles.lbPopular} data-lb-popular="">
-                    {t('naviConnect.discography.pill.lbPopular')}
+                <span className={styles.lbPopularFrame}>
+                    <span className={styles.lbPopular} data-lb-popular="">
+                        <ReleasePill tone="active">
+                            {t('naviConnect.discography.pill.lbPopular')}
+                        </ReleasePill>
+                    </span>
                 </span>
             )}
         </div>

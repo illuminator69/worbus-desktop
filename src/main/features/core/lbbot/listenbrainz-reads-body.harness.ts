@@ -38,6 +38,15 @@ test('popularity_rows_in_listenbrainz_order', () => {
             },
             { listeners: 1, plays: 70, rgid: '', type: 'Single' },
             { listeners: 1, plays: '60', rgid: RG(3), type: 'Single' },
+            // A plain Album lb-bot did not mark (fourth by plays): never labelled here.
+            {
+                listeners: 1,
+                plays: 50,
+                popular: false,
+                rgid: RG(4),
+                secondaryTypes: [],
+                type: 'Album',
+            },
         ],
         fetchedAt: 1763240000.5,
         known: true,
@@ -50,8 +59,9 @@ test('popularity_rows_in_listenbrainz_order', () => {
     assert.equal(body.fetchedAt, 1763240000.5);
     assert.deepEqual(
         body.albums.map((row) => row.rgid),
-        [RG(1), RG(2), RG(3)],
+        [RG(1), RG(2), RG(3), RG(4)],
     );
+    assert.equal(body.albums[3].popular, false);
     assert.deepEqual(body.albums[1], {
         listeners: 8,
         plays: 80,
@@ -68,7 +78,12 @@ test('popularity_rows_in_listenbrainz_order', () => {
 
 test('popularity_known_reads_the_answer', () => {
     // ListenBrainz's 401: an answer, not a failure.
-    const unknown = toArtistPopularity({ albums: [], known: false, mbid: 'a-1' });
+    const unknown = toArtistPopularity({
+        // Rows with `known: false` (lb-bot sends none): still no rows.
+        albums: [{ plays: 9, popular: true, rgid: RG(1), type: 'Album' }],
+        known: false,
+        mbid: 'a-1',
+    });
     assert.ok(unknown);
     assert.equal(unknown.known, false);
     assert.deepEqual(unknown.albums, []);

@@ -51,6 +51,25 @@ export const popularReleases = (items: DiscographyItem[], limit: number): Discog
 };
 
 /**
+ * Ruling 11: a row's order once drawn. The keys `held` (the order the row first drew in) keep
+ * their places; items not in it follow in `next`'s order; keys gone are dropped. Null: nothing
+ * held yet, `next` as it is. A new visit holds afresh.
+ */
+export const holdOrder = (
+    held: null | readonly string[],
+    next: DiscographyItem[],
+): DiscographyItem[] => {
+    if (!held) return next;
+    const byKey = new Map(next.map((item) => [item.key, item]));
+    const kept = held.flatMap((key) => {
+        const item = byKey.get(key);
+        return item ? [item] : [];
+    });
+    const heldSet = new Set(held);
+    return [...kept, ...next.filter((item) => !heldSet.has(item.key))];
+};
+
+/**
  * One line per kind in `order`, skipping hidden kinds and kinds with no releases. A line takes the
  * kind's releases in the default discography view's order; it may repeat a release that Popular
  * releases shows.

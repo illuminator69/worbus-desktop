@@ -7,6 +7,7 @@ import {
     chipRow,
     discographyChips,
     discographyLine,
+    holdOrder,
     kindLines,
     lbBotCanScan,
     ownedPlayIds,
@@ -275,4 +276,24 @@ test('popular_without_an_answer_is_as_today', () => {
         item({ key: 'new', ownership: 'missing', year: 2024 }),
     ];
     assert.deepEqual(keys(popularReleases(items, 10)), ['new', 'old']);
+});
+
+// Fix round (Ruling 11): the strip's order is fixed when it first draws; a late answer does not
+// move a tile already on screen, only a new visit reorders.
+
+test('held_order_keeps_drawn_tiles_in_place', () => {
+    const drawn = ['own', 'new', 'old'];
+    const next = [item({ key: 'own' }), item({ key: 'old' }), item({ key: 'new' })];
+    assert.deepEqual(keys(holdOrder(drawn, next)), ['own', 'new', 'old']);
+});
+
+test('held_order_appends_new_and_drops_gone', () => {
+    const drawn = ['own', 'gone', 'old'];
+    const next = [item({ key: 'own' }), item({ key: 'arrived' }), item({ key: 'old' })];
+    assert.deepEqual(keys(holdOrder(drawn, next)), ['own', 'old', 'arrived']);
+});
+
+test('nothing_held_is_the_computed_order', () => {
+    const next = [item({ key: 'b' }), item({ key: 'a' })];
+    assert.deepEqual(keys(holdOrder(null, next)), ['b', 'a']);
 });

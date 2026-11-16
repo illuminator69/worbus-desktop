@@ -25,6 +25,7 @@ import {
 import { useLibraryContextMenu } from '/@/renderer/features/shared/hooks/use-library-context-menu';
 import { AppRoute } from '/@/renderer/router/routes';
 import { LibraryItem } from '/@/shared/types/domain-types';
+import { iso } from '/@/shared/utils/bidi';
 
 /**
  * Discovery stage 2: the two ListenBrainz Discover rows, drawn as `BrowseRow` draws Deezer's. Both
@@ -163,7 +164,7 @@ export const WeeklyMissingRow = ({ title }: { title: string }) => {
                                     title={album.album}
                                 />
                             }
-                            caption={album.playlists.join(', ') || undefined}
+                            caption={album.playlists.map(iso).join(', ') || undefined}
                             imageUrl={album.coverUrl}
                             isUnowned
                             itemType={LibraryItem.ALBUM}

@@ -306,13 +306,15 @@ export const AlbumArtistDetailHeader = forwardRef<HTMLDivElement, AlbumArtistDet
                             to: artistSongsLink,
                             variant: 'outline',
                         },
-                        ...(getArtist.shown
+                        // Ruling 11: its place is held (unseen) until there is something to get.
+                        ...(getArtist.slot !== 'absent'
                             ? [
                                   {
                                       icon: 'add' as const,
                                       key: 'get-artist',
                                       label: t('naviConnect.getArtist.button'),
                                       onClick: getArtist.open,
+                                      reserved: getArtist.slot === 'reserved',
                                       variant: 'outline' as const,
                                   },
                               ]

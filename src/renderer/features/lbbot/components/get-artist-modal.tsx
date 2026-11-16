@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { LbModalLayout, lbModalSettings } from './lb-modal-layout';
@@ -7,9 +7,11 @@ import {
     addedSentence,
     GET_ARTIST_MAX,
     getArtistSelection,
+    getArtistSlot,
     toggleChoice,
 } from '/@/renderer/features/discography/artist-selection';
 import { type DiscographyItem } from '/@/renderer/features/discography/discography-model';
+import { getArtistRuns } from '/@/renderer/features/lbbot/get-artist-runs';
 import {
     useHubSupports,
     useLbBotAvailable,
@@ -23,11 +25,16 @@ import { closeModal, openModal } from '/@/shared/components/modal/modal';
 import { Progress } from '/@/shared/components/progress/progress';
 import { Stack } from '/@/shared/components/stack/stack';
 import { Text } from '/@/shared/components/text/text';
+import { iso } from '/@/shared/utils/bidi';
 
 /**
  * Discovery stage 2: "Get this artist". The artist's missing albums, albums first, the first
  * twenty checked and at most twenty checkable; Add puts them on the wishlist one at a time and the
- * dialog ends with one sentence (how many were added, how many failed), never a toast per album.
+ * dialog ends with one sentence (added, failed, already listed), never a toast per album.
+ *
+ * The run lives in `getArtistRuns`, not in the dialog: closing the dialog mid-run neither stops it
+ * nor loses its sentence, a reopen shows the running run, and no second run starts while one is
+ * going (fix round, finding 2).
  */
 
 interface GetArtistModalProps {
@@ -42,36 +49,49 @@ const GetArtistModal = ({ artistName, items, modalId }: GetArtistModalProps) => 
     const { addMany } = useWishlistActions();
     const initial = useMemo(() => getArtistSelection(items).checked, [items]);
     const [checked, setChecked] = useState<Set<string>>(initial);
-    const [progress, setProgress] = useState<null | { done: number; total: number }>(null);
-    const [result, setResult] = useState<null | string>(null);
-    const running = progress !== null && result === null;
+    const run = useSyncExternalStore(getArtistRuns.subscribe, () => getArtistRuns.get(modalId));
+    const elsewhere = useSyncExternalStore(
+        getArtistRuns.subscribe,
+        () => getArtistRuns.busy() && run === null,
+    );
+    const running = run !== null && run.result === null;
+    const ended = run !== null && run.result !== null;
     const firstOther = items.findIndex((item) => item.kind !== 'album');
+
+    // The Add button goes when the run ends: focus moves to Close, inside the dialog.
+    const closeRef = useRef<HTMLButtonElement>(null);
+    useEffect(() => {
+        if (ended) closeRef.current?.focus();
+    }, [ended]);
 
     const add = async () => {
         const chosen = items.filter((item) => checked.has(item.key));
-        setProgress({ done: 0, total: chosen.length });
-        const { added, failed } = await addMany(
+        if (!getArtistRuns.start(modalId, chosen.length)) return;
+        const { added, failed, listed } = await addMany(
             chosen.map((item) => ({ artist: artistName, rgid: item.rgid, title: item.title })),
-            (done, total) => setProgress({ done, total }),
+            (done, total) => getArtistRuns.progress(modalId, done, total),
         );
-        setResult(addedSentence(added, failed));
+        getArtistRuns.finish(modalId, addedSentence(added, failed, listed));
     };
 
     const footer = (
         <Stack gap="xs">
-            {running && progress && (
+            {running && (
                 <>
-                    <Progress value={(100 * progress.done) / Math.max(1, progress.total)} />
+                    <Progress value={(100 * run.done) / Math.max(1, run.total)} />
                     <Text isMuted size="sm">
-                        {t('naviConnect.getArtist.adding', progress)}
+                        {t('naviConnect.getArtist.adding', { done: run.done, total: run.total })}
                     </Text>
                 </>
             )}
-            {result && (
-                <Text data-get-artist-result="" size="sm">
-                    {result}
-                </Text>
-            )}
+            {/* Always mounted, so a screen reader hears the sentence when it is written. */}
+            <div aria-live="polite" role="status">
+                {ended && (
+                    <Text data-get-artist-result="" size="sm">
+                        {run.result}
+                    </Text>
+                )}
+            </div>
             <Group justify="space-between">
                 <Text isMuted size="sm">
                     {t('naviConnect.getArtist.chosen', {
@@ -80,13 +100,19 @@ const GetArtistModal = ({ artistName, items, modalId }: GetArtistModalProps) => 
                     })}
                 </Text>
                 <Group gap="xs">
-                    <Button onClick={() => closeModal(modalId)} variant="subtle">
+                    <Button
+                        // Not while the run is going: its sentence is the dialog's last word.
+                        disabled={running}
+                        onClick={() => closeModal(modalId)}
+                        ref={closeRef}
+                        variant={ended ? 'filled' : 'subtle'}
+                    >
                         {t('common.close', { defaultValue: 'Close' })}
                     </Button>
-                    {result === null && (
+                    {!ended && (
                         <Button
                             data-get-artist-add=""
-                            disabled={checked.size === 0}
+                            disabled={checked.size === 0 || elsewhere}
                             loading={running}
                             onClick={() => void add()}
                             variant="filled"
@@ -125,9 +151,7 @@ const GetArtistModal = ({ artistName, items, modalId }: GetArtistModalProps) => 
                                 description={item.year ? String(item.year) : undefined}
                                 // At most twenty: a box left unchecked waits for a place.
                                 disabled={
-                                    running ||
-                                    result !== null ||
-                                    (!on && checked.size >= GET_ARTIST_MAX)
+                                    running || ended || (!on && checked.size >= GET_ARTIST_MAX)
                                 }
                                 label={item.title}
                                 mt="xs"
@@ -142,8 +166,9 @@ const GetArtistModal = ({ artistName, items, modalId }: GetArtistModalProps) => 
 };
 
 /**
- * The page's button: shown when the hub proxies the wishlist, lb-bot answers it, and the artist has
- * missing albums not already on it. Absent otherwise, as `WishlistButton` is.
+ * The page's "Get this artist": `slot` is `absent` without lb-bot or the wishlist route,
+ * `reserved` (its place kept, unseen) until the wishlist and the discography offer something, and
+ * `shown` then (Ruling 11: a late answer moves nothing).
  */
 export const useGetArtist = (artistName: string, items: DiscographyItem[]) => {
     const { t } = useTranslation();
@@ -158,19 +183,22 @@ export const useGetArtist = (artistName: string, items: DiscographyItem[]) => {
             new Set(wishlist.entries.map((e) => e.rgid)),
         ).items;
     }, [items, wishlist]);
-    const shown = available && supported && !!wishlist && offered.length > 0;
+    const slot = getArtistSlot({ available, offered: offered.length, supported });
     const open = () => {
         const modalId = `get-artist-${artistName}`;
         openModal({
             ...lbModalSettings(
-                t('naviConnect.getArtist.title', { name: artistName }),
+                t('naviConnect.getArtist.title', { name: iso(artistName) }),
                 <GetArtistModal artistName={artistName} items={offered} modalId={modalId} />,
                 'lg',
             ),
+            closeOnClickOutside: false,
             modalId,
+            // A finished run's sentence goes with the dialog; a running one stays to be reopened.
+            onClose: () => getArtistRuns.clearIfDone(modalId),
         });
     };
-    return { open, shown };
+    return { open, slot };
 };
 
 export const GetArtistButton = ({
@@ -181,10 +209,20 @@ export const GetArtistButton = ({
     items: DiscographyItem[];
 }) => {
     const { t } = useTranslation();
-    const { open, shown } = useGetArtist(artistName, items);
-    if (!shown) return null;
+    const { open, slot } = useGetArtist(artistName, items);
+    if (slot === 'absent') return null;
+    const reserved = slot === 'reserved';
     return (
-        <Button data-get-artist="" onClick={open} size="compact-sm" variant="default">
+        <Button
+            aria-hidden={reserved || undefined}
+            data-get-artist=""
+            disabled={reserved}
+            onClick={open}
+            size="compact-sm"
+            style={reserved ? { visibility: 'hidden' } : undefined}
+            tabIndex={reserved ? -1 : undefined}
+            variant="default"
+        >
             {t('naviConnect.getArtist.button')}
         </Button>
     );

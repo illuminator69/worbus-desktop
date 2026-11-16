@@ -44,8 +44,53 @@ export const toggleChoice = (
     return next;
 };
 
-/** The one sentence the picker ends with, never a toast per failure. */
-export const addedSentence = (added: number, failed: number): string => {
-    const head = `Added ${added} ${added === 1 ? 'album' : 'albums'}.`;
-    return failed > 0 ? `${head} ${failed} could not be added.` : head;
+/**
+ * The one sentence the picker ends with, never a toast per failure. An album lb-bot already had on
+ * the wishlist (its answer's `added: false`) is not counted as added.
+ */
+export const addedSentence = (added: number, failed: number, listed = 0): string => {
+    const parts = [`Added ${added} ${added === 1 ? 'album' : 'albums'}.`];
+    if (failed > 0) parts.push(`${failed} could not be added.`);
+    if (listed > 0)
+        parts.push(`${listed} ${listed === 1 ? 'was' : 'were'} already on the wishlist.`);
+    return parts.join(' ');
+};
+
+export type AddOutcome = 'added' | 'failed' | 'listed';
+
+/**
+ * The adds, one at a time (the hub has four proxy slots): the next starts when the last answered.
+ * A thrown add counts as failed; progress is reported after each.
+ */
+export const addSequentially = async <T>(
+    addOne: (item: T) => Promise<AddOutcome>,
+    items: T[],
+    onProgress?: (done: number, total: number) => void,
+): Promise<Record<AddOutcome, number>> => {
+    const counts: Record<AddOutcome, number> = { added: 0, failed: 0, listed: 0 };
+    for (const [index, item] of items.entries()) {
+        let outcome: AddOutcome = 'failed';
+        try {
+            outcome = await addOne(item);
+        } catch {
+            outcome = 'failed';
+        }
+        counts[outcome] += 1;
+        onProgress?.(index + 1, items.length);
+    }
+    return counts;
+};
+
+/**
+ * Where the page's "Get this artist" stands. `reserved`: lb-bot and the wishlist route are there
+ * but nothing (yet) to get, so the button keeps its place unseen and a late answer moves nothing
+ * (Ruling 11; the cost is a gap when the artist has nothing to get).
+ */
+export const getArtistSlot = (args: {
+    available: boolean;
+    offered: number;
+    supported: boolean;
+}): 'absent' | 'reserved' | 'shown' => {
+    if (!args.available || !args.supported) return 'absent';
+    return args.offered > 0 ? 'shown' : 'reserved';
 };

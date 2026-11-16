@@ -2803,7 +2803,9 @@ ipcMain.handle(
         const result = await request('POST', '/lb/wishlist', {
             body: { artist: args.artist, rgid: args.rgid, title: args.title },
         });
-        return { ...result, data: result.ok };
+        // `data`: newly added. lb-bot answers an album already on the list `ok` with
+        // `added: false`; an lb-bot that sends no `added` reads as added.
+        return { ...result, data: result.ok && result.data?.added !== false };
     },
 );
 

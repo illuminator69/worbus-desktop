@@ -77,13 +77,17 @@ const LbBotExternalArtistRoute = () => {
         <ForkDetailPage
             headerChildren={
                 // Only what the page knows: the count lb-bot's index holds (no type or years are
-                // carried for an artist, so none are drawn), and "Get this artist".
-                releaseCount !== null ? (
+                // carried for an artist, so none are drawn), and "Get this artist". With lb-bot
+                // there, both places are kept from the first paint (an empty count line, the button
+                // unseen), so the answers arriving move nothing (Ruling 11).
+                releaseCount !== null || available ? (
                     <>
                         <Text className={columns.heroMeta} isMuted>
-                            {t('naviConnect.artistPage.releasesFromMusicBrainz', {
-                                count: releaseCount,
-                            })}
+                            {releaseCount !== null
+                                ? t('naviConnect.artistPage.releasesFromMusicBrainz', {
+                                      count: releaseCount,
+                                  })
+                                : '\u00a0'}
                         </Text>
                         <div>
                             <GetArtistButton artistName={artistName} items={items} />
