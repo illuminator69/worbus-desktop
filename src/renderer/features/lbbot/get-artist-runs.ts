@@ -58,3 +58,13 @@ export const createRunStore = () => {
 
 /** The app's one store. */
 export const getArtistRuns = createRunStore();
+
+/**
+ * B-502: where focus goes when the dialog closes, Escape mid-run included: back to the control that
+ * opened it, when that control is still on the page. Mantine's own return left it on the app shell.
+ */
+export const focusBack = (opener: null | { focus: () => void; isConnected: boolean }): boolean => {
+    if (!opener || !opener.isConnected) return false;
+    opener.focus();
+    return true;
+};

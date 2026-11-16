@@ -64,3 +64,24 @@ test('the_dialog_announces_its_sentence_and_isolates_the_name', () => {
     const rows = read('../discover/components/listenbrainz-reads-rows.tsx');
     assert.match(rows, /playlists\.map\(iso\)/);
 });
+
+test('the_weekly_row_is_read_again_when_lb_bot_says_the_library_changed', () => {
+    // B-503: the hub drops `/lb/playlists/missing` on `/lb/notify` (the `library` frame every
+    // client hears) and on a settling fill (admins' `fill` frames); the app re-asks on both.
+    const hub = read('../hub/hooks/use-hub.tsx');
+    const library = /msg\.t === 'library'\) \{([\s\S]*?)\} else if \(msg\.t === 'fill'\)/.exec(hub);
+    assert.ok(library, 'the library frame');
+    assert.match(library[1], /invalidatePlaylistsMissing\(\)/);
+    const src = read('./hooks/use-lbbot.ts');
+    const needYou = /export const invalidateNeedYouReads = [\s\S]*?\n\};/.exec(src);
+    assert.ok(needYou);
+    assert.match(needYou[0], /invalidatePlaylistsMissing\(\)|PLAYLISTS_MISSING_KEY/);
+    assert.match(hook(src, 'useLbBotPlaylistsMissing'), /weeklyMissingPreScan\(/);
+});
+
+test('the_get_dialog_gives_focus_back_to_its_opener', () => {
+    // B-502: Escape (or Close) returns focus to the button that opened the dialog.
+    const src = read('./components/get-artist-modal.tsx');
+    assert.match(src, /const opener =/);
+    assert.match(src, /focusBack\(opener\)/);
+});

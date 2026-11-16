@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createRunStore } from './get-artist-runs.ts';
+import { createRunStore, focusBack } from './get-artist-runs.ts';
 
 /**
  * Discovery stage 2 fix round, finding 2: a "Get this artist" run outlives its dialog. Closing the
@@ -50,4 +50,21 @@ test('subscribers_hear_every_change', () => {
     stop();
     runs.clearIfDone('a');
     assert.equal(heard, 3);
+});
+
+// B-502 (walk, 2026-11-16): Escape mid-run left focus on the app shell. The dialog's close puts it
+// back on the control that opened it, when that control is still on the page.
+
+test('focus_goes_back_to_the_opener', () => {
+    let focused = 0;
+    const opener = { focus: () => (focused += 1), isConnected: true };
+    assert.equal(focusBack(opener), true);
+    assert.equal(focused, 1);
+});
+
+test('a_gone_opener_or_none_is_left_alone', () => {
+    let focused = 0;
+    assert.equal(focusBack({ focus: () => (focused += 1), isConnected: false }), false);
+    assert.equal(focusBack(null), false);
+    assert.equal(focused, 0);
 });

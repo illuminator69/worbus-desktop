@@ -11,7 +11,7 @@ import {
     toggleChoice,
 } from '/@/renderer/features/discography/artist-selection';
 import { type DiscographyItem } from '/@/renderer/features/discography/discography-model';
-import { getArtistRuns } from '/@/renderer/features/lbbot/get-artist-runs';
+import { focusBack, getArtistRuns } from '/@/renderer/features/lbbot/get-artist-runs';
 import {
     useHubSupports,
     useLbBotAvailable,
@@ -186,6 +186,9 @@ export const useGetArtist = (artistName: string, items: DiscographyItem[]) => {
     const slot = getArtistSlot({ available, offered: offered.length, supported });
     const open = () => {
         const modalId = `get-artist-${artistName}`;
+        // B-502: the control that opened the dialog gets focus back when it closes.
+        const opener =
+            document.activeElement instanceof HTMLElement ? document.activeElement : null;
         openModal({
             ...lbModalSettings(
                 t('naviConnect.getArtist.title', { name: iso(artistName) }),
@@ -195,7 +198,11 @@ export const useGetArtist = (artistName: string, items: DiscographyItem[]) => {
             closeOnClickOutside: false,
             modalId,
             // A finished run's sentence goes with the dialog; a running one stays to be reopened.
-            onClose: () => getArtistRuns.clearIfDone(modalId),
+            onClose: () => {
+                getArtistRuns.clearIfDone(modalId);
+                // After Mantine's own focus return, which left focus on the app shell.
+                window.setTimeout(() => focusBack(opener), 0);
+            },
         });
     };
     return { open, slot };

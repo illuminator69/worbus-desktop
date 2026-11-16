@@ -45,3 +45,11 @@ export const chartTileTarget = (
     album.releaseOwned && album.releaseAlbumId
         ? { albumId: album.releaseAlbumId, kind: 'library' }
         : { artist: album.artist, kind: 'external', rgid: album.rgid, title: album.title };
+
+/**
+ * B-503: an answer from before any playlist scan (`scannedAt: null`). It is not kept fresh, so the
+ * first mount or event after the scan reads the row again. No answer at all is
+ * `staleUnlessAnswered`'s case.
+ */
+export const weeklyMissingPreScan = (answer: LbBotPlaylistsMissing | null | undefined): boolean =>
+    !!answer && answer.scannedAt === null;

@@ -73,6 +73,7 @@ import {
     addSequentially,
 } from '/@/renderer/features/discography/artist-selection';
 import { noteScanStarted } from '/@/renderer/features/discography/hooks/scan-session';
+import { weeklyMissingPreScan } from '/@/renderer/features/discover/listenbrainz-rows';
 import { allows, userAfterRefusal } from '/@/renderer/features/hub/utils/hub-roles';
 import {
     isSourceVerified,
@@ -3354,7 +3355,9 @@ export const useLbBotPlaylistsMissing = () => {
         queryFn: () => lbBot!.playlistsMissing(),
         queryKey: [...PLAYLISTS_MISSING_KEY],
         refetchOnWindowFocus: false,
-        staleTime: staleUnlessAnswered(60 * 60 * 1000),
+        // B-503: an answer from before any scan is stale at once, so the next mount reads again.
+        staleTime: (q) =>
+            weeklyMissingPreScan(q.state.data) ? 0 : staleUnlessAnswered(60 * 60 * 1000)(q),
     });
     const shown = useShownWithHub(query);
     // A demotion keeps the last answer in the cache; it is not this user's to see.
@@ -3860,6 +3863,14 @@ export const invalidateNeedYouReads = (): void => {
     void queryClient.invalidateQueries({ exact: true, queryKey: [...ATTENTION_KEY] });
     // The hub drops `/lb/playlists/missing` on the same frames (LB_ATTENTION_ROUTES): a fill that
     // settles can take an album off the weekly row.
+    invalidatePlaylistsMissing();
+};
+
+/**
+ * B-503: the weekly row read again. On a settling fill (above) and on the `library` frame
+ * (`/lb/notify`), the two events the hub drops its copy on; only a mounted row refetches.
+ */
+export const invalidatePlaylistsMissing = (): void => {
     void queryClient.invalidateQueries({ exact: true, queryKey: [...PLAYLISTS_MISSING_KEY] });
 };
 

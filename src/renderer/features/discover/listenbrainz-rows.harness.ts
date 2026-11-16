@@ -9,6 +9,7 @@ import {
     lbChartAlbums,
     weeklyMissingAlbums,
     weeklyMissingBecause,
+    weeklyMissingPreScan,
 } from './listenbrainz-rows.ts';
 
 /**
@@ -144,4 +145,17 @@ test('the_weekly_row_renders_nothing_without_albums', () => {
     // A scan that found nothing, or every group hidden: no rows.
     assert.deepEqual(weeklyMissingAlbums(missing({ albums: [], looseTracks: 4 })), []);
     assert.equal(weeklyMissingAlbums(missing()).length, 1);
+});
+
+// B-503 (walk, 2026-11-16): an answer from before any scan is not kept fresh for an hour, so the
+// next mount or event after the Monday scan reads the row again.
+
+test('a_pre_scan_answer_is_stale', () => {
+    assert.equal(weeklyMissingPreScan(missing({ albums: [], scannedAt: null })), true);
+    assert.equal(weeklyMissingPreScan(missing({ scannedAt: null })), true);
+    assert.equal(weeklyMissingPreScan(missing()), false);
+    assert.equal(weeklyMissingPreScan(missing({ albums: [] })), false);
+    // No answer is `staleUnlessAnswered`'s case, not this one.
+    assert.equal(weeklyMissingPreScan(null), false);
+    assert.equal(weeklyMissingPreScan(undefined), false);
 });
