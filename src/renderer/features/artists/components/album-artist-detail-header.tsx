@@ -13,6 +13,7 @@ import { useUploadArtistImage } from '/@/renderer/features/artists/mutations/upl
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import { ownedPlayIds } from '/@/renderer/features/discography/artist-shelves';
 import { useDiscographyItems } from '/@/renderer/features/discography/hooks/use-discography-items';
+import { useGetArtist } from '/@/renderer/features/lbbot/components/get-artist-modal';
 import { useEffectiveArtistMbid } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { useIsPlayerFetching, usePlayer } from '/@/renderer/features/player/context/player-context';
 import { playArtistRadio } from '/@/renderer/features/player/station/station-client';
@@ -159,6 +160,8 @@ export const AlbumArtistDetailHeader = forwardRef<HTMLDivElement, AlbumArtistDet
         const isPlayerFetching = useIsPlayerFetching();
         const { addToQueueByData } = usePlayer();
         const artistName = detailQuery.data?.name;
+        // Discovery stage 2: several of the artist's missing albums onto the wishlist at once.
+        const getArtist = useGetArtist(artistName || '', items);
         const serverId = server?.id;
         const handleArtistRadio = useCallback(async () => {
             if (!serverId || !routeId || !artistName) return;
@@ -303,6 +306,17 @@ export const AlbumArtistDetailHeader = forwardRef<HTMLDivElement, AlbumArtistDet
                             to: artistSongsLink,
                             variant: 'outline',
                         },
+                        ...(getArtist.shown
+                            ? [
+                                  {
+                                      icon: 'add' as const,
+                                      key: 'get-artist',
+                                      label: t('naviConnect.getArtist.button'),
+                                      onClick: getArtist.open,
+                                      variant: 'outline' as const,
+                                  },
+                              ]
+                            : []),
                     ]}
                     favorite={detailQuery.data?.userFavorite}
                     onFavorite={showFavorites ? handleFavorite : undefined}

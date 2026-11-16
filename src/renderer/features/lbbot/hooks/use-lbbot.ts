@@ -3895,6 +3895,36 @@ export const useWishlistActions = () => {
         [invalidate],
     );
 
+    /**
+     * Discovery stage 2 ("Get this artist"): several adds, one at a time (the hub has four proxy
+     * slots), with no toast: the caller says once how many were added and how many failed. The
+     * list is re-read once, after the last.
+     */
+    const addMany = useCallback(
+        async (
+            items: { artist: string; rgid: string; title: string }[],
+            onProgress?: (done: number, total: number) => void,
+        ): Promise<{ added: number; failed: number }> => {
+            if (!lbBot) return { added: 0, failed: items.length };
+            let added = 0;
+            let failed = 0;
+            for (const item of items) {
+                let ok = false;
+                try {
+                    ok = (await lbBot.wishlistAdd(item)).ok;
+                } catch {
+                    ok = false;
+                }
+                if (ok) added += 1;
+                else failed += 1;
+                onProgress?.(added + failed, items.length);
+            }
+            if (added > 0) void invalidate();
+            return { added, failed };
+        },
+        [invalidate],
+    );
+
     const remove = useCallback(
         async (rgid: string): Promise<boolean> => {
             if (!lbBot) return false;
@@ -3906,5 +3936,5 @@ export const useWishlistActions = () => {
         [invalidate],
     );
 
-    return { add, remove };
+    return { add, addMany, remove };
 };
