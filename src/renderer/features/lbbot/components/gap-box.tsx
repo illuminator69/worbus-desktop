@@ -19,6 +19,13 @@ import {
     sourceKey,
 } from '/@/renderer/features/lbbot/components/source-cards-model';
 import {
+    GAP_CLIPS_EMPTY,
+    gapClipKey,
+    gapClipList,
+    type GapClipList,
+    gapClipStops,
+} from '/@/renderer/features/lbbot/gap-clips';
+import {
     GAP_RESULT_HOLD_MS,
     gapAutoPickFailed,
     gapBoxGroup,
@@ -59,6 +66,7 @@ import {
     useLbBotDiscography,
     useLbBotDownloadsShown,
     useLbBotGap,
+    useLbBotTracklist,
     useLbBotWebUrl,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { gapBoxShrinks } from '/@/renderer/features/lbbot/keep-top';
@@ -71,6 +79,17 @@ import { gapPositionLabel, gapShowsDisc } from '/@/renderer/features/lbbot/utils
 import { Fold } from '/@/renderer/features/motion/fold';
 import { GrowBox } from '/@/renderer/features/motion/grow-box';
 import { HoldWhile } from '/@/renderer/features/motion/hold-while';
+import {
+    ClipButton,
+    PlayClipsButton,
+} from '/@/renderer/features/preview/components/preview-button';
+import {
+    ClipPlayerProvider,
+    type ClipTrack,
+    useClipPlayer,
+    useClipsAvailable,
+    useClipsOffered,
+} from '/@/renderer/features/preview/use-clip-player';
 import { useCurrentServer } from '/@/renderer/store';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Button } from '/@/shared/components/button/button';
@@ -305,6 +324,16 @@ const GapBox = ({
     const webUrl = useLbBotWebUrl();
     const albumControls = useAlbumOverrideControls();
     const busy = gapIsBusy(gap);
+
+    // Gaps and clips (D1): the missing rows' clips, on a clip player of the box's own. The list keeps
+    // its rows' meaning for the box's life (`gapClipList`), so a poll, a landing or the lengths
+    // arriving never reset a playing clip; the lengths come from the release's tracklist (lb-bot
+    // turns down a live or edited version by them), read only where clips are offered.
+    const clipsAvailable = useClipsAvailable();
+    const tracklist = useLbBotTracklist(clipsAvailable ? gap?.canonicalMbid || null : null);
+    const [clipList, setClipList] = useState<GapClipList>(GAP_CLIPS_EMPTY);
+    const clipListNow = gapClipList(clipList, gap ?? null, tracklist.data?.tracks);
+    if (clipListNow !== clipList) setClipList(clipListNow);
 
     // When the box saw a fill land during this visit: the result row holds from here (the ledger's
     // settle lags the landing by a poll; before B-233 by up to a 90 s grace, walk finding R11 Task 4).
@@ -630,6 +659,8 @@ const GapBox = ({
                             </span>
                         </span>
                     </button>
+                    {/* Clips are everyone's, not a download: not behind `downloadsShown`. */}
+                    {missing.length > 0 && <PlayClipsButton size="compact-sm" />}
                     {/* Fill gaps stays beside the title, open or folded: always one click. */}
                     {downloadsShown && (
                         <Button
@@ -659,22 +690,36 @@ const GapBox = ({
                     <div className={styles.unfolded}>
                         {/* B-071: a multi-disc gap numbers its rows "2-1". */}
                         <ol className={styles.tracks} data-gap-tracks="">
-                            {missing.map((track) => (
-                                <li
-                                    className={styles.track}
-                                    data-with-disc={showDisc ? 'true' : undefined}
-                                    key={`${track.disc}-${track.position}-${track.title}`}
-                                >
-                                    <span className={styles.number}>
-                                        {gapPositionLabel(track, showDisc)}
-                                    </span>
-                                    <span className={styles.trackTitle}>{track.title}</span>
-                                    <ReleasePill tone={TRACK_TONE[track.state] ?? 'missing'}>
-                                        {trackLabel(track.state)}
-                                    </ReleasePill>
-                                </li>
-                            ))}
+                            {missing.map((track) => {
+                                // The row's place in the clip player's list (never moves).
+                                const clipRow = clipList.keys.indexOf(gapClipKey(track));
+                                return (
+                                    <li
+                                        className={styles.track}
+                                        data-clip-row={clipRow}
+                                        data-with-disc={showDisc ? 'true' : undefined}
+                                        key={`${track.disc}-${track.position}-${track.title}`}
+                                    >
+                                        <span className={styles.number}>
+                                            {gapPositionLabel(track, showDisc)}
+                                        </span>
+                                        <span className={styles.trackCell}>
+                                            <span className={styles.trackTitle}>{track.title}</span>
+                                            <GapClipOutcome row={clipRow} />
+                                        </span>
+                                        <span className={styles.trailing}>
+                                            <GapClipButton row={clipRow} title={track.title} />
+                                            <ReleasePill
+                                                tone={TRACK_TONE[track.state] ?? 'missing'}
+                                            >
+                                                {trackLabel(track.state)}
+                                            </ReleasePill>
+                                        </span>
+                                    </li>
+                                );
+                            })}
                         </ol>
+                        <GapClipsSource />
                         {/* Which release the count comes from: lb-bot measures against the album's
                             own MusicBrainz tag, so a library tagged as a 17-track deluxe reports 17
                             slots when every pressing on offer has 12. No download fixes that. */}
@@ -1050,73 +1095,141 @@ const GapBox = ({
     }
 
     return (
-        <Fold name="gaps" open={stage.kind !== 'absent'}>
-            <section
-                aria-label={t('naviConnect.gapBox.label')}
-                className={styles.wrap}
-                data-gap-box=""
-                data-gap-stage={stage.kind}
-                ref={root}
-            >
-                {/* The surface is GrowBox's own element, so its edge moves with the rows below.
-                    While the box folds away its last view stays drawn in it (B-244). */}
-                <GrowBox
-                    className={clsx(styles.box, stage.kind === 'failed' && styles.boxFailed)}
-                    name="gaps"
+        <ClipPlayerProvider listKey={groupId} tracks={clipList.tracks}>
+            <Fold name="gaps" open={stage.kind !== 'absent'}>
+                <section
+                    aria-label={t('naviConnect.gapBox.label')}
+                    className={styles.wrap}
+                    data-gap-box=""
+                    data-gap-stage={stage.kind}
+                    ref={root}
                 >
-                    <HoldWhile hold={stage.kind === 'absent'}>
-                        <div data-gap-stage={stage.kind}>
-                            {/* Keyed by the stage's family: the line and its list are one, the
+                    <GapClipWatch rowsShown={family === 'fold'} tracks={clipList.tracks} />
+                    {/* The surface is GrowBox's own element, so its edge moves with the rows below.
+                    While the box folds away its last view stays drawn in it (B-244). */}
+                    <GrowBox
+                        className={clsx(styles.box, stage.kind === 'failed' && styles.boxFailed)}
+                        name="gaps"
+                    >
+                        <HoldWhile hold={stage.kind === 'absent'}>
+                            <div data-gap-stage={stage.kind}>
+                                {/* Keyed by the stage's family: the line and its list are one, the
                                 sources' three states share their header, and a progress tick never
                                 fades. */}
-                            {/* B-231, PROTOCOL 15.2: a pending match makes Open in lb-bot the
+                                {/* B-231, PROTOCOL 15.2: a pending match makes Open in lb-bot the
                                 prominent way on, and the stages below still find the rest. */}
-                            {matchNotice && (
-                                <div className={styles.matchPending} data-gap-match-pending="">
-                                    <p className={styles.reason}>
-                                        {t('naviConnect.gapBox.matchPending')}
-                                    </p>
-                                    {openInLbBot && (
-                                        <Button
-                                            onClick={openInLbBot}
-                                            size="compact-sm"
-                                            variant="default"
-                                        >
-                                            {t('naviConnect.gapBox.openInLbBot')}
-                                        </Button>
-                                    )}
+                                {matchNotice && (
+                                    <div className={styles.matchPending} data-gap-match-pending="">
+                                        <p className={styles.reason}>
+                                            {t('naviConnect.gapBox.matchPending')}
+                                        </p>
+                                        {openInLbBot && (
+                                            <Button
+                                                onClick={openInLbBot}
+                                                size="compact-sm"
+                                                variant="default"
+                                            >
+                                                {t('naviConnect.gapBox.openInLbBot')}
+                                            </Button>
+                                        )}
+                                    </div>
+                                )}
+                                <div className={styles.view} key={family}>
+                                    {content}
                                 </div>
-                            )}
-                            <div className={styles.view} key={family}>
-                                {content}
-                            </div>
-                            {error && (
-                                <p className={styles.error} role="alert">
-                                    {error}
-                                </p>
-                            )}
-                            {/* Reads gave up over a record already shown: it may be stale, and
+                                {error && (
+                                    <p className={styles.error} role="alert">
+                                        {error}
+                                    </p>
+                                )}
+                                {/* Reads gave up over a record already shown: it may be stale, and
                                 the box no longer asks on its own. */}
-                            {readGaveUp && stage.kind !== 'unreachable' && (
-                                <p className={styles.error} data-gap-unreachable="">
-                                    {t('naviConnect.gapBox.unreachable')}{' '}
-                                    <button
-                                        className={styles.link}
-                                        onClick={() => void refetch()}
-                                        type="button"
-                                    >
-                                        {t('naviConnect.albumPage.tryAgain')}
-                                    </button>
-                                </p>
-                            )}
-                        </div>
-                    </HoldWhile>
-                </GrowBox>
-                {/* Under the box: the fill goes on without the page. */}
-                <Fold name="gap-leave" open={stage.kind === 'active'}>
-                    <p className={styles.leave}>{t('naviConnect.request.leaveAnyTime')}</p>
-                </Fold>
-            </section>
-        </Fold>
+                                {readGaveUp && stage.kind !== 'unreachable' && (
+                                    <p className={styles.error} data-gap-unreachable="">
+                                        {t('naviConnect.gapBox.unreachable')}{' '}
+                                        <button
+                                            className={styles.link}
+                                            onClick={() => void refetch()}
+                                            type="button"
+                                        >
+                                            {t('naviConnect.albumPage.tryAgain')}
+                                        </button>
+                                    </p>
+                                )}
+                            </div>
+                        </HoldWhile>
+                    </GrowBox>
+                    {/* Under the box: the fill goes on without the page. */}
+                    <Fold name="gap-leave" open={stage.kind === 'active'}>
+                        <p className={styles.leave}>{t('naviConnect.request.leaveAnyTime')}</p>
+                    </Fold>
+                </section>
+            </Fold>
+        </ClipPlayerProvider>
+    );
+};
+
+/** A missing row's clip control (stage B's), where the box's clip player offers clips. */
+const GapClipButton = ({ row, title }: { row: number; title: string }) => {
+    const offered = useClipsOffered();
+    return offered && row >= 0 ? <ClipButton row={row} title={title} /> : null;
+};
+
+/** The row a clip's outcome is about says it after its title, as on the not-owned page (review Q6). */
+const GapClipOutcome = ({ row }: { row: number }) => {
+    const { t } = useTranslation();
+    const clips = useClipPlayer();
+    const phase = clips?.state.phase;
+    if (row < 0 || clips?.state.row !== row) return null;
+    if (phase !== 'none' && phase !== 'couldNotCheck' && phase !== 'failed') return null;
+    return (
+        <span className={styles.clipOutcome} data-clip-outcome="">
+            {t(`naviConnect.clips.${phase}`)}
+        </span>
+    );
+};
+
+/** Where the clips come from, under the rows that offer them (stage B's line). */
+const GapClipsSource = () => {
+    const { t } = useTranslation();
+    return useClipsOffered() ? (
+        <p className={styles.clipsSource} data-clips-source="">
+            {t('naviConnect.clips.source')}
+        </p>
+    ) : null;
+};
+
+/**
+ * The box's clip live region (always mounted, so each outcome is heard as it changes; review Q7), and
+ * its two stops: a playing clip whose track has just landed (its row left the missing list), and any
+ * clip while the rows are not drawn (the box turned to the sources, a fill or its result).
+ */
+const GapClipWatch = ({
+    rowsShown,
+    tracks,
+}: {
+    rowsShown: boolean;
+    tracks: readonly (ClipTrack | null)[];
+}) => {
+    const { t } = useTranslation();
+    const clips = useClipPlayer();
+    const state = clips?.state;
+    const active = state?.phase === 'loading' || state?.phase === 'playing';
+    const stop = clips?.stop;
+    const stops = !!state && (gapClipStops(state, tracks) || (!rowsShown && active));
+    useEffect(() => {
+        if (stops) stop?.();
+    }, [stop, stops]);
+    const phase = state?.phase;
+    const outcome =
+        phase === 'none' || phase === 'couldNotCheck' || phase === 'failed'
+            ? t(`naviConnect.clips.${phase}`)
+            : '';
+    const title =
+        state?.row === null || state?.row === undefined ? '' : (tracks[state.row]?.title ?? '');
+    return (
+        <div aria-live="polite" className={styles.visuallyHidden} data-clip-announce="">
+            {outcome && title ? `${title}: ${outcome}` : ''}
+        </div>
     );
 };

@@ -134,8 +134,9 @@ export const useClipProgress = (): number => {
 };
 
 /** The full-length preview is not there (it wins), the hub announces both clip routes, and no find in
- *  this session has answered 404. */
-const useClipsAvailable = (): boolean => {
+ *  this session has answered 404. Whether a page should read what its clips need (the gaps box's
+ *  tracklist, for the lengths) before it provides a clip player. */
+export const useClipsAvailable = (): boolean => {
     const fullPreview = usePreviewAvailable();
     const findRoute = useHubAnnounces('GET /lb/clip');
     const audioRoute = useHubAnnounces('GET /lb/clip/audio');
@@ -186,7 +187,7 @@ interface ClipElement {
 const failedFind = (): LbBotResult<LbBotClip> => ({ data: null, error: '', ok: false, status: 0 });
 
 const useClipController = (
-    tracks: ClipTrack[],
+    tracks: readonly (ClipTrack | null)[],
 ): { player: ClipPlayer; progress: ProgressStore; reset: () => void } => {
     const [state, setState] = useState<ClipState>(CLIP_IDLE);
     const [progress] = useState(createProgressStore);
@@ -435,16 +436,23 @@ const useClipController = (
  * different list (another edition, another album on the same route) resets it, since its rows mean
  * other tracks (review Q2). Clips stopping being offered (the full-length preview arriving, the hub
  * or lb-bot losing the routes) resets it too, or a playing clip would lose its controls (review Q9).
+ *
+ * Gaps and clips (D1): a page whose list changes while its rows keep their meaning (the gaps box: a
+ * landed track's row is emptied in place, a length arrives) names the list by `listKey`, and only a
+ * new key resets. A null row has no clip ("No clip of this track"; Play clips walks past it).
  */
 export const ClipPlayerProvider = ({
     children,
+    listKey,
     tracks,
 }: {
     children: ReactNode;
-    tracks: ClipTrack[];
+    listKey?: string;
+    tracks: readonly (ClipTrack | null)[];
 }) => {
     const { player, progress, reset } = useClipController(tracks);
-    useEffect(() => reset, [reset, tracks]);
+    const identity = listKey ?? tracks;
+    useEffect(() => reset, [reset, identity]);
     const available = useClipsAvailable();
     useEffect(() => {
         if (!available) reset();

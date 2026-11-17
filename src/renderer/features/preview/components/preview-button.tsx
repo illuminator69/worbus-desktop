@@ -125,7 +125,7 @@ export const PreviewButton = ({
  * the main player instead of giving it back); otherwise Space stays play/pause, as on every button
  * (B-458, owner's ruling).
  */
-const ClipButton = ({ row, title }: { row: number; title: string }) => {
+export const ClipButton = ({ row, title }: { row: number; title: string }) => {
     const { t } = useTranslation();
     const clips = useClipPlayer();
     if (!clips) return null;
@@ -194,9 +194,9 @@ const ClipRing = () => {
 /**
  * The album header's Play clips (design §4.1): every row's clip in order, skipping rows with none and
  * stopping on the first that could not be checked; while it runs it is Stop clips. Shown only where
- * the rows offer clips.
+ * the rows offer clips. `size` is the place's own: the gaps box's line holds compact buttons.
  */
-export const PlayClipsButton = () => {
+export const PlayClipsButton = ({ size }: { size?: 'compact-sm' } = {}) => {
     const { t } = useTranslation();
     const clips = useClipPlayer();
     const offered = useClipsOffered();
@@ -208,6 +208,7 @@ export const PlayClipsButton = () => {
             data-play-clips={running ? 'running' : ''}
             leftSection={<Icon icon={running ? 'mediaStop' : 'mediaPlay'} />}
             onClick={clips.playAll}
+            size={size}
             variant="default"
         >
             {running ? t('naviConnect.clips.stopAll') : t('naviConnect.clips.playAll')}

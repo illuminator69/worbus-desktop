@@ -1511,6 +1511,9 @@ export interface LbBotTopTrack {
 }
 
 export interface LbBotTrack {
+    /** The medium this track is on (lb-bot sends it since B-066); absent when not said. `position`
+     *  restarts on every medium, so a row is `(disc, position)`. */
+    disc?: number;
     /** The track's length on MusicBrainz, in seconds; absent when it gives none. Sent with a clip
      *  find as `durationMs`, so lb-bot can turn down a live or edited version. */
     durationSeconds?: number;

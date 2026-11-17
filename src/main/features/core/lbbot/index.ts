@@ -1640,8 +1640,11 @@ ipcMain.handle(
                 const r = row as Json;
                 // Seconds, from MusicBrainz; 0 (none given) is left out. A clip find sends it.
                 const durationSeconds = num(r.duration);
+                // The medium (B-066); the gaps box matches a missing track by disc and position.
+                const disc = num(r.disc);
                 return [
                     {
+                        ...(disc > 0 ? { disc } : {}),
                         ...(durationSeconds > 0 ? { durationSeconds } : {}),
                         position: num(r.position),
                         present: presenceKnown ? r.present === true : undefined,
