@@ -10,6 +10,8 @@ import type {
     LbBotBrowse,
     LbBotBrowseAlbum,
     LbBotBrowseArtist,
+    LbBotClip,
+    LbBotClipAudio,
     LbBotCover,
     LbBotDayCount,
     LbBotDeezerGenre,
@@ -94,6 +96,7 @@ import {
 import { wishlistNewlyAdded } from './wishlist-add-answer';
 
 import { getMainWindow } from '/@/main/index';
+import { readClipAudio } from '/@/shared/utils/clip-audio-read';
 import { toFindIt } from '/@/shared/utils/find-it';
 import {
     activityRequests,
@@ -1634,8 +1637,11 @@ ipcMain.handle(
             tracks: rows.flatMap((row): LbBotTrack[] => {
                 if (!row || typeof row !== 'object') return [];
                 const r = row as Json;
+                // Seconds, from MusicBrainz; 0 (none given) is left out. A clip find sends it.
+                const durationSeconds = num(r.duration);
                 return [
                     {
+                        ...(durationSeconds > 0 ? { durationSeconds } : {}),
                         position: num(r.position),
                         present: presenceKnown ? r.present === true : undefined,
                         title: str(r.title),
@@ -1643,6 +1649,87 @@ ipcMain.handle(
                 ];
             }),
         };
+    },
+);
+
+// ---------------------------------------------------------------------------
+// Clips (stage B): a 30-second clip of a track the library lacks
+// ---------------------------------------------------------------------------
+
+// Stage A's two routes (PROTOCOL §19). The find is an ordinary request; a 404 on it is an lb-bot
+// without the route, which the renderer reads as "no clips on this server" for the session.
+ipcMain.handle(
+    'lbbot-clip-find',
+    async (
+        _event,
+        args: { album?: string; artist: string; durationMs?: number; title: string },
+    ): Promise<LbBotResult<LbBotClip>> => {
+        const durationMs =
+            typeof args.durationMs === 'number' && args.durationMs > 0
+                ? String(Math.round(args.durationMs))
+                : '';
+        const result = await request('GET', '/lb/clip', {
+            params: {
+                album: args.album ?? '',
+                artist: args.artist ?? '',
+                durationMs,
+                title: args.title ?? '',
+            },
+        });
+        if (!result.ok) return { ...result, data: null };
+        const d = result.data ?? {};
+        const found = d.found === true && !!str(d.id);
+        return {
+            data: {
+                album: found ? str(d.album) : '',
+                artist: found ? str(d.artist) : '',
+                found,
+                id: found ? str(d.id) : '',
+                mime: found ? str(d.mime) : '',
+                seconds: found ? num(d.seconds) : 0,
+                source: found ? str(d.source) : '',
+                title: found ? str(d.title) : '',
+            },
+            error: '',
+            ok: true,
+            status: result.status,
+        };
+    },
+);
+
+/** The hub's own lb-bot timeout is 20 s; this side gives up just after it. */
+const CLIP_AUDIO_TIMEOUT_MS = 22_000;
+
+// The clip's bytes, fetched here with the bearer so it never reaches the renderer (spike D0: a
+// Uint8Array of ~480 KB crosses `invoke` as it is). Read as a stream so a body over the cap is cut,
+// and so a body that ends short of its Content-Length is told from a whole one (Ruling 8): the
+// renderer says "This clip couldn't be played" for it rather than playing a second of it.
+ipcMain.handle(
+    'lbbot-clip-audio',
+    async (_event, args: { id: string }): Promise<LbBotClipAudio> => {
+        const base = hubBase();
+        if (!base || !args?.id) return { ok: false, status: 0 };
+        let res: Response;
+        try {
+            const url = new URL(`${base}/lb/clip/audio`);
+            url.searchParams.set('id', args.id);
+            res = await fetch(url.toString(), {
+                headers: authHeaders(),
+                signal: AbortSignal.timeout(CLIP_AUDIO_TIMEOUT_MS),
+            });
+        } catch (error) {
+            console.error(`[lbbot] GET /lb/clip/audio - ${String(error)}`);
+            return { ok: false, status: 0 };
+        }
+        if (!res.ok) console.error(`[lbbot] GET /lb/clip/audio → ${res.status}`);
+        // The cap, the Content-Length check and a stalled body: `readClipAudio` (with a harness).
+        const out = await readClipAudio(res);
+        if (res.ok && !out.ok) {
+            console.error(
+                `[lbbot] GET /lb/clip/audio body - ${out.tooLarge ? 'too large' : out.truncated ? 'cut short' : 'stalled'}`,
+            );
+        }
+        return out;
     },
 );
 

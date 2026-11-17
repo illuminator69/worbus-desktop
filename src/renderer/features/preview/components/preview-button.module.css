@@ -1,0 +1,35 @@
+/* Clips: the glyph and, while a clip plays, a ring with its progress around it. Same box in every
+   state, so nothing on the row moves. */
+.glyph {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+}
+
+.ring {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    transform: rotate(-90deg);
+}
+
+.ring-track,
+.ring-arc {
+    fill: none;
+    stroke-width: 2;
+}
+
+.ring-track {
+    stroke: var(--theme-colors-border);
+}
+
+.ring-arc {
+    stroke: var(--theme-colors-primary);
+    stroke-dasharray: 65.97;
+    transition: stroke-dashoffset 250ms linear;
+}

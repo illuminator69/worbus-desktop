@@ -1928,6 +1928,17 @@
             "tryAgain": "Try again",
             "unconfigured": "lb-bot cannot be reached through your hub (or is not set up there), so there is nothing to read this album from."
         },
+        "clips": {
+            "couldNotCheck": "Couldn't check for a clip",
+            "failed": "This clip couldn't be played",
+            "none": "No clip of this track",
+            "play": "Play a 30-second clip",
+            "playAll": "Play clips",
+            "playOf": "Play a 30-second clip of {{title}}",
+            "source": "Clips come from Deezer, through your server.",
+            "stop": "Stop the clip",
+            "stopAll": "Stop clips"
+        },
         "artistPage": {
             "about": "About",
             "kickerNotOwned": "Artist · not in your library",

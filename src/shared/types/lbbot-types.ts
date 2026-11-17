@@ -428,6 +428,37 @@ export interface LbBotBusiestDay {
     date: string;
 }
 
+/**
+ * Clips (stage B): `GET /lb/clip`'s answer - is there a 30-second clip of this track, and which one.
+ * `found: false` leaves every other field empty. `id` (`dz:<digits>`) is all `lbbot-clip-audio` takes;
+ * the clip's address never leaves lb-bot. `seconds` is the clip's own length (about 30).
+ */
+export interface LbBotClip {
+    album: string;
+    artist: string;
+    found: boolean;
+    id: string;
+    mime: string;
+    seconds: number;
+    source: string;
+    title: string;
+}
+
+/**
+ * Clips (stage B): `GET /lb/clip/audio`'s bytes, read in the main process so the bearer never reaches
+ * the renderer. `status` is 0 when the hub never answered.
+ */
+export interface LbBotClipAudio {
+    bytes?: Uint8Array;
+    mime?: string;
+    ok: boolean;
+    status: number;
+    /** A 200 whose body was over the 2 MiB a clip can be. */
+    tooLarge?: boolean;
+    /** A 200 whose body ended short of its Content-Length, or broke off while it was read. */
+    truncated?: boolean;
+}
+
 /** One Cover Art Archive image on offer. `full` is what an apply sends back. */
 export interface LbBotCover {
     full: string;
@@ -1480,6 +1511,9 @@ export interface LbBotTopTrack {
 }
 
 export interface LbBotTrack {
+    /** The track's length on MusicBrainz, in seconds; absent when it gives none. Sent with a clip
+     *  find as `durationMs`, so lb-bot can turn down a live or edited version. */
+    durationSeconds?: number;
     position: number;
     /** Undefined when presence is unknown (the library holds none of this album). */
     present?: boolean;

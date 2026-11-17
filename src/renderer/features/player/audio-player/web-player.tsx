@@ -27,6 +27,7 @@ import {
     webEngineReady,
 } from '/@/renderer/features/player/hooks/startup-seek';
 import { useWebAudio } from '/@/renderer/features/player/hooks/use-webaudio';
+import { noteEnginePaused } from '/@/renderer/features/player/utils/engine-paused';
 import {
     playPosition,
     useMpvSettings,
@@ -611,7 +612,10 @@ export function WebPlayer() {
     useEffect(() => {
         const was = wasLocallyPlayingRef.current;
         wasLocallyPlayingRef.current = localPlayerStatus === PlayerStatus.PLAYING;
-        if (was && localPlayerStatus === PlayerStatus.PAUSED) recordStoppedPosition();
+        if (was && localPlayerStatus === PlayerStatus.PAUSED) {
+            recordStoppedPosition();
+            noteEnginePaused(); // clips: the fade is over (Ruling 5)
+        }
         // Only the local status's transitions decide; the callback's own changes do not.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [localPlayerStatus]);

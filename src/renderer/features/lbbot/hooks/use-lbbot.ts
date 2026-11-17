@@ -575,6 +575,14 @@ export const useHubSupports = (route: string): boolean =>
     routeAdvertised(useLbBotStatus()?.routes, route);
 
 /**
+ * Strictly announced: the hub names the route. For a feature newer than every hub that does not
+ * advertise (clips: design §4.2 MEANING), where `useHubSupports`' "an empty list is an older hub,
+ * assume yes" would offer a control that can only 404.
+ */
+export const useHubAnnounces = (route: string): boolean =>
+    useLbBotStatus()?.routes.includes(route) === true;
+
+/**
  * The same question as a predicate, for a caller checking several routes at
  * once — the Discover catalogue asks about a different route per row and would
  * otherwise have to call a hook in a loop.

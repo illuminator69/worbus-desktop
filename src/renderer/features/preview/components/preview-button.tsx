@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import styles from './preview-button.module.css';
 
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { beginQueueSession } from '/@/renderer/features/player/utils/saved-queue-source';
@@ -6,7 +9,14 @@ import {
     usePreviewAvailable,
     useResolvePreview,
 } from '/@/renderer/features/preview/hooks/use-preview';
+import {
+    useClipPlayer,
+    useClipProgress,
+    useClipsOffered,
+} from '/@/renderer/features/preview/use-clip-player';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
+import { Button } from '/@/shared/components/button/button';
+import { Icon } from '/@/shared/components/icon/icon';
 import { toast } from '/@/shared/components/toast/toast';
 import { Play } from '/@/shared/types/types';
 
@@ -42,16 +52,33 @@ interface PreviewButtonProps {
     /** Queued after the current track rather than replacing the queue: pressing
      *  preview on an album page should not destroy what is playing. */
     playNext?: boolean;
+    /**
+     * Clips (stage B): this row's index in the page's track list. Without the full-length preview,
+     * and with the hub announcing the clip routes, the control plays the row's 30-second clip on the
+     * page's clip player (`ClipPlayerProvider`) instead - never through the queue.
+     */
+    row?: number;
     title: string;
 }
 
-export const PreviewButton = ({ album, artist, coverUrl, playNext, title }: PreviewButtonProps) => {
+export const PreviewButton = ({
+    album,
+    artist,
+    coverUrl,
+    playNext,
+    row,
+    title,
+}: PreviewButtonProps) => {
     const available = usePreviewAvailable();
+    const clipsOffered = useClipsOffered();
     const resolvePreview = useResolvePreview();
     const player = usePlayer();
     const [busy, setBusy] = useState(false);
 
-    if (!available || !artist || !title) return null;
+    if (!artist || !title) return null;
+    if (!available) {
+        return clipsOffered && row !== undefined ? <ClipButton row={row} title={title} /> : null;
+    }
 
     return (
         <ActionIcon
@@ -87,5 +114,103 @@ export const PreviewButton = ({ album, artist, coverUrl, playNext, title }: Prev
             tooltip={{ label: 'Preview this track' }}
             variant="subtle"
         />
+    );
+};
+
+/**
+ * A row's clip control (design §4.2 UI): the row's trailing button, idle, loading, playing (a ring with
+ * the clip's progress) or unavailable. It is never disabled, so it keeps focus through every state;
+ * a tap on a loading or playing row stops it, a tap on a row that could not check is the retry. Space
+ * on it stops a loading or playing clip and goes no further (the app's play/pause hotkey would start
+ * the main player instead of giving it back); otherwise Space stays play/pause, as on every button
+ * (B-458, owner's ruling).
+ */
+const ClipButton = ({ row, title }: { row: number; title: string }) => {
+    const { t } = useTranslation();
+    const clips = useClipPlayer();
+    if (!clips) return null;
+    const { phase } = clips.state;
+    const mine = clips.state.row === row;
+    const active = mine && (phase === 'loading' || phase === 'playing');
+    const glyph =
+        !mine || phase === 'idle'
+            ? 'mediaPlay'
+            : phase === 'loading'
+              ? 'spinner'
+              : phase === 'playing'
+                ? 'mediaStop'
+                : phase === 'couldNotCheck'
+                  ? 'refresh'
+                  : 'circleSlash';
+    return (
+        <ActionIcon
+            aria-label={
+                active ? t('naviConnect.clips.stop') : t('naviConnect.clips.playOf', { title })
+            }
+            data-clip-state={mine ? phase : 'idle'}
+            onClick={(event) => {
+                event.stopPropagation();
+                event.preventDefault();
+                clips.play(row);
+            }}
+            onKeyDown={(event) => {
+                if (event.key !== ' ' || !active) return;
+                event.preventDefault();
+                event.stopPropagation();
+                clips.play(row);
+            }}
+            size="compact-sm"
+            tooltip={{ label: active ? t('naviConnect.clips.stop') : t('naviConnect.clips.play') }}
+            variant="subtle"
+        >
+            <span className={styles.glyph}>
+                {mine && phase === 'playing' && <ClipRing />}
+                <Icon animate={glyph === 'spinner' ? 'spin' : undefined} icon={glyph} size="sm" />
+            </span>
+        </ActionIcon>
+    );
+};
+
+/** The ring's circumference (r = 10.5). */
+const RING = 2 * Math.PI * 10.5;
+
+/** The playing clip's ring: the only part of the page that follows the clip's progress (review Q5). */
+const ClipRing = () => {
+    const progress = useClipProgress();
+    return (
+        <svg aria-hidden className={styles.ring} viewBox="0 0 24 24">
+            <circle className={styles.ringTrack} cx="12" cy="12" r="10.5" />
+            <circle
+                className={styles.ringArc}
+                cx="12"
+                cy="12"
+                r="10.5"
+                strokeDashoffset={RING * (1 - progress)}
+            />
+        </svg>
+    );
+};
+
+/**
+ * The album header's Play clips (design §4.1): every row's clip in order, skipping rows with none and
+ * stopping on the first that could not be checked; while it runs it is Stop clips. Shown only where
+ * the rows offer clips.
+ */
+export const PlayClipsButton = () => {
+    const { t } = useTranslation();
+    const clips = useClipPlayer();
+    const offered = useClipsOffered();
+    if (!clips || !offered || clips.count === 0) return null;
+    const { phase, walk } = clips.state;
+    const running = !!walk && (phase === 'loading' || phase === 'playing');
+    return (
+        <Button
+            data-play-clips={running ? 'running' : ''}
+            leftSection={<Icon icon={running ? 'mediaStop' : 'mediaPlay'} />}
+            onClick={clips.playAll}
+            variant="default"
+        >
+            {running ? t('naviConnect.clips.stopAll') : t('naviConnect.clips.playAll')}
+        </Button>
     );
 };

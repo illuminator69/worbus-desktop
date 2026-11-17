@@ -7,6 +7,7 @@ import { AlbumTracklist } from '/@/renderer/features/lbbot/components/album-trac
 import { FindItRow } from '/@/renderer/features/lbbot/components/find-it-row';
 import { MetaAbout } from '/@/renderer/features/lbbot/components/meta-about';
 import { type AlbumRequest } from '/@/renderer/features/lbbot/hooks/use-album-request';
+import { useClipsOffered } from '/@/renderer/features/preview/use-clip-player';
 import { LbBotMeta } from '/@/shared/types/lbbot-types';
 
 /**
@@ -30,6 +31,8 @@ export const NotOwnedAlbum = ({
 }) => {
     const { t } = useTranslation();
     const hasAbout = !!meta && (meta.paragraphs.length > 0 || !!meta.summary);
+    // With clips on offer the rows do play something, and the tracklist says where it comes from.
+    const clipsOffered = useClipsOffered();
     return (
         <div className={styles.body} data-not-owned-album="">
             {requestBox}
@@ -52,7 +55,7 @@ export const NotOwnedAlbum = ({
                 </section>
                 <AlbumTracklist artist={artist} request={request} rgid={rgid} />
             </div>
-            <p className={styles.muted}>{t('naviConnect.albumPage.noPlay')}</p>
+            {!clipsOffered && <p className={styles.muted}>{t('naviConnect.albumPage.noPlay')}</p>}
         </div>
     );
 };
