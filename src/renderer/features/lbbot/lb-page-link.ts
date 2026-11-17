@@ -78,13 +78,29 @@ export const attentionFolderCount = (answer: unknown): number => {
 };
 
 /**
+ * Non-admin asks (2026-11-15): `counts.asks` from a `/lb/attention` answer, the asks waiting for an
+ * admin; a whole number at or above 0, else 0 (absent from an lb-bot before asks).
+ */
+export const attentionAsks = (answer: unknown): number => {
+    const counts =
+        answer && typeof answer === 'object' ? (answer as Record<string, unknown>).counts : null;
+    const n = counts && typeof counts === 'object' ? (counts as Record<string, unknown>).asks : 0;
+    return typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : 0;
+};
+
+/**
  * B-406 (the owner's ruling, 2026-11-13): Library Matches' to-fix number (its sidebar badge and its
  * To fix chip): lb-bot's imports plus, while downloading is on, the folders waiting to be filed (the
  * phone's units; off, no folder is listed: filing one is a download's last step). The ledger's own
  * failures are Activity's badge (`attentionCount`) and are not added here: one number per thing.
+ * Non-admin asks: plus the asks waiting for an admin, in either mode (an admin decides an ask
+ * whether or not the server downloads). `/lb/attention` is an admin's read, so a non-admin has no
+ * answer here and counts nothing.
  */
 export const libraryToFixCount = (attention: unknown, downloadsOn: boolean): number =>
-    attentionImports(attention) + (downloadsOn ? attentionFolderCount(attention) : 0);
+    attentionImports(attention) +
+    attentionAsks(attention) +
+    (downloadsOn ? attentionFolderCount(attention) : 0);
 
 /**
  * The to-fix number as it was before B-406's ruling: the ledger's failures plus lb-bot's imports and
@@ -99,13 +115,21 @@ export const toFixCount = (
 /**
  * B-406: the To fix section, as the phone has it: its number is lb-bot's `imports + folders`
  * (counts, not the rows listed), the folders listed as main allowlisted them, `moreFolders` the
- * rows lb-bot's cap cut. Downloading off: no folder is listed or counted.
+ * rows lb-bot's cap cut. Downloading off: no folder is listed or counted. Non-admin asks: `asks`,
+ * counted in either mode, a line that opens the wishlist.
  */
 export const toFixSection = (
     attention: unknown,
     downloadsOn: boolean,
-): { count: number; folders: LbBotAttentionFolder[]; imports: number; moreFolders: number } => {
+): {
+    asks: number;
+    count: number;
+    folders: LbBotAttentionFolder[];
+    imports: number;
+    moreFolders: number;
+} => {
     const imports = attentionImports(attention);
+    const asks = attentionAsks(attention);
     const a =
         attention && typeof attention === 'object' ? (attention as Record<string, unknown>) : {};
     const listed = Array.isArray(a.folders) ? (a.folders as LbBotAttentionFolder[]) : [];
@@ -113,7 +137,8 @@ export const toFixSection = (
     const cut = typeof a.foldersCut === 'number' && a.foldersCut > 0 ? a.foldersCut : 0;
     const counted = downloadsOn ? attentionFolderCount(attention) : 0;
     return {
-        count: imports + counted,
+        asks,
+        count: imports + asks + counted,
         folders,
         imports,
         moreFolders: downloadsOn ? Math.max(cut, counted - folders.length, 0) : 0,

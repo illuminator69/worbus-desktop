@@ -80,7 +80,7 @@ import type {
     LbBotUnownedRow,
     LbBotVariant,
     LbBotWishlist,
-    LbBotWishlistEntry,
+    LbBotWishlistWrite,
 } from '/@/shared/types/lbbot-types';
 
 import { BrowserWindow, ipcMain, Notification } from 'electron';
@@ -94,6 +94,7 @@ import {
     toPlaylistsMissing,
 } from './listenbrainz-reads-body';
 import { wishlistNewlyAdded } from './wishlist-add-answer';
+import { wishlistBody, wishlistWrite } from './wishlist-body';
 
 import { getMainWindow } from '/@/main/index';
 import { readClipAudio } from '/@/shared/utils/clip-audio-read';
@@ -2792,33 +2793,8 @@ ipcMain.handle(
 // Wishlist
 // ---------------------------------------------------------------------------
 
-// The one place `retryable: false` becomes an action instead of a dead end.
-// lb-bot never auto-retries `no_source` — it already walked its entire ranked
-// source list, so asking again immediately is the same failure — but the
-// Soulseek swarm changes over hours, which is what a slow periodic re-search
-// against a persisted list is for.
-const toWishlistEntry = (row: unknown): LbBotWishlistEntry[] => {
-    if (!row || typeof row !== 'object') return [];
-    const r = row as Json;
-    const rgid = str(r.rgid);
-    if (!rgid) return [];
-    return [
-        {
-            addedAt: num(r.addedAt),
-            artist: str(r.artist),
-            attempts: num(r.attempts),
-            lastReason: str(r.lastReason),
-            lastTriedAt: num(r.lastTriedAt),
-            rgid,
-            title: str(r.title),
-        },
-    ];
-};
-
-// NOTE the envelope key is `wishlist`, not `entries`. Worth naming, because
-// reading the wrong one is not an error anywhere: it yields an empty array, and
-// an empty wishlist is a perfectly ordinary state, so the page would simply have
-// said "nothing on the wishlist" forever.
+// The one place `retryable: false` becomes an action instead of a dead end: the bodies are read in
+// `wishlist-body.ts` (pure, with a harness), which says why.
 
 // Worbus P4 (design §6.5): Needs attention reads `counts` from `/lb/attention` (its `imports`, the
 // albums lb-bot could not finish filing) and, B-406, the folders waiting to be filed, allowlisted
@@ -2874,11 +2850,7 @@ ipcMain.handle('lbbot-wishlist', async (): Promise<LbBotWishlist> => {
     // A failed read rejects rather than answering an empty list: the wishlist section
     // has to say "could not read it", not "nothing on it", when lb-bot did not answer.
     if (!data) throw new Error('lb-bot did not answer /lb/wishlist');
-    return {
-        cooldownSeconds: num(data.cooldownSeconds),
-        entries: Array.isArray(data.wishlist) ? data.wishlist.flatMap(toWishlistEntry) : [],
-        intervalSeconds: num(data.intervalSeconds),
-    };
+    return wishlistBody(data);
 });
 
 ipcMain.handle(
@@ -2886,21 +2858,49 @@ ipcMain.handle(
     async (
         _event,
         args: { artist: string; rgid: string; title: string },
-    ): Promise<LbBotResult<boolean>> => {
+    ): Promise<LbBotResult<LbBotWishlistWrite>> => {
         if (!args.rgid) return failed(0, 'That album has no MusicBrainz release-group id.');
         const result = await request('POST', '/lb/wishlist', {
             body: { artist: args.artist, rgid: args.rgid, title: args.title },
         });
-        // `data`: newly added (`wishlistNewlyAdded`: an album already listed is not).
-        return { ...result, data: wishlistNewlyAdded(result) };
+        // A refusal keeps its `code` and lb-bot's sentence (`asks_limit`: the limit's words).
+        // Walk merge (2026-11-17): asks' write answer, with `added` read by discovery stage 2's
+        // rule (`wishlistNewlyAdded`: an album already listed is not; no `added` reads as added),
+        // which "Get this artist" counts by.
+        return {
+            ...result,
+            data: result.ok
+                ? { ...wishlistWrite(result.data), added: wishlistNewlyAdded(result) }
+                : null,
+        };
     },
 );
 
+// Non-admin asks: an admin removes the row; a non-admin withdraws their own ask (`withdrawn`), and
+// is refused 403 `not_yours` on anyone else's.
 ipcMain.handle(
     'lbbot-wishlist-remove',
-    async (_event, args: { rgid: string }): Promise<LbBotResult<boolean>> => {
+    async (_event, args: { rgid: string }): Promise<LbBotResult<LbBotWishlistWrite>> => {
         if (!args.rgid) return failed(0, 'No album to remove.');
         const result = await request('POST', '/lb/wishlist/remove', { body: { rgid: args.rgid } });
-        return { ...result, data: result.ok };
+        return { ...result, data: result.ok ? wishlistWrite(result.data) : null };
+    },
+);
+
+// Non-admin asks: an admin approves or declines an ask (`POST /lb/wishlist/decide`). `changed:
+// false` is a decision someone else already made. A 503 `wishlist_decide_failed` is lb-bot's own
+// fault, and like the hub's 503 `busy` it means try again.
+ipcMain.handle(
+    'lbbot-wishlist-decide',
+    async (
+        _event,
+        args: { decision: 'approve' | 'decline'; note?: string; rgid: string },
+    ): Promise<LbBotResult<LbBotWishlistWrite>> => {
+        if (!args.rgid) return failed(0, 'No album to decide.');
+        const note = (args.note ?? '').trim().slice(0, 500);
+        const result = await request('POST', '/lb/wishlist/decide', {
+            body: { decision: args.decision, rgid: args.rgid, ...(note ? { note } : {}) },
+        });
+        return { ...result, data: result.ok ? wishlistWrite(result.data) : null };
     },
 );

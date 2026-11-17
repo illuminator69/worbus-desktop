@@ -11,7 +11,7 @@
 
 export interface CopyLine {
     key: string;
-    values?: Record<string, number>;
+    values?: Record<string, number | string>;
 }
 
 export const wishlistRowLines = (
@@ -64,3 +64,205 @@ export const failedRowWishlistExplain = (downloadsShown: boolean): string =>
     downloadsShown
         ? 'Nobody had it this time. The swarm changes — add it to the wishlist and lb-bot will keep looking every few hours.'
         : 'Add it to the wishlist to keep it for when your server can get albums.';
+
+// ---------------------------------------------------------------------------
+// Non-admin asks (2026-11-15): the page's sections, a row's buttons and its state line, by the same
+// rules as lb-bot's own page (its `web/src/lib/wishlist.js`). A row is `wanted` (the server looks
+// for it), `asked` (a non-admin asked, no admin has decided) or `declined` (an admin declined it,
+// with a note). Main reads a row with no `state` (an lb-bot before asks) as `wanted`, not `mine`.
+// Names (`askers`, `decidedBy`) are in an admin's answer only.
+// ---------------------------------------------------------------------------
+
+export type WishlistSection = 'asked' | 'declined' | 'list';
+
+interface AskRow {
+    askers?: { askedAt: number; user: string }[];
+    decidedAt?: number;
+    decidedBy?: string;
+    /** An lb-bot from before asks (Ruling 17): today's page. */
+    legacy?: boolean;
+    mine: boolean;
+    rgid: string;
+    state: string;
+}
+
+/** A name isolated for bidi, as lb-bot's page does it: an Arabic or Hebrew name stays whole. */
+const iso = (name: string): string => (name ? `\u2068${name}\u2069` : '');
+
+/** The page's sections, in the answer's order inside each (newest first). An admin: `asked` (the
+ *  "Asked for" section), `list` (the rest), `declined` (folded below). A non-admin: everything in
+ *  `list`, their own rows first. */
+export const wishlistSections = <T extends AskRow>(
+    entries: readonly T[],
+    admin: boolean,
+): Record<WishlistSection, T[]> => {
+    if (admin) {
+        return {
+            asked: entries.filter((r) => r.state === 'asked'),
+            declined: entries.filter((r) => r.state === 'declined'),
+            list: entries.filter((r) => r.state !== 'asked' && r.state !== 'declined'),
+        };
+    }
+    return {
+        asked: [],
+        declined: [],
+        list: [...entries.filter((r) => r.mine), ...entries.filter((r) => !r.mine)],
+    };
+};
+
+export type WishlistRowAction = 'approve' | 'decline' | 'find' | 'remove' | 'withdraw';
+
+/** What can be done to a row, in the order the buttons stand. An admin: Approve and Decline on an
+ *  ask (only when the hub proxies the decision, `canDecide`), Approve on a declined row, Find
+ *  sources where the server downloads (on an ask or a wanted row), Remove. A non-admin: Withdraw,
+ *  on their own rows only (B-441). */
+export const rowActions = (
+    row: AskRow,
+    admin: boolean,
+    canDownload: boolean,
+    canDecide = true,
+): WishlistRowAction[] => {
+    const find: WishlistRowAction[] = canDownload ? ['find'] : [];
+    // An lb-bot before asks lets anyone remove any row: today's page (Ruling 17).
+    if (row.legacy) return admin ? [...find, 'remove'] : ['remove'];
+    if (!admin) return row.mine ? ['withdraw'] : [];
+    const decide = (actions: WishlistRowAction[]) => (canDecide ? actions : []);
+    if (row.state === 'asked') return [...decide(['approve', 'decline']), ...find, 'remove'];
+    if (row.state === 'declined') return [...decide(['approve']), 'remove'];
+    return [...find, 'remove'];
+};
+
+/** A row's state line: an en.json key, its values, and `at` (unix seconds) for the page's own "3
+ *  days ago" (`values.ago`), 0 when there is no time. An admin: who asked and since when, or who
+ *  declined; nothing for a wanted row. A non-admin: the contract's sentence for their own row,
+ *  nothing for anyone else's, and nothing for their wanted row while downloading is off (it is not
+ *  looked for; the row's own line says it is kept). */
+export const askLine = (
+    row: AskRow,
+    admin: boolean,
+    downloadsOn: boolean,
+): (CopyLine & { at: number }) | null => {
+    if (row.legacy) return null;
+    if (admin) {
+        if (row.state === 'asked') {
+            const askers = row.askers ?? [];
+            if (!askers.length) return { at: 0, key: 'naviConnect.asks.askedNoName' };
+            const who = iso(askers[0].user);
+            const others = askers.length - 1;
+            return others
+                ? {
+                      at: askers[0].askedAt,
+                      key: 'naviConnect.asks.askedByOthers',
+                      values: { count: others, who },
+                  }
+                : { at: askers[0].askedAt, key: 'naviConnect.asks.askedBy', values: { who } };
+        }
+        if (row.state === 'declined') {
+            if (!row.decidedBy) return { at: 0, key: 'naviConnect.asks.declined' };
+            const who = iso(row.decidedBy);
+            return row.decidedAt
+                ? { at: row.decidedAt, key: 'naviConnect.asks.declinedBy', values: { who } }
+                : { at: 0, key: 'naviConnect.asks.declinedByNoTime', values: { who } };
+        }
+        return null;
+    }
+    if (!row.mine) return null;
+    if (row.state === 'asked') return { at: 0, key: 'naviConnect.asks.asked' };
+    if (row.state === 'declined') return { at: 0, key: 'naviConnect.asks.declined' };
+    return downloadsOn ? { at: 0, key: 'naviConnect.asks.wanted' } : null;
+};
+
+/** Where each row stands, decided when the page loads: a row that appears later goes to the end of
+ *  its own section, and nothing already placed moves (Ruling 18: no row moves under the pointer). */
+export type WishlistPlacement = Record<WishlistSection, string[]>;
+
+const SECTIONS: readonly WishlistSection[] = ['asked', 'list', 'declined'];
+
+export const placeRows = (
+    placed: null | WishlistPlacement,
+    sections: Record<WishlistSection, readonly { rgid: string }[]>,
+): WishlistPlacement => {
+    const known = new Set(SECTIONS.flatMap((k) => placed?.[k] ?? []));
+    const next = { asked: [], declined: [], list: [] } as WishlistPlacement;
+    for (const k of SECTIONS) {
+        const fresh = sections[k].map((r) => r.rgid).filter((id) => !known.has(id));
+        next[k] = [...(placed?.[k] ?? []), ...fresh];
+    }
+    return next;
+};
+
+/** How this page took a row off the list, until the next visit. */
+export interface WishlistGone {
+    how: 'removed' | 'withdrawn';
+    title: string;
+}
+
+export type WishlistShownRow<T> =
+    | { entry: T; kind: 'row' | 'stale' }
+    | { how: WishlistGone['how']; kind: 'gone'; rgid: string; title: string };
+
+/** Every row read during this visit, as last read (for a row that then leaves elsewhere). */
+export const rememberRows = <T extends { rgid: string }>(
+    seen: Readonly<Record<string, T>>,
+    entries: readonly T[],
+): Record<string, T> => ({ ...seen, ...Object.fromEntries(entries.map((e) => [e.rgid, e])) });
+
+/** One section's rows as drawn: each placed row from the last read, in its place with its state
+ *  now; a row this page removed or withdrew from, and the read no longer has, as a line saying so;
+ *  a row gone some other way (another device) as it was last read, `stale` (dimmed, no actions),
+ *  until the next visit (Ruling 18). */
+export const sectionRows = <T extends { rgid: string }>(
+    ids: readonly string[],
+    byId: ReadonlyMap<string, T>,
+    gone: Readonly<Record<string, WishlistGone>>,
+    seen: Readonly<Record<string, T>>,
+): WishlistShownRow<T>[] =>
+    ids.flatMap((rgid): WishlistShownRow<T>[] => {
+        const entry = byId.get(rgid);
+        if (entry) return [{ entry, kind: 'row' }];
+        const mark = gone[rgid];
+        if (mark) return [{ how: mark.how, kind: 'gone', rgid, title: mark.title }];
+        const last = seen[rgid];
+        return last ? [{ entry: last, kind: 'stale' }] : [];
+    });
+
+/**
+ * Fix round, finding 1: the cached list after a write. A refusal (409 `asks_limit`, 403
+ * `not_yours`, a 503) leaves it exactly as it was - the album page's control then still asks; a
+ * success that carried the caller's list after it puts that list in place (the envelope comes with
+ * the re-read).
+ */
+export const wishlistAfterWrite = <W extends { entries: unknown[] }>(
+    previous: undefined | W,
+    result: { data: null | { entries: null | W['entries'] }; ok: boolean },
+): undefined | W => {
+    const entries = result.ok ? result.data?.entries : null;
+    return previous && entries ? { ...previous, entries } : previous;
+};
+
+/**
+ * Ruling 16: with lb-bot's approval switched off it sweeps waiting asks as wanted (they keep
+ * `state: asked` in its answer), so the app reads them as `wanted` everywhere. On: the answer as
+ * it came, the same object.
+ */
+export const wishlistAsRead = <
+    W extends { asksNeedApproval: boolean; entries: { state: string }[] },
+>(
+    answer: W,
+): W =>
+    answer.asksNeedApproval || !answer.entries.some((e) => e.state === 'asked')
+        ? answer
+        : {
+              ...answer,
+              entries: answer.entries.map((e) =>
+                  e.state === 'asked' ? { ...e, state: 'wanted' } : e,
+              ),
+          };
+
+/** Fix round, finding 4: the read's cache key, per role and account (an admin's answer holds names). */
+export const wishlistQueryKey = (admin: boolean, account: string): string[] => [
+    'lbbot',
+    'wishlist',
+    admin ? 'admin' : 'user',
+    account,
+];

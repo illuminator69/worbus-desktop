@@ -30,9 +30,10 @@ test('a_refusal_is_not_an_add', () => {
 
 test('the_handler_answers_through_it', () => {
     // index.ts imports electron, so the handler itself cannot run here: its `data` is pinned to
-    // this function by reading the source.
+    // this function by reading the source. Walk merge (2026-11-17): the answer is asks' write
+    // (`wishlistWrite`), and its `added` is this function's.
     const src = readFileSync(new URL('./index.ts', import.meta.url), 'utf8');
     const handler = /'lbbot-wishlist-add',[\s\S]*?\n\);/.exec(src);
     assert.ok(handler, 'the handler');
-    assert.match(handler[0], /data: wishlistNewlyAdded\(result\)/);
+    assert.match(handler[0], /added: wishlistNewlyAdded\(result\)/);
 });

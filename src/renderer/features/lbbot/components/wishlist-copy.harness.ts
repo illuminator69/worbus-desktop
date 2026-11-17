@@ -4,9 +4,18 @@ import test from 'node:test';
 
 import {
     activityPageCopy,
+    askLine,
     failedRowWishlistExplain,
+    placeRows,
+    rememberRows,
+    rowActions,
+    sectionRows,
+    wishlistAfterWrite,
+    wishlistAsRead,
     wishlistEmptyLine,
+    wishlistQueryKey,
     wishlistRowLines,
+    wishlistSections,
 } from './wishlist-copy.ts';
 
 /**
@@ -116,4 +125,350 @@ test('failed_row_wishlist_explain_on_unchanged', () => {
         failedRowWishlistExplain(true),
         'Nobody had it this time. The swarm changes — add it to the wishlist and lb-bot will keep looking every few hours.',
     );
+});
+
+// Non-admin asks (2026-11-15), Task D3: the Wishlist page's sections, a row's buttons and its state
+// line, by the same rules as lb-bot's own page (`web/src/lib/wishlist.js`, lane S), with the same
+// rows. Names are in an admin's answer only; a row with no `state` is from an lb-bot before asks.
+
+const NOW = 1_800_000_000;
+const DAY = 86400;
+
+type Row = {
+    askers?: { askedAt: number; user: string }[];
+    decidedAt?: number;
+    decidedBy?: string;
+    mine: boolean;
+    note?: string;
+    rgid: string;
+    state: string;
+    title?: string;
+};
+
+const ADMIN: Row[] = [
+    { askers: [], mine: true, rgid: 'w1', state: 'wanted' },
+    {
+        askers: [
+            { askedAt: NOW - 3 * DAY, user: 'bob' },
+            { askedAt: NOW - DAY, user: 'carol' },
+            { askedAt: NOW - 60, user: 'dan' },
+        ],
+        mine: false,
+        rgid: 'a1',
+        state: 'asked',
+    },
+    {
+        askers: [{ askedAt: NOW - 5 * DAY, user: 'bob' }],
+        decidedAt: NOW - 2 * DAY,
+        decidedBy: 'ann',
+        mine: false,
+        note: 'Already on vinyl',
+        rgid: 'd1',
+        state: 'declined',
+    },
+    { askers: [{ askedAt: NOW - 7200, user: 'eve' }], mine: false, rgid: 'a2', state: 'asked' },
+    // An older lb-bot, as main reads it: `wanted`, not `mine`.
+    { mine: false, rgid: 'o1', state: 'wanted' },
+];
+const BOB: Row[] = [
+    { mine: false, rgid: 'w1', state: 'wanted' },
+    { mine: true, rgid: 'a1', state: 'asked' },
+    { mine: true, rgid: 'w2', state: 'wanted' },
+    { mine: true, note: 'Already on vinyl', rgid: 'd1', state: 'declined' },
+];
+const ids = (rows: Row[]) => rows.map((r) => r.rgid);
+
+/** A state line as the page shows it: `ago` stands for the app's own "3 days ago". */
+const said = (line: ReturnType<typeof askLine>): string => {
+    if (!line) return '';
+    const count = line.values?.count;
+    const key = count === undefined ? line.key : `${line.key}_${count === 1 ? 'one' : 'other'}`;
+    const values: Record<string, number | string> = { ...line.values, ago: `ago(${line.at})` };
+    return lookup(key).replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(values[name] ?? ''));
+};
+const iso = (name: string) => `\u2068${name}\u2069`;
+
+test('an_admin_sees_the_asks_first_the_list_then_the_declined', () => {
+    const s = wishlistSections(ADMIN, true);
+    assert.deepEqual(ids(s.asked), ['a1', 'a2']);
+    assert.deepEqual(ids(s.list), ['w1', 'o1'], 'a row with no state is a wanted one');
+    assert.deepEqual(ids(s.declined), ['d1']);
+});
+
+test('a_non_admin_sees_their_own_rows_first_and_no_admin_sections', () => {
+    const s = wishlistSections(BOB, false);
+    assert.deepEqual(ids(s.list), ['a1', 'w2', 'd1', 'w1']);
+    assert.deepEqual(s.asked, []);
+    assert.deepEqual(s.declined, []);
+    for (const admin of [true, false]) {
+        assert.deepEqual(wishlistSections([], admin), { asked: [], declined: [], list: [] });
+    }
+});
+
+test('an_admins_buttons', () => {
+    const [w1, a1, d1, , o1] = ADMIN;
+    assert.deepEqual(rowActions(a1, true, true), ['approve', 'decline', 'find', 'remove']);
+    assert.deepEqual(rowActions(a1, true, false), ['approve', 'decline', 'remove']);
+    assert.deepEqual(rowActions(d1, true, true), ['approve', 'remove']);
+    assert.deepEqual(rowActions(w1, true, true), ['find', 'remove']);
+    assert.deepEqual(rowActions(w1, true, false), ['remove']);
+    assert.deepEqual(rowActions(o1, true, false), ['remove']);
+    assert.deepEqual(rowActions(o1, true, true), ['find', 'remove']);
+    // A hub that does not proxy the decision: no Approve or Decline (PROTOCOL §15).
+    assert.deepEqual(rowActions(a1, true, true, false), ['find', 'remove']);
+    assert.deepEqual(rowActions(d1, true, true, false), ['remove']);
+});
+
+test('a_non_admin_withdraws_their_own_and_nothing_else', () => {
+    const [w1, a1, w2, d1] = BOB;
+    for (const mine of [a1, w2, d1]) assert.deepEqual(rowActions(mine, false, false), ['withdraw']);
+    assert.deepEqual(rowActions(w1, false, false), []);
+    assert.deepEqual(rowActions({ mine: false, rgid: 'o1', state: 'wanted' }, false, false), []);
+    assert.deepEqual(rowActions(a1, false, true), ['withdraw']);
+});
+
+test('an_admins_line_names_who_asked_and_since_when', () => {
+    const [w1, a1, d1, a2, o1] = ADMIN;
+    assert.equal(
+        said(askLine(a1, true, true)),
+        `Asked by ${iso('bob')} and 2 others, ago(${NOW - 3 * DAY})`,
+    );
+    assert.equal(said(askLine(a2, true, true)), `Asked by ${iso('eve')}, ago(${NOW - 7200})`);
+    const two = { ...a1, askers: a1.askers!.slice(0, 2) };
+    assert.equal(
+        said(askLine(two, true, true)),
+        `Asked by ${iso('bob')} and 1 other, ago(${NOW - 3 * DAY})`,
+    );
+    assert.equal(said(askLine(d1, true, true)), `Declined by ${iso('ann')}, ago(${NOW - 2 * DAY})`);
+    assert.equal(askLine(w1, true, true), null);
+    assert.equal(askLine(o1, true, true), null);
+    assert.equal(
+        said(askLine({ askers: [], mine: false, rgid: 'x', state: 'asked' }, true, true)),
+        'Asked',
+    );
+    assert.equal(
+        said(
+            askLine(
+                { decidedAt: 0, decidedBy: '', mine: false, rgid: 'x', state: 'declined' },
+                true,
+                true,
+            ),
+        ),
+        'Declined',
+    );
+    assert.equal(
+        said(
+            askLine(
+                { decidedAt: 0, decidedBy: 'ann', mine: false, rgid: 'x', state: 'declined' },
+                true,
+                true,
+            ),
+        ),
+        `Declined by ${iso('ann')}`,
+    );
+});
+
+test('a_non_admins_line_is_the_contracts_sentence_for_their_own_row', () => {
+    const [w1, a1, w2, d1] = BOB;
+    assert.equal(said(askLine(a1, false, true)), 'Asked. An admin of this server decides.');
+    assert.equal(said(askLine(w2, false, true)), 'On the list. The server is looking for it.');
+    assert.equal(said(askLine(d1, false, true)), 'Declined');
+    assert.equal(askLine(w1, false, true), null, 'not theirs: nothing to say');
+    // Downloading off: a wanted row is not "looking"; the row's own line says it is kept.
+    assert.equal(askLine(w2, false, false), null);
+    assert.equal(said(askLine(a1, false, false)), 'Asked. An admin of this server decides.');
+});
+
+test('the_sections_are_fixed_when_the_page_loads_and_nothing_shown_moves', () => {
+    const first = placeRows(null, wishlistSections(ADMIN, true));
+    assert.deepEqual(first, { asked: ['a1', 'a2'], declined: ['d1'], list: ['w1', 'o1'] });
+    // a1 approved (now wanted), a3 asked by someone on another device, w1 removed elsewhere.
+    const later = ADMIN.filter((r) => r.rgid !== 'w1').map((r) =>
+        r.rgid === 'a1' ? { ...r, state: 'wanted' } : r,
+    );
+    later.unshift({
+        askers: [{ askedAt: NOW, user: 'fay' }],
+        mine: false,
+        rgid: 'a3',
+        state: 'asked',
+    });
+    const again = placeRows(first, wishlistSections(later, true));
+    // Ruling 18: a1 keeps its place among the asks; the new ask goes to the END of its section,
+    // so nothing under the pointer moves.
+    assert.deepEqual(again, { asked: ['a1', 'a2', 'a3'], declined: ['d1'], list: ['w1', 'o1'] });
+    const byId = new Map(later.map((r) => [r.rgid, r]));
+    const seen = rememberRows(rememberRows({}, ADMIN), later);
+    assert.deepEqual(
+        sectionRows(again.asked, byId, {}, seen).map((r) =>
+            r.kind === 'gone' ? r : [r.kind, r.entry.rgid, r.entry.state],
+        ),
+        [
+            ['row', 'a1', 'wanted'],
+            ['row', 'a2', 'asked'],
+            ['row', 'a3', 'asked'],
+        ],
+    );
+    // A row this page removed stays as a line saying so; one removed elsewhere stays in place as it
+    // was last read, dimmed and without actions (`stale`), until the next visit.
+    assert.deepEqual(
+        sectionRows(again.list, byId, { w1: { how: 'removed', title: 'Wanted' } }, seen).map((r) =>
+            r.kind === 'gone' ? [r.kind, r.rgid, r.how, r.title] : [r.kind, r.entry.rgid],
+        ),
+        [
+            ['gone', 'w1', 'removed', 'Wanted'],
+            ['row', 'o1'],
+        ],
+    );
+    assert.deepEqual(
+        sectionRows(['w1'], byId, {}, seen).map((r) =>
+            r.kind === 'gone' ? r.kind : [r.kind, r.entry.rgid, r.entry.state],
+        ),
+        [['stale', 'w1', 'wanted']],
+    );
+    // Never read at all: nothing to draw.
+    assert.deepEqual(sectionRows(['zz'], byId, {}, seen), []);
+    // A withdrawal that leaves the row (a wanted row someone else wants too): the row, not "gone".
+    assert.deepEqual(
+        sectionRows(['o1'], byId, { o1: { how: 'withdrawn', title: '' } }, seen).map((r) => r.kind),
+        ['row'],
+    );
+});
+
+// Fix round, finding 1: a refused write (409 asks_limit, 403 not_yours, a 503) leaves the cached
+// list exactly as it was, so the album page's control still says "Ask for this album"; a
+// successful write puts the caller's list after it in place, or leaves it to the re-read.
+test('a_refused_write_never_changes_the_cached_list', () => {
+    const previous = {
+        asksNeedApproval: true,
+        asksWaiting: 20,
+        asksWaitingMax: 20,
+        cooldownSeconds: 1,
+        entries: [],
+        intervalSeconds: 1,
+    };
+    const asked = [{ mine: true, rgid: 'rg-1', state: 'asked' }];
+    for (const [status, code] of [
+        [409, 'asks_limit'],
+        [403, 'not_yours'],
+        [503, 'wishlist_decide_failed'],
+        [503, 'busy'],
+        [0, ''],
+    ] as const) {
+        const refused = { code, data: { entries: asked }, error: 'no', ok: false, status };
+        assert.equal(wishlistAfterWrite(previous, refused), previous, `${status} ${code}`);
+    }
+    const ok = { data: { entries: asked }, error: '', ok: true, status: 200 };
+    assert.deepEqual(wishlistAfterWrite(previous, ok), { ...previous, entries: asked });
+    // A success without the list (an older lb-bot): unchanged until the re-read.
+    const bare = { data: { entries: null }, error: '', ok: true, status: 200 };
+    assert.equal(wishlistAfterWrite(previous, bare), previous);
+    assert.equal(
+        wishlistAfterWrite(previous, { data: null, error: '', ok: true, status: 200 }),
+        previous,
+    );
+    // Nothing read yet: nothing to put the answer into.
+    assert.equal(wishlistAfterWrite(undefined, ok), undefined);
+    // The hook writes the cache through this function only.
+    const hooks = readFileSync(new URL('../hooks/use-lbbot.ts', import.meta.url), 'utf8');
+    const writes = hooks.match(/setQueryData<LbBotWishlist>\([^;]*;/gs) ?? [];
+    assert.equal(writes.length, 1, 'one wishlist cache write');
+    assert.match(writes[0], /wishlistAfterWrite\(previous, result\)/);
+});
+
+// Fix round, Ruling 16: with lb-bot's approval switched off it sweeps waiting asks as wanted, so
+// an `asked` row reads as `wanted` everywhere: no "An admin decides", no Approve or Decline.
+test('with_approval_off_a_waiting_ask_reads_as_wanted', () => {
+    const answer = {
+        asksNeedApproval: false,
+        asksWaiting: 1,
+        asksWaitingMax: 20,
+        cooldownSeconds: 1,
+        entries: [
+            { ...BOB[1], legacy: false },
+            { ...BOB[3], legacy: false },
+        ],
+        intervalSeconds: 1,
+    };
+    const read = wishlistAsRead(answer);
+    assert.deepEqual(
+        read.entries.map((e) => [e.rgid, e.state]),
+        [
+            ['a1', 'wanted'],
+            ['d1', 'declined'],
+        ],
+    );
+    assert.equal(
+        said(askLine(read.entries[0], false, true)),
+        'On the list. The server is looking for it.',
+    );
+    assert.deepEqual(rowActions(read.entries[0], true, true), ['find', 'remove']);
+    assert.deepEqual(ids(wishlistSections(read.entries, true).asked), []);
+    // On: as lb-bot answered, the same object (nothing re-rendered for nothing).
+    const on = { ...answer, asksNeedApproval: true };
+    assert.equal(wishlistAsRead(on), on);
+    assert.equal(wishlistAsRead({ ...answer, entries: [] }).entries.length, 0);
+    // Every reader of the wishlist gets it so: the read selects through it.
+    const hooks = readFileSync(new URL('../hooks/use-lbbot.ts', import.meta.url), 'utf8');
+    const hook = hooks.slice(hooks.indexOf('export const useLbBotWishlist ='));
+    assert.match(hook.slice(0, hook.indexOf('\n};')), /select: wishlistAsRead,/);
+});
+
+// Fix round, finding 4: the read is keyed by role and account, so an answer read as an admin (with
+// names) is never the one shown after a demotion or another account's sign-in on this device.
+test('the_wishlist_read_is_keyed_by_role_and_account', () => {
+    assert.deepEqual(wishlistQueryKey(true, 'ann'), ['lbbot', 'wishlist', 'admin', 'ann']);
+    assert.deepEqual(wishlistQueryKey(false, 'ann'), ['lbbot', 'wishlist', 'user', 'ann']);
+    assert.notDeepEqual(wishlistQueryKey(false, 'bob'), wishlistQueryKey(false, 'ann'));
+    const hooks = readFileSync(new URL('../hooks/use-lbbot.ts', import.meta.url), 'utf8');
+    const body = (name: string) => {
+        const from = hooks.slice(hooks.indexOf(`const ${name} =`));
+        return from.slice(0, from.indexOf('\n};'));
+    };
+    assert.match(body('useWishlistQueryKey'), /wishlistQueryKey\(admin, account\)/);
+    assert.match(body('useWishlistQueryKey'), /state\.user\?\.name/);
+    // The read and the writes' cache step use that key.
+    assert.match(
+        body('useLbBotWishlist'),
+        /const key = useWishlistQueryKey\(\);[\s\S]*queryKey: key,/,
+    );
+    assert.match(
+        body('useWishlistActions'),
+        /const key = useWishlistQueryKey\(\);[\s\S]*setQueryData<LbBotWishlist>\(key,/,
+    );
+    // Every wishlist cache key goes through it, but the prefix invalidations (which match each role's).
+    for (const line of hooks.split('\n').filter((l) => l.includes("'lbbot', 'wishlist'"))) {
+        assert.match(line, /invalidateQueries\(\{ queryKey: \['lbbot', 'wishlist'\] \}\)/, line);
+    }
+});
+
+// Fix round, Ruling 17: an lb-bot before asks (rows with no `state`): today's page - Remove for
+// everyone, no ask copy.
+test('an_old_lbbots_rows_keep_todays_buttons_and_no_ask_copy', () => {
+    const old = { legacy: true, mine: false, rgid: 'o1', state: 'wanted' };
+    assert.deepEqual(rowActions(old, false, false), ['remove']);
+    assert.deepEqual(rowActions(old, true, true), ['find', 'remove']);
+    assert.deepEqual(rowActions(old, true, false), ['remove']);
+    assert.equal(askLine(old, false, true), null);
+    assert.equal(askLine(old, true, true), null);
+});
+
+// Fix round, note 8: names are an admin's. A non-admin's row that carries names anyway (it never
+// should; lb-bot decides) is read without them.
+test('a_non_admins_line_names_nobody_whatever_the_row_carries', () => {
+    const named = {
+        askers: [{ askedAt: NOW - DAY, user: 'bob' }],
+        decidedAt: NOW,
+        decidedBy: 'ann',
+        mine: true,
+        rgid: 'x',
+    };
+    for (const state of ['asked', 'declined', 'wanted']) {
+        const text = said(askLine({ ...named, state }, false, true));
+        assert.ok(!text.includes('bob') && !text.includes('ann'), `${state}: "${text}"`);
+    }
+    assert.equal(
+        said(askLine({ ...named, state: 'asked' }, false, true)),
+        'Asked. An admin of this server decides.',
+    );
+    assert.equal(said(askLine({ ...named, state: 'declined' }, false, true)), 'Declined');
 });

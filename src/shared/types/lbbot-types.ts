@@ -1572,9 +1572,24 @@ export interface LbBotVariant {
  * appears in the library and leaves this list.
  */
 export interface LbBotWishlist {
+    /** Non-admin asks (2026-11-15): lb-bot's switch. On, a non-admin's add is an ask an admin
+     *  decides; off, a plain add. **False when the answer did not carry it**: an lb-bot from
+     *  before asks takes a non-admin's add as a plain add, and the app keeps today's words. */
+    asksNeedApproval: boolean;
+    /** The caller's own `asked` rows; for an admin, every `asked` row. 0 when not said. */
+    asksWaiting: number;
+    /** How many asks one person may have waiting (20). */
+    asksWaitingMax: number;
     cooldownSeconds: number;
     entries: LbBotWishlistEntry[];
     intervalSeconds: number;
+}
+
+/** One person who asked for a row (an admin's answer only). */
+export interface LbBotWishlistAsker {
+    /** Unix seconds. */
+    askedAt: number;
+    user: string;
 }
 
 /**
@@ -1590,14 +1605,55 @@ export interface LbBotWishlist {
 export interface LbBotWishlistEntry {
     /** Unix **seconds**, not milliseconds — lb-bot writes `time.time()`. */
     addedAt: number;
+    /** Who added the row (an admin's answer only; '' otherwise). */
+    addedBy: string;
     artist: string;
+    /** The caller's own ask time, unix seconds; 0 when the row is not `mine`. */
+    askedAt: number;
+    /** Who asked, oldest first (an admin's answer only; [] otherwise). */
+    askers: LbBotWishlistAsker[];
     /** How many slow re-searches have run for this row. */
     attempts: number;
+    /** Unix seconds of the decision; 0 before one (an admin's answer only). */
+    decidedAt: number;
+    /** Who decided (an admin's answer only; '' otherwise). */
+    decidedBy: string;
     /** Why the last re-search did not land it, in lb-bot's own words. Empty
      *  before the first one has run. */
     lastReason: string;
     /** Unix seconds of the last re-search; 0 before the first. */
     lastTriedAt: number;
+    /** The row carried no `state`: an lb-bot from before asks, whose page is today's (Remove for
+     *  everyone, no ask copy). */
+    legacy: boolean;
+    /** The caller asked for it or added it. False from an lb-bot before asks. */
+    mine: boolean;
+    /** The decline's note, verbatim; '' unless `declined` (a non-admin sees it on a `mine` row). */
+    note: string;
     rgid: string;
+    /** `wanted` from an lb-bot before asks, and for a state this app does not know. */
+    state: LbBotWishlistState;
     title: string;
+}
+
+/**
+ * Non-admin asks: `wanted` (the server looks for it), `asked` (a non-admin asked; nothing
+ * downloads until an admin approves) or `declined` (an admin declined it, with a note).
+ */
+export type LbBotWishlistState = 'asked' | 'declined' | 'wanted';
+
+/**
+ * What a wishlist write (add, remove, decide) answered, read with defaults: every flag false
+ * when the answer did not say, `state` the add's (`wanted` when not said), `entries` the caller's
+ * list after the write when the answer carried it (null: re-read it).
+ */
+export interface LbBotWishlistWrite {
+    added: boolean;
+    changed: boolean;
+    entries: LbBotWishlistEntry[] | null;
+    removed: boolean;
+    /** The decided row (decide only); null otherwise. */
+    row: LbBotWishlistEntry | null;
+    state: LbBotWishlistState;
+    withdrawn: boolean;
 }

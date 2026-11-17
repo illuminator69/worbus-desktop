@@ -1,3 +1,5 @@
+import { closeAllModals, openModal } from '@mantine/modals';
+import { ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
@@ -5,22 +7,39 @@ import styles from '../routes/lbbot-downloads-route.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import {
+    askLine,
+    placeRows,
+    rememberRows,
+    rowActions,
+    sectionRows,
     wishlistEmptyLine,
+    WishlistGone,
+    WishlistPlacement,
+    WishlistRowAction,
     wishlistRowLines,
+    wishlistSections,
 } from '/@/renderer/features/lbbot/components/wishlist-copy';
 import {
     caaCoverUrl,
+    useHubSupports,
     useLbBotDownloadsShown,
     useLbBotWishlist,
     useWishlistActions,
+    useWishlistWho,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { externalAlbumPathFor } from '/@/renderer/features/lbbot/utils/external-paths';
+import { Fold } from '/@/renderer/features/motion/fold';
+import { formatDateRelative } from '/@/renderer/utils/format';
 import { Button } from '/@/shared/components/button/button';
 import { Group } from '/@/shared/components/group/group';
+import { ConfirmModal } from '/@/shared/components/modal/modal';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
 import { Stack } from '/@/shared/components/stack/stack';
+import { TextInput } from '/@/shared/components/text-input/text-input';
 import { Text } from '/@/shared/components/text/text';
+import { toast } from '/@/shared/components/toast/toast';
 import { LibraryItem } from '/@/shared/types/domain-types';
+import { LbBotWishlist, LbBotWishlistEntry } from '/@/shared/types/lbbot-types';
 
 /**
  * navi-connect: the wishlist - albums nobody was sharing when you asked.
@@ -46,14 +65,45 @@ import { LibraryItem } from '/@/shared/types/domain-types';
  *
  * Worbus P1: while downloading is off lb-bot does not search, so a row says the
  * album is kept for later, with no attempts and no reason (`wishlist-copy.ts`).
+ *
+ * Non-admin asks (2026-11-15): an admin sees an "Asked for" section first (who asked and when,
+ * Approve, Decline with an optional note, Find sources where the server downloads), then the list,
+ * then the declined rows folded; a non-admin sees their own rows first and can withdraw only those.
+ * Where each row stands is fixed when the page loads: an acted-on row keeps its place with its new
+ * state, and a row this page took off the list stays as a line saying so, until the next visit.
  */
 export const WishlistList = () => {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const downloadsShown = useLbBotDownloadsShown();
+    const who = useWishlistWho();
+    const canDecide = useHubSupports('POST /lb/wishlist/decide');
     const { data, isError, isLoading } = useLbBotWishlist();
-    const { remove } = useWishlistActions();
+    const { decide, remove } = useWishlistActions();
+    const [busy, setBusy] = useState('');
+    const [gone, setGone] = useState<Record<string, WishlistGone>>({});
+    const [showDeclined, setShowDeclined] = useState(false);
+    // Placed once per read (adjusting state while rendering): a new read places only new rows.
+    const [placed, setPlaced] = useState<null | WishlistPlacement>(null);
+    const [placedFor, setPlacedFor] = useState<LbBotWishlist | undefined>(undefined);
+    // Every row read this visit, for one that then leaves elsewhere (Ruling 18).
+    const [seen, setSeen] = useState<Record<string, LbBotWishlistEntry>>({});
     const entries = data?.entries ?? [];
+    const sections = wishlistSections(entries, who.admin);
+    const placement = data && placedFor !== data ? placeRows(placed, sections) : placed;
+    if (data && placedFor !== data) {
+        setPlacedFor(data);
+        setPlaced(placement);
+        setSeen(rememberRows(seen, entries));
+    }
+    // The answer dropped (another account signed in on this device, `clearLbQueries`): nothing of
+    // the last one's rows, placed or taken off, is kept for the next.
+    if (!data && placedFor) {
+        setPlacedFor(undefined);
+        setPlaced(null);
+        setGone({});
+        setSeen({});
+    }
     // lb-bot's own cadence, rather than a number written here. The whole
     // mechanism is waiting, so "how long" is the first question this list has to
     // answer - and hard-coding it would be a sentence that quietly goes wrong
@@ -77,71 +127,292 @@ export const WishlistList = () => {
         return <Text isMuted>{t('naviConnect.wishlist.readFailed')}</Text>;
     }
 
-    if (entries.length === 0) {
-        const empty = wishlistEmptyLine(downloadsShown, everyHours);
+    const byId = new Map(entries.map((entry) => [entry.rgid, entry]));
+    const asked = sectionRows(placement?.asked ?? [], byId, gone, seen);
+    const list = sectionRows(placement?.list ?? [], byId, gone, seen);
+    const declined = sectionRows(placement?.declined ?? [], byId, gone, seen);
+
+    if (!asked.length && !list.length && !declined.length) {
+        // The server's mode, whoever reads it, as the rows' lines (note 9).
+        const empty = wishlistEmptyLine(who.modeShown, everyHours);
         return <Text isMuted>{t(empty.key, empty.values)}</Text>;
     }
 
-    return (
-        <Stack gap="sm">
-            {entries.map((entry) => {
-                const lines = wishlistRowLines(downloadsShown, entry);
-                return (
-                    <div className={styles.row} key={entry.rgid}>
-                        <ItemImage
-                            className={styles.image}
-                            containerClassName={styles.cover}
-                            itemType={LibraryItem.ALBUM}
-                            src={caaCoverUrl(entry.rgid)}
-                            type="table"
-                        />
-                        <Stack className={styles.body} gap="0.15rem">
-                            <Text isNoSelect lineClamp={1}>
-                                {entry.title || entry.rgid}
-                            </Text>
-                            <Text isMuted size="sm">
-                                {entry.artist}
-                            </Text>
-                            {/* How often it has looked, which is the only evidence
-                            the user has that waiting is doing anything. There is
-                            deliberately no "found it" state: a landing DELETES
-                            the row and fires /lb/notify, so an album that arrives
-                            simply leaves this list. */}
-                            <Text isMuted size="sm">
-                                {t(lines.status.key, lines.status.values)}
-                            </Text>
-                            {/* lb-bot's own sentence about the last attempt,
-                            verbatim - the same rule the downloads ledger follows,
-                            and for the same reason: it carries evidence no label
-                            can. */}
-                            {lines.reason && (
-                                <Text isMuted lineClamp={2} size="sm">
-                                    {lines.reason}
-                                </Text>
+    const name = (entry: LbBotWishlistEntry) => entry.title || entry.rgid;
+
+    const run = async (entry: LbBotWishlistEntry, action: () => Promise<void>) => {
+        setBusy(entry.rgid);
+        await action();
+        setBusy('');
+    };
+
+    const approve = (entry: LbBotWishlistEntry) =>
+        run(entry, async () => {
+            const answer = await decide({ decision: 'approve', rgid: entry.rgid });
+            if (answer && !answer.changed) {
+                toast.info({
+                    message: t('naviConnect.asks.decidedAlready', { title: name(entry) }),
+                });
+            }
+        });
+
+    const decline = (entry: LbBotWishlistEntry) =>
+        openModal({
+            children: (
+                <DeclineAsk
+                    onDecline={(note) =>
+                        void run(entry, async () => {
+                            const answer = await decide({
+                                decision: 'decline',
+                                note,
+                                rgid: entry.rgid,
+                            });
+                            if (answer && !answer.changed) {
+                                toast.info({
+                                    message: t('naviConnect.asks.decidedAlready', {
+                                        title: name(entry),
+                                    }),
+                                });
+                            }
+                        })
+                    }
+                    title={name(entry)}
+                />
+            ),
+            title: t('naviConnect.asks.decline'),
+        });
+
+    const takeOff = (entry: LbBotWishlistEntry, how: WishlistGone['how']) =>
+        run(entry, async () => {
+            if (await remove(entry.rgid)) {
+                setGone((marks) => ({ ...marks, [entry.rgid]: { how, title: name(entry) } }));
+            }
+        });
+
+    const open = (entry: LbBotWishlistEntry) =>
+        navigate(
+            externalAlbumPathFor({ artist: entry.artist, rgid: entry.rgid, title: entry.title }),
+        );
+
+    const buttons: Record<
+        WishlistRowAction,
+        (entry: LbBotWishlistEntry, off: boolean) => ReactNode
+    > = {
+        approve: (entry, off) => (
+            <Button
+                disabled={off}
+                key="approve"
+                onClick={() => void approve(entry)}
+                variant="default"
+            >
+                {t('naviConnect.asks.approve')}
+            </Button>
+        ),
+        decline: (entry, off) => (
+            <Button disabled={off} key="decline" onClick={() => decline(entry)} variant="subtle">
+                {t('naviConnect.asks.decline')}
+            </Button>
+        ),
+        // The album page, where Find sources and its picker are.
+        find: (entry, off) => (
+            <Button disabled={off} key="find" onClick={() => open(entry)} variant="subtle">
+                {t('naviConnect.asks.findSources')}
+            </Button>
+        ),
+        remove: (entry, off) => (
+            <Button
+                disabled={off}
+                key="remove"
+                onClick={() => void takeOff(entry, 'removed')}
+                variant="subtle"
+            >
+                {t('naviConnect.wishlist.remove')}
+            </Button>
+        ),
+        withdraw: (entry, off) => (
+            <Button
+                disabled={off}
+                key="withdraw"
+                onClick={() => void takeOff(entry, 'withdrawn')}
+                variant="subtle"
+            >
+                {t('naviConnect.asks.withdraw')}
+            </Button>
+        ),
+    };
+
+    const row = (shown: (typeof list)[number]) => {
+        if (shown.kind === 'gone') {
+            return (
+                <div
+                    aria-live="polite"
+                    className={styles.row}
+                    data-wishlist-gone=""
+                    key={shown.rgid}
+                >
+                    <ItemImage
+                        className={styles.image}
+                        containerClassName={styles.cover}
+                        itemType={LibraryItem.ALBUM}
+                        src={caaCoverUrl(shown.rgid)}
+                        type="table"
+                    />
+                    <Stack className={styles.body} gap="0.15rem">
+                        <Text isMuted isNoSelect lineClamp={1}>
+                            {shown.title}
+                        </Text>
+                        <Text isMuted size="sm">
+                            {t(
+                                shown.how === 'removed'
+                                    ? 'naviConnect.asks.goneRemoved'
+                                    : 'naviConnect.asks.goneWithdrawn',
                             )}
-                        </Stack>
-                        <Group gap="xs" wrap="nowrap">
-                            <Button
-                                onClick={() =>
-                                    navigate(
-                                        externalAlbumPathFor({
-                                            artist: entry.artist,
-                                            rgid: entry.rgid,
-                                            title: entry.title,
-                                        }),
-                                    )
-                                }
-                                variant="subtle"
-                            >
-                                {t('naviConnect.wishlist.open')}
-                            </Button>
-                            <Button onClick={() => void remove(entry.rgid)} variant="subtle">
-                                {t('naviConnect.wishlist.remove')}
-                            </Button>
-                        </Group>
-                    </div>
-                );
-            })}
+                        </Text>
+                    </Stack>
+                </div>
+            );
+        }
+        const entry = shown.entry;
+        // Gone elsewhere (another device): as last read, dimmed, nothing to do to it (Ruling 18).
+        const stale = shown.kind === 'stale';
+        // A wanted row's search lines follow the server's mode, whoever reads them.
+        const lines = entry.state === 'wanted' ? wishlistRowLines(who.modeShown, entry) : null;
+        const ask = askLine(entry, who.admin, who.modeShown);
+        const actions = stale ? [] : rowActions(entry, who.admin, downloadsShown, canDecide);
+        return (
+            <div
+                aria-disabled={stale || undefined}
+                className={styles.row}
+                data-wishlist-state={stale ? 'stale' : entry.state}
+                key={entry.rgid}
+                style={stale ? { opacity: 0.5 } : undefined}
+            >
+                <ItemImage
+                    className={styles.image}
+                    containerClassName={styles.cover}
+                    itemType={LibraryItem.ALBUM}
+                    src={caaCoverUrl(entry.rgid)}
+                    type="table"
+                />
+                <Stack className={styles.body} gap="0.15rem">
+                    <Text isNoSelect lineClamp={1}>
+                        {name(entry)}
+                    </Text>
+                    <Text isMuted size="sm">
+                        {entry.artist}
+                    </Text>
+                    {ask && (
+                        <Text isMuted size="sm">
+                            {t(ask.key, {
+                                ...ask.values,
+                                ago: ask.at
+                                    ? formatDateRelative(new Date(ask.at * 1000).toISOString())
+                                    : '',
+                            })}
+                        </Text>
+                    )}
+                    {/* An admin's decline note, verbatim (a non-admin sees their own). */}
+                    {entry.state === 'declined' && entry.note && (
+                        <Text lineClamp={3} size="sm">
+                            {entry.note}
+                        </Text>
+                    )}
+                    {/* How often it has looked, which is the only evidence
+                    the user has that waiting is doing anything. There is
+                    deliberately no "found it" state: a landing DELETES
+                    the row and fires /lb/notify, so an album that arrives
+                    simply leaves this list. */}
+                    {lines && (
+                        <Text isMuted size="sm">
+                            {t(lines.status.key, lines.status.values)}
+                        </Text>
+                    )}
+                    {/* lb-bot's own sentence about the last attempt,
+                    verbatim - the same rule the downloads ledger follows,
+                    and for the same reason: it carries evidence no label
+                    can. */}
+                    {lines?.reason && (
+                        <Text isMuted lineClamp={2} size="sm">
+                            {lines.reason}
+                        </Text>
+                    )}
+                </Stack>
+                <Group gap="xs" wrap="nowrap">
+                    {actions.map((action) => buttons[action](entry, busy === entry.rgid))}
+                    {!stale && !actions.includes('find') && (
+                        <Button onClick={() => open(entry)} variant="subtle">
+                            {t('naviConnect.wishlist.open')}
+                        </Button>
+                    )}
+                </Group>
+            </div>
+        );
+    };
+
+    const waiting = asked.filter((r) => r.kind === 'row' && r.entry.state === 'asked').length;
+
+    return (
+        <Stack gap="lg">
+            {asked.length > 0 && (
+                <Stack data-wishlist-section="asked" gap="sm">
+                    <Text fw={600}>
+                        {t('naviConnect.asks.askedFor')}
+                        {waiting > 0 ? ` (${waiting})` : ''}
+                    </Text>
+                    {asked.map(row)}
+                </Stack>
+            )}
+            {list.length > 0 && (
+                <Stack data-wishlist-section="list" gap="sm">
+                    {asked.length > 0 && <Text fw={600}>{t('naviConnect.asks.onTheList')}</Text>}
+                    {list.map(row)}
+                </Stack>
+            )}
+            {declined.length > 0 && (
+                <Stack data-wishlist-section="declined" gap="sm">
+                    <Group gap="xs">
+                        <Text fw={600}>
+                            {t('naviConnect.asks.declined')} ({declined.length})
+                        </Text>
+                        <Button
+                            aria-expanded={showDeclined}
+                            onClick={() => setShowDeclined((o) => !o)}
+                            size="compact-sm"
+                            variant="subtle"
+                        >
+                            {showDeclined ? t('naviConnect.asks.hide') : t('naviConnect.asks.show')}
+                        </Button>
+                    </Group>
+                    <Fold name="wishlist-declined" open={showDeclined}>
+                        <Stack gap="sm">{declined.map(row)}</Stack>
+                    </Fold>
+                </Stack>
+            )}
         </Stack>
+    );
+};
+
+/** Decline's confirm, with an optional note for whoever asked (lb-bot keeps at most 500). */
+const DeclineAsk = ({ onDecline, title }: { onDecline: (note: string) => void; title: string }) => {
+    const { t } = useTranslation();
+    const [note, setNote] = useState('');
+    return (
+        <ConfirmModal
+            labels={{ confirm: t('naviConnect.asks.decline') }}
+            onConfirm={() => {
+                onDecline(note.trim());
+                closeAllModals();
+            }}
+        >
+            <Stack gap="sm" w="100%">
+                <Text>{t('naviConnect.asks.declineConfirm', { title })}</Text>
+                <TextInput
+                    label={t('naviConnect.asks.noteLabel')}
+                    maxLength={500}
+                    onChange={(event) => setNote(event.currentTarget.value)}
+                    value={note}
+                />
+            </Stack>
+        </ConfirmModal>
     );
 };

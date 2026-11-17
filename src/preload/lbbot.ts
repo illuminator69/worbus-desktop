@@ -46,6 +46,7 @@ import type {
     LbBotTracklist,
     LbBotUnowned,
     LbBotWishlist,
+    LbBotWishlistWrite,
 } from '/@/shared/types/lbbot-types';
 import type { LbBotActivityRequest } from '/@/shared/utils/lbbot-activity';
 import type { LbBotAttentionAlbum, LbBotAttentionFolder } from '/@/shared/utils/lbbot-attention';
@@ -421,14 +422,23 @@ const resolveLink = (url: string): Promise<LbBotResult<LbBotResolvedLink>> =>
  *  sweep's own timings, which are the only honest answer to "when?". */
 const wishlist = (): Promise<LbBotWishlist> => ipcRenderer.invoke('lbbot-wishlist');
 
+/** Non-admin asks: a non-admin's add is an ask while lb-bot's approval is on (`data.state`). */
 const wishlistAdd = (args: {
     artist: string;
     rgid: string;
     title: string;
-}): Promise<LbBotResult<boolean>> => ipcRenderer.invoke('lbbot-wishlist-add', args);
+}): Promise<LbBotResult<LbBotWishlistWrite>> => ipcRenderer.invoke('lbbot-wishlist-add', args);
 
-const wishlistRemove = (rgid: string): Promise<LbBotResult<boolean>> =>
+/** An admin removes; a non-admin withdraws their own ask (`data.withdrawn`). */
+const wishlistRemove = (rgid: string): Promise<LbBotResult<LbBotWishlistWrite>> =>
     ipcRenderer.invoke('lbbot-wishlist-remove', { rgid });
+
+/** An admin approves or declines an ask (`data.changed`: false when it was already decided). */
+const wishlistDecide = (args: {
+    decision: 'approve' | 'decline';
+    note?: string;
+    rgid: string;
+}): Promise<LbBotResult<LbBotWishlistWrite>> => ipcRenderer.invoke('lbbot-wishlist-decide', args);
 
 /** Worbus P4: `/lb/attention`'s `counts` (numbers only), (B-406) its folders and (Need you) its
  *  albums, allowlisted; null when the route is not there; rejects on a failed read (review L2). */
@@ -509,5 +519,6 @@ export const lbBot = {
     status,
     wishlist,
     wishlistAdd,
+    wishlistDecide,
     wishlistRemove,
 };
