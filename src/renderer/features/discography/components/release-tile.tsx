@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './discography.module.css';
@@ -7,6 +7,7 @@ import { DataRow, MemoizedItemCard } from '/@/renderer/components/item-card/item
 import { ItemControls } from '/@/renderer/components/item-list/types';
 import { ReleasePill } from '/@/renderer/features/discography/components/release-pill';
 import { type DiscographyItem } from '/@/renderer/features/discography/discography-model';
+import { popularLine } from '/@/renderer/features/discography/popular-line';
 import { MissingAlbumTile } from '/@/renderer/features/lbbot/components/missing-album-tile';
 import { gapIsBusy, gapProgress, useWatchedGap } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { ArrivalProps } from '/@/renderer/features/motion/use-arrival';
@@ -70,6 +71,29 @@ export const ReleaseTile = memo(function ReleaseTile({
     rows,
 }: ReleaseTileProps) {
     const { t } = useTranslation();
+    // Discovery stage 2 (Rulings 11, 13): lb-bot's "Popular" mark is plain text in the card's last
+    // existing text line, never on the cover (the owned card's expand control is at its corner).
+    const word = t('naviConnect.discography.pill.lbPopular');
+    const tileRows = useMemo(() => {
+        if (!item.lbPopular || !rows?.length) return rows;
+        const last = rows.length - 1;
+        return rows.map((row, index) => {
+            if (index !== last) return row;
+            return {
+                ...row,
+                format: (data: Parameters<DataRow['format']>[0]) => {
+                    const content = row.format(data);
+                    return typeof content === 'object' && content !== null ? (
+                        <>
+                            {content} · {word}
+                        </>
+                    ) : (
+                        popularLine(content as null | number | string | undefined, word)
+                    );
+                },
+            };
+        });
+    }, [item.lbPopular, rows, word]);
     return (
         <div
             className={[styles.tile, arrival?.className].filter(Boolean).join(' ')}
@@ -95,7 +119,7 @@ export const ReleaseTile = memo(function ReleaseTile({
                         enableDrag
                         enableExpansion
                         itemType={LibraryItem.ALBUM}
-                        rows={rows}
+                        rows={tileRows}
                         type="poster"
                         withControls
                     />
@@ -107,6 +131,7 @@ export const ReleaseTile = memo(function ReleaseTile({
                     artistName={artistName}
                     ndArtistId={ndArtistId}
                     ownership={item.ownership}
+                    popular={item.lbPopular}
                     rgid={item.rgid}
                     title={item.title}
                     year={item.year}

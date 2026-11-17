@@ -1,0 +1,96 @@
+import type { DiscographyItem } from './discography-model.ts';
+
+/**
+ * Discovery stage 2: "Get this artist", several of an artist's missing albums onto the wishlist
+ * at once. Pure: plain data in, plain data out; nothing from `/@/`.
+ */
+
+/** The most an artist page puts on the wishlist from one tap (the hub has four proxy slots). */
+export const GET_ARTIST_MAX = 20;
+
+/** ListenBrainz plays first when known (most first), the uncounted after; ties newest first. */
+const byPlaysThenNewest = (a: DiscographyItem, b: DiscographyItem) =>
+    (b.lbPlays ?? -1) - (a.lbPlays ?? -1) || (b.year ?? -Infinity) - (a.year ?? -Infinity);
+
+/**
+ * What the picker offers: the releases the library lacks that lb-bot can name by release group,
+ * not already on the wishlist, Album kind first, then the rest, each part by ListenBrainz plays
+ * when known, else newest first. The first `max` are checked.
+ */
+export const getArtistSelection = (
+    items: DiscographyItem[],
+    max = GET_ARTIST_MAX,
+    listed: ReadonlySet<string> = new Set(),
+): { checked: Set<string>; items: DiscographyItem[] } => {
+    const missing = items.filter(
+        (item) => item.ownership === 'missing' && !!item.rgid && !listed.has(item.rgid),
+    );
+    const ordered = [
+        ...missing.filter((item) => item.kind === 'album').sort(byPlaysThenNewest),
+        ...missing.filter((item) => item.kind !== 'album').sort(byPlaysThenNewest),
+    ];
+    return { checked: new Set(ordered.slice(0, max).map((item) => item.key)), items: ordered };
+};
+
+/** A box pressed: unchecked, or checked while fewer than `max` are. A new set. */
+export const toggleChoice = (
+    checked: ReadonlySet<string>,
+    key: string,
+    max = GET_ARTIST_MAX,
+): Set<string> => {
+    const next = new Set(checked);
+    if (next.has(key)) next.delete(key);
+    else if (next.size < max) next.add(key);
+    return next;
+};
+
+/**
+ * The one sentence the picker ends with, never a toast per failure. An album lb-bot already had on
+ * the wishlist (its answer's `added: false`) is not counted as added.
+ */
+export const addedSentence = (added: number, failed: number, listed = 0): string => {
+    const parts = [`Added ${added} ${added === 1 ? 'album' : 'albums'}.`];
+    if (failed > 0) parts.push(`${failed} could not be added.`);
+    if (listed > 0)
+        parts.push(`${listed} ${listed === 1 ? 'was' : 'were'} already on the wishlist.`);
+    return parts.join(' ');
+};
+
+export type AddOutcome = 'added' | 'failed' | 'listed';
+
+/**
+ * The adds, one at a time (the hub has four proxy slots): the next starts when the last answered.
+ * A thrown add counts as failed; progress is reported after each.
+ */
+export const addSequentially = async <T>(
+    addOne: (item: T) => Promise<AddOutcome>,
+    items: T[],
+    onProgress?: (done: number, total: number) => void,
+): Promise<Record<AddOutcome, number>> => {
+    const counts: Record<AddOutcome, number> = { added: 0, failed: 0, listed: 0 };
+    for (const [index, item] of items.entries()) {
+        let outcome: AddOutcome = 'failed';
+        try {
+            outcome = await addOne(item);
+        } catch {
+            outcome = 'failed';
+        }
+        counts[outcome] += 1;
+        onProgress?.(index + 1, items.length);
+    }
+    return counts;
+};
+
+/**
+ * Where the page's "Get this artist" stands. `reserved`: lb-bot and the wishlist route are there
+ * but nothing (yet) to get, so the button keeps its place unseen and a late answer moves nothing
+ * (Ruling 11; the cost is a gap when the artist has nothing to get).
+ */
+export const getArtistSlot = (args: {
+    available: boolean;
+    offered: number;
+    supported: boolean;
+}): 'absent' | 'reserved' | 'shown' => {
+    if (!args.available || !args.supported) return 'absent';
+    return args.offered > 0 ? 'shown' : 'reserved';
+};

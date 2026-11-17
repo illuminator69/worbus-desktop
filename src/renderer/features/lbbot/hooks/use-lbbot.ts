@@ -5,6 +5,7 @@ import type {
     LbBotAlbumOverrideRow,
     LbBotAlbumState,
     LbBotArtistCandidate,
+    LbBotArtistPopularity,
     LbBotBrowse,
     LbBotCover,
     LbBotDeezerGenres,
@@ -16,6 +17,7 @@ import type {
     LbBotGap,
     LbBotGapAction,
     LbBotGapSource,
+    LbBotListenBrainzChart,
     LbBotListeningPeriod,
     LbBotListeningStatus,
     LbBotListeningSummary,
@@ -25,6 +27,7 @@ import type {
     LbBotMeta,
     LbBotOverrideRemoved,
     LbBotOverrideSet,
+    LbBotPlaylistsMissing,
     LbBotPreview,
     LbBotRecent,
     LbBotRelease,
@@ -65,7 +68,12 @@ import {
 import { useLocation, useNavigate } from 'react-router';
 
 import { api } from '/@/renderer/api';
+import {
+    type AddOutcome,
+    addSequentially,
+} from '/@/renderer/features/discography/artist-selection';
 import { noteScanStarted } from '/@/renderer/features/discography/hooks/scan-session';
+import { weeklyMissingPreScan } from '/@/renderer/features/discover/listenbrainz-rows';
 import { allows, userAfterRefusal } from '/@/renderer/features/hub/utils/hub-roles';
 import {
     isSourceVerified,
@@ -339,15 +347,21 @@ export const clearLbBotStatus = (): void => {
  */
 const LB_OWNERSHIP_KINDS = new Set([
     'album-lookup',
+    // Discovery stage 2: the ListenBrainz chart marks ownership by release-group id, and the
+    // weekly playlists' missing albums leave the list when one lands. The popularity read carries
+    // no ownership; it is here so a new hub connection asks it again, as the other two.
+    'artist-popularity',
     'artist-related',
     'artist-similar',
     'discography',
     'fresh-releases',
+    'lb-chart',
     // I-006: listening rows carry `owned` / album ids, and an unowned-album tile
     // must not keep offering a download once the library holds the record.
     'listening-recent',
     'listening-summary',
     'listening-unowned',
+    'playlists-missing',
     'wishlist',
 ]);
 
@@ -3275,6 +3289,81 @@ export const useLbBotDeezerGenres = () => {
     return useShownWithHub(query);
 };
 
+// ---------------------------------------------------------------------------
+// Discovery stage 2: three ListenBrainz reads
+// ---------------------------------------------------------------------------
+
+/**
+ * ListenBrainz's plays for an artist's release groups (I-005), keyed by the artist MBID. Absent
+ * (no MBID, an older hub or lb-bot, ListenBrainz down) the page keeps today's order, offers no
+ * sort and labels nothing; `known: false` (an artist ListenBrainz does not know) does the same.
+ * The Deezer rows' hour for an answer (lb-bot keeps it a day and the hub an hour); a quiet
+ * failure is not kept fresh.
+ */
+export const useLbBotArtistPopularity = (mbid?: null | string) => {
+    const available = useLbBotAvailable();
+    const supported = useHubSupports('GET /lb/artist/popularity');
+    const query = useQuery<LbBotArtistPopularity | null>({
+        enabled: !!lbBot && available && supported && !!mbid,
+        gcTime: 60 * 60 * 1000,
+        queryFn: () => lbBot!.artistPopularity(mbid!),
+        queryKey: ['lbbot', 'artist-popularity', mbid],
+        refetchOnWindowFocus: false,
+        // A quiet failure (null: ListenBrainz down, a timeout) is asked again on the next mount.
+        staleTime: staleUnlessAnswered(60 * 60 * 1000),
+    });
+    return useShownWithHub(query);
+};
+
+/**
+ * ListenBrainz's sitewide chart (I-004), the `lb-charts` Discover row. An answer that is not
+ * ready yet (ListenBrainz computing the range, `ready: false`) is stale at once, so the next
+ * mount asks again, as is a quiet failure (null); a ready one keeps the Deezer rows' hour.
+ */
+export const useLbBotListenBrainzChart = (
+    range: 'month' | 'week' | 'year' = 'week',
+    limit = 20,
+) => {
+    const available = useLbBotAvailable();
+    const supported = useHubSupports('GET /lb/charts/listenbrainz');
+    const query = useQuery<LbBotListenBrainzChart | null>({
+        enabled: !!lbBot && available && supported,
+        gcTime: 60 * 60 * 1000,
+        queryFn: () => lbBot!.listenBrainzChart(range, limit),
+        queryKey: ['lbbot', 'lb-chart', range, limit],
+        refetchOnWindowFocus: false,
+        staleTime: (q) =>
+            q.state.data?.ready === false ? 0 : staleUnlessAnswered(60 * 60 * 1000)(q),
+    });
+    return useShownWithHub(query);
+};
+
+const PLAYLISTS_MISSING_KEY = ['lbbot', 'playlists-missing'] as const;
+
+/**
+ * The albums the ListenBrainz weekly playlists name that the library lacks (I-055), the
+ * `weekly-missing` Discover row. The primary user's only (lb-bot reads one ListenBrainz account):
+ * gated on the listening role as My Listening is, so nobody else asks and is refused.
+ */
+export const useLbBotPlaylistsMissing = () => {
+    const available = useLbBotAvailable();
+    const supported = useHubSupports('GET /lb/playlists/missing');
+    const primary = allows(useHubRoles(), 'listening');
+    const query = useQuery<LbBotPlaylistsMissing | null>({
+        enabled: !!lbBot && available && supported && primary,
+        gcTime: 60 * 60 * 1000,
+        queryFn: () => lbBot!.playlistsMissing(),
+        queryKey: [...PLAYLISTS_MISSING_KEY],
+        refetchOnWindowFocus: false,
+        // B-503: an answer from before any scan is stale at once, so the next mount reads again.
+        staleTime: (q) =>
+            weeklyMissingPreScan(q.state.data) ? 0 : staleUnlessAnswered(60 * 60 * 1000)(q),
+    });
+    const shown = useShownWithHub(query);
+    // A demotion keeps the last answer in the cache; it is not this user's to see.
+    return primary ? shown : ({ ...shown, data: undefined } as typeof shown);
+};
+
 /**
  * Where a Deezer browse tile should open.
  *
@@ -3772,6 +3861,17 @@ export const useLbBotActivity = () => {
 export const invalidateNeedYouReads = (): void => {
     void queryClient.invalidateQueries({ exact: true, queryKey: [...ACTIVITY_KEY] });
     void queryClient.invalidateQueries({ exact: true, queryKey: [...ATTENTION_KEY] });
+    // The hub drops `/lb/playlists/missing` on the same frames (LB_ATTENTION_ROUTES): a fill that
+    // settles can take an album off the weekly row.
+    invalidatePlaylistsMissing();
+};
+
+/**
+ * B-503: the weekly row read again. On a settling fill (above) and on the `library` frame
+ * (`/lb/notify`), the two events the hub drops its copy on; only a mounted row refetches.
+ */
+export const invalidatePlaylistsMissing = (): void => {
+    void queryClient.invalidateQueries({ exact: true, queryKey: [...PLAYLISTS_MISSING_KEY] });
 };
 
 export const useLbBotWishlist = () => {
@@ -3815,6 +3915,33 @@ export const useWishlistActions = () => {
         [invalidate],
     );
 
+    /**
+     * Discovery stage 2 ("Get this artist"): several adds, one at a time (`addSequentially`; the
+     * hub has four proxy slots), with no toast: the caller says once how many were added, failed
+     * or were already listed. The list is re-read once, after the last.
+     */
+    const addMany = useCallback(
+        async (
+            items: { artist: string; rgid: string; title: string }[],
+            onProgress?: (done: number, total: number) => void,
+        ): Promise<Record<AddOutcome, number>> => {
+            const client = lbBot;
+            if (!client) return { added: 0, failed: items.length, listed: 0 };
+            const counts = await addSequentially(
+                async (item: { artist: string; rgid: string; title: string }) => {
+                    const result = await client.wishlistAdd(item);
+                    if (!result.ok) return 'failed';
+                    return result.data === false ? 'listed' : 'added';
+                },
+                items,
+                onProgress,
+            );
+            if (counts.added > 0) void invalidate();
+            return counts;
+        },
+        [invalidate],
+    );
+
     const remove = useCallback(
         async (rgid: string): Promise<boolean> => {
             if (!lbBot) return false;
@@ -3826,5 +3953,5 @@ export const useWishlistActions = () => {
         [invalidate],
     );
 
-    return { add, remove };
+    return { add, addMany, remove };
 };

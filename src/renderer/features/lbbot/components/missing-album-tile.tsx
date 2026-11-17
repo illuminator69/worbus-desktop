@@ -5,6 +5,7 @@ import styles from './missing-album-tile.module.css';
 
 import { ReleasePill } from '/@/renderer/features/discography/components/release-pill';
 import { type Ownership } from '/@/renderer/features/discography/discography-model';
+import { popularLine } from '/@/renderer/features/discography/popular-line';
 import discoverStyles from '/@/renderer/features/discover/components/discover-row.module.css';
 import { DiscoverTile } from '/@/renderer/features/discover/components/discover-tile';
 import { AcquireButton } from '/@/renderer/features/lbbot/components/acquire-button';
@@ -24,6 +25,8 @@ interface MissingAlbumTileProps {
     artistName: string;
     ndArtistId: string;
     ownership: Ownership;
+    /** lb-bot's "Popular" mark (discovery stage 2): a word in the year line, never on the cover. */
+    popular?: boolean;
     rgid: string;
     title: string;
     year: null | number;
@@ -41,6 +44,7 @@ export const MissingAlbumTile = ({
     artistName,
     ndArtistId,
     ownership,
+    popular,
     rgid,
     title,
     year,
@@ -101,7 +105,13 @@ export const MissingAlbumTile = ({
                     ? navigate(generatePath(AppRoute.LIBRARY_ALBUMS_DETAIL, { albumId }))
                     : navigate(albumPage)
             }
-            subtitle={year ? String(year) : undefined}
+            subtitle={
+                popular
+                    ? popularLine(year, t('naviConnect.discography.pill.lbPopular'))
+                    : year
+                      ? String(year)
+                      : undefined
+            }
             title={title}
         />
     );

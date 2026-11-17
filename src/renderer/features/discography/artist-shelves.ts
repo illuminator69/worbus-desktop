@@ -27,14 +27,18 @@ const inDefaultOrder = (items: DiscographyItem[]) => sortItems(items, DEFAULT_VI
 /**
  * What the artist is known for here: owned and partly owned releases by plays (ties newest year
  * first, no year last), then releases still syncing newest first, then missing albums (not EPs or
- * other kinds) newest first. Distinct by key, at most `limit`.
+ * other kinds) by ListenBrainz plays when the page has them (ties and the uncounted newest first).
+ * Distinct by key, at most `limit`.
  */
 export const popularReleases = (items: DiscographyItem[], limit: number): DiscographyItem[] => {
     const ordered = inDefaultOrder(items);
     // Array.prototype.sort is stable, so the default order (newest year first) breaks plays ties.
     const owned = ordered.filter(isOwned).sort((a, b) => b.plays - a.plays);
     const syncing = ordered.filter((item) => item.ownership === 'syncing');
-    const missing = ordered.filter((item) => item.ownership === 'missing' && item.kind === 'album');
+    // Discovery stage 2: by ListenBrainz plays; ties and the uncounted keep the default order.
+    const missing = ordered
+        .filter((item) => item.ownership === 'missing' && item.kind === 'album')
+        .sort((a, b) => (b.lbPlays ?? -1) - (a.lbPlays ?? -1));
     const seen = new Set<string>();
     const picked: DiscographyItem[] = [];
     for (const item of [...owned, ...syncing, ...missing]) {
@@ -44,6 +48,25 @@ export const popularReleases = (items: DiscographyItem[], limit: number): Discog
         picked.push(item);
     }
     return picked;
+};
+
+/**
+ * Ruling 11: a row's order once drawn. The keys `held` (the order the row first drew in) keep
+ * their places; items not in it follow in `next`'s order; keys gone are dropped. Null: nothing
+ * held yet, `next` as it is. A new visit holds afresh.
+ */
+export const holdOrder = (
+    held: null | readonly string[],
+    next: DiscographyItem[],
+): DiscographyItem[] => {
+    if (!held) return next;
+    const byKey = new Map(next.map((item) => [item.key, item]));
+    const kept = held.flatMap((key) => {
+        const item = byKey.get(key);
+        return item ? [item] : [];
+    });
+    const heldSet = new Set(held);
+    return [...kept, ...next.filter((item) => !heldSet.has(item.key))];
 };
 
 /**

@@ -85,12 +85,21 @@ interface DiscographyProps {
  */
 export const Discography = ({ artistMbid, artistName, menu, ndId, owned }: DiscographyProps) => {
     const { t } = useTranslation();
-    const { setView, view } = useDiscographyView();
-    const { albumsById, discography, items, known } = useDiscographyItems({
+    const { setView, view: urlView } = useDiscographyView();
+    const { albumsById, discography, items, known, lbPopularity } = useDiscographyItems({
         artistMbid,
         ndId,
         owned,
     });
+    // The ListenBrainz sort in the URL (Back, a link) without an answer to sort by: the default
+    // sort, as if it had not been chosen, until the answer is there.
+    const view = useMemo(
+        () =>
+            urlView.sort === 'lbPopular' && !lbPopularity
+                ? { ...urlView, sort: DEFAULT_VIEW.sort }
+                : urlView,
+        [lbPopularity, urlView],
+    );
     const scan = useArtistScan({ artistMbid, artistName, discography, ndId });
     const releaseTypeItems = useArtistReleaseTypeItems();
     const [search, setSearch] = useState('');
@@ -165,6 +174,7 @@ export const Discography = ({ artistMbid, artistName, menu, ndId, owned }: Disco
             <FilterBar
                 items={items}
                 known={known}
+                lbPopularity={lbPopularity}
                 rescan={
                     <>
                         <RescanControl scan={scan} />

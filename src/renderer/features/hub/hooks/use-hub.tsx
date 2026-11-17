@@ -100,6 +100,7 @@ import {
     clearLbBotStatus,
     invalidateLbBotOwnership,
     invalidateNeedYouReads,
+    invalidatePlaylistsMissing,
     markLbBotUnreachable,
     refreshLbBotOverrides,
     useLbBotLibraryRefresh,
@@ -2100,6 +2101,9 @@ export const useHub = () => {
                 // merge lists and the sibling groups are re-read, trailing and
                 // throttled like the `index` frame's.
                 refreshLbBotOverrides(1500);
+                // B-503: the hub dropped the weekly playlists' missing albums on this
+                // `/lb/notify` too (LB_ATTENTION_ROUTES); a landing can take one off the row.
+                invalidatePlaylistsMissing();
             } else if (msg.t === 'fill') {
                 // A fill moved: lb-bot pushed its state or progress through the
                 // hub. Nothing in the library changed, so nothing is refetched —

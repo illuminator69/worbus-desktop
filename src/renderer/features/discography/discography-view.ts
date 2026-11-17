@@ -12,7 +12,7 @@ export const DEFAULT_VIEW: DiscographyView = { dir: 'desc', own: 'all', sort: 'y
 const ALLOWED: { [K in keyof DiscographyView]: readonly string[] } = {
     dir: ['asc', 'desc'],
     own: ['all', 'missing', 'owned', 'partly', 'syncing'],
-    sort: ['added', 'plays', 'title', 'year'],
+    sort: ['added', 'lbPopular', 'plays', 'title', 'year'],
     type: ['all', ...RELEASE_KINDS],
 };
 

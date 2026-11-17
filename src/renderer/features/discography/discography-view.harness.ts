@@ -49,3 +49,9 @@ test('unrelated keys survive and defaults are removed', () => {
     // The input is not mutated.
     assert.equal(params.get('type'), 'live');
 });
+
+test('the ListenBrainz sort round-trips (D2)', () => {
+    const view = parseView(new URLSearchParams('sort=lbPopular'));
+    assert.equal(view.sort, 'lbPopular');
+    assert.equal(writeView(view, new URLSearchParams()).get('sort'), 'lbPopular');
+});

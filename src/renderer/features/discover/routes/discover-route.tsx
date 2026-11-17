@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 
 import { BrowseRow } from '../components/browse-row';
 import { FreshRow } from '../components/fresh-row';
+import { LbChartsRow, WeeklyMissingRow } from '../components/listenbrainz-reads-rows';
 import { ListenBrainzRow } from '../components/listenbrainz-row';
 import { MixesRow } from '../components/mixes-row';
 import { MoodRow } from '../components/mood-row';
@@ -56,6 +57,8 @@ const renderRow = (id: DiscoverRowId, title: string, genrePickerOn: DiscoverRowI
             );
         case 'fresh':
             return <FreshRow key={id} title={title} />;
+        case 'lb-charts':
+            return <LbChartsRow key={id} title={title} />;
         case 'listenbrainz':
             return <ListenBrainzRow key={id} title={title} />;
         case 'mixes':
@@ -66,6 +69,8 @@ const renderRow = (id: DiscoverRowId, title: string, genrePickerOn: DiscoverRowI
             return <RediscoveryRow key={id} title={title} />;
         case 'similar-artists':
             return <SimilarArtistsRow key={id} title={title} />;
+        case 'weekly-missing':
+            return <WeeklyMissingRow key={id} title={title} />;
         default:
             return null;
     }

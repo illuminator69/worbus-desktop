@@ -1972,6 +1972,7 @@
             "ownershipChip": "Ownership: {{value}}",
             "pill": {
                 "filling": "{{done}}/{{wanted}} filling",
+                "lbPopular": "Popular",
                 "missing": "Missing",
                 "owned": "Owned",
                 "partly": "{{present}} of {{total}}",
@@ -1995,6 +1996,7 @@
             "showAll": "Show all",
             "sort": {
                 "added": "Recently added",
+                "lbPopular": "Popular on ListenBrainz",
                 "plays": "Your plays",
                 "title": "Title",
                 "year": "Year"
@@ -2219,6 +2221,16 @@
             "radioOf": "{{name}} radio",
             "viaNavidrome": "via Navidrome",
             "yourMix": "Your mix"
+        },
+        "getArtist": {
+            "add_one": "Add {{count}} to the wishlist",
+            "add_other": "Add {{count}} to the wishlist",
+            "adding": "Adding {{done}} of {{total}}",
+            "button": "Get this artist",
+            "chosen": "{{count}} of at most {{max}} chosen",
+            "explain": "Each album goes on the wishlist. With downloading on, the server looks for one every six hours.",
+            "other": "Other releases",
+            "title": "Get {{name}}"
         },
         "wishlist": {
             "emptyEvery": "Nothing on the wishlist. When a download fails because nobody is sharing an album, you can put it here and lb-bot will keep looking every {{hours}} hours.",

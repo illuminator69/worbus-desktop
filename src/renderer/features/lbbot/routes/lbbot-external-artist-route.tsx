@@ -5,6 +5,8 @@ import { useParams, useSearchParams } from 'react-router';
 import columns from '/@/renderer/features/discography/components/artist-columns.module.css';
 import { Discography } from '/@/renderer/features/discography/components/discography';
 import { SimilarArtistList } from '/@/renderer/features/discography/components/similar-artist-list';
+import { useDiscographyItems } from '/@/renderer/features/discography/hooks/use-discography-items';
+import { GetArtistButton } from '/@/renderer/features/lbbot/components/get-artist-modal';
 import { LbBotIndexButton } from '/@/renderer/features/lbbot/components/lbbot-index-button';
 import { MetaAbout } from '/@/renderer/features/lbbot/components/meta-about';
 import {
@@ -58,6 +60,9 @@ const LbBotExternalArtistRoute = () => {
     // Nothing here can flash: there is no competing text to arrive first.
     const meta = useLbBotArtistMeta(artistMbid, artistName).data;
 
+    // The Discography's own items (the same query, deduplicated), for "Get this artist".
+    const { items } = useDiscographyItems({ artistMbid, ndId, owned: null });
+
     const releaseCount = discography.data?.indexed ? discography.data.releases.length : null;
     const links = [
         ...(meta?.links ?? []).filter((link) => !/musicbrainz\.org/.test(link.url)),
@@ -72,13 +77,22 @@ const LbBotExternalArtistRoute = () => {
         <ForkDetailPage
             headerChildren={
                 // Only what the page knows: the count lb-bot's index holds (no type or years are
-                // carried for an artist, so none are drawn).
-                releaseCount !== null ? (
-                    <Text className={columns.heroMeta} isMuted>
-                        {t('naviConnect.artistPage.releasesFromMusicBrainz', {
-                            count: releaseCount,
-                        })}
-                    </Text>
+                // carried for an artist, so none are drawn), and "Get this artist". With lb-bot
+                // there, both places are kept from the first paint (an empty count line, the button
+                // unseen), so the answers arriving move nothing (Ruling 11).
+                releaseCount !== null || available ? (
+                    <>
+                        <Text className={columns.heroMeta} isMuted>
+                            {releaseCount !== null
+                                ? t('naviConnect.artistPage.releasesFromMusicBrainz', {
+                                      count: releaseCount,
+                                  })
+                                : '\u00a0'}
+                        </Text>
+                        <div>
+                            <GetArtistButton artistName={artistName} items={items} />
+                        </div>
+                    </>
                 ) : undefined
             }
             itemType={LibraryItem.ALBUM_ARTIST}

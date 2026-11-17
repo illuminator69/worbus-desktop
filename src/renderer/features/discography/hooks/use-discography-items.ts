@@ -5,11 +5,14 @@ import {
     type DiscographyItem,
     type FillInput,
     type OwnedAlbumInput,
+    popularityOffered,
     type ReleaseRowInput,
+    withPopularity,
 } from '/@/renderer/features/discography/discography-model';
 import { KIND_SETTING_ID, type ReleaseKind } from '/@/renderer/features/discography/release-kind';
 import {
     type LbBotDiscographyRead,
+    useLbBotArtistPopularity,
     useLbBotDiscography,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { useActiveFillsStore } from '/@/renderer/features/lbbot/stores/active-fills.store';
@@ -50,12 +53,18 @@ export interface DiscographyItems {
     items: DiscographyItem[];
     /** lb-bot has indexed this artist: ownership means something, so the pills and the filter show. */
     known: boolean;
+    /**
+     * ListenBrainz answered with plays for this artist (discovery stage 2): the order, the
+     * "Popular on ListenBrainz" sort and the labels apply. False keeps the page as it was.
+     */
+    lbPopularity: boolean;
 }
 
 /**
  * The discography's items for one artist page: Navidrome's albums (`owned`, null on the not-owned
- * page), lb-bot's index (the local mirror first, the network read as its fallback) and the fill
- * ledger, adapted to the pure model and built once per change.
+ * page), lb-bot's index (the local mirror first, the network read as its fallback), the fill
+ * ledger and ListenBrainz's plays for the artist (by release-group id), adapted to the pure model
+ * and built once per change.
  */
 export const useDiscographyItems = (args: {
     artistMbid?: null | string;
@@ -65,6 +74,7 @@ export const useDiscographyItems = (args: {
     const { artistMbid, ndId } = args;
     const owned = args.owned ?? NO_ALBUMS;
     const discography = useLbBotDiscography(ndId, artistMbid);
+    const popularity = useLbBotArtistPopularity(artistMbid).data;
     const fillsRecord = useActiveFillsStore((state) => state.fills);
     const data = discography.data;
 
@@ -81,14 +91,23 @@ export const useDiscographyItems = (args: {
 
     const items = useMemo(() => {
         const rows: ReleaseRowInput[] = data?.indexed ? data.releases : [];
-        return buildItems(
-            owned.map((album) => toOwnedInput(album, ndId)),
-            rows,
-            fills,
+        return withPopularity(
+            buildItems(
+                owned.map((album) => toOwnedInput(album, ndId)),
+                rows,
+                fills,
+            ),
+            popularity,
         );
-    }, [data, fills, ndId, owned]);
+    }, [data, fills, ndId, owned, popularity]);
 
     const albumsById = useMemo(() => new Map(owned.map((album) => [album.id, album])), [owned]);
 
-    return { albumsById, discography, items, known: data?.indexed === true };
+    return {
+        albumsById,
+        discography,
+        items,
+        known: data?.indexed === true,
+        lbPopularity: popularityOffered(popularity),
+    };
 };
