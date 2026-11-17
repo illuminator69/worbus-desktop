@@ -79,6 +79,8 @@ interface AskRow {
     askers?: { askedAt: number; user: string }[];
     decidedAt?: number;
     decidedBy?: string;
+    /** Gaps and clips: "gaps" asks for an owned album's missing tracks (absent: the album). */
+    kind?: string;
     /** An lb-bot from before asks (Ruling 17): today's page. */
     legacy?: boolean;
     mine: boolean;
@@ -115,14 +117,15 @@ export type WishlistRowAction = 'approve' | 'decline' | 'find' | 'remove' | 'wit
 /** What can be done to a row, in the order the buttons stand. An admin: Approve and Decline on an
  *  ask (only when the hub proxies the decision, `canDecide`), Approve on a declined row, Find
  *  sources where the server downloads (on an ask or a wanted row), Remove. A non-admin: Withdraw,
- *  on their own rows only (B-441). */
+ *  on their own rows only (B-441). Ruling 8 (gaps and clips): a "gaps" row offers no Find sources,
+ *  which would search for the whole album; its decision and removal stay. */
 export const rowActions = (
     row: AskRow,
     admin: boolean,
     canDownload: boolean,
     canDecide = true,
 ): WishlistRowAction[] => {
-    const find: WishlistRowAction[] = canDownload ? ['find'] : [];
+    const find: WishlistRowAction[] = canDownload && row.kind !== 'gaps' ? ['find'] : [];
     // An lb-bot before asks lets anyone remove any row: today's page (Ruling 17).
     if (row.legacy) return admin ? [...find, 'remove'] : ['remove'];
     if (!admin) return row.mine ? ['withdraw'] : [];

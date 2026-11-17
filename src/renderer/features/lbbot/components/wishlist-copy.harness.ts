@@ -536,3 +536,21 @@ test('settle_toasts_only_through_refusalToasts', () => {
     assert.match(body, /if \(refusalToasts\(result\.ok, handled\)\) \{\s*toast\.error\(/);
     assert.equal(body.split('toast.').length - 1, 1, 'settle has no other toast');
 });
+
+// Ruling 8 (2026-11-17): a "gaps" row offers no Find sources - it opens a search for the whole album.
+// That holds in the list and in an admin's Asked for; Approve, Decline, Remove and the asker's
+// Withdraw stay. lb-bot's own page hides it the same way.
+test('a_gaps_row_offers_no_find_sources', () => {
+    const gaps = { kind: 'gaps', mine: false, rgid: 'g', state: 'asked' };
+    assert.deepEqual(rowActions(gaps, true, true), ['approve', 'decline', 'remove']);
+    assert.deepEqual(rowActions({ ...gaps, state: 'wanted' }, true, true), ['remove']);
+    assert.deepEqual(rowActions({ ...gaps, state: 'declined' }, true, true), ['approve', 'remove']);
+    assert.deepEqual(rowActions({ ...gaps, mine: true }, false, false), ['withdraw']);
+    // An album row keeps it.
+    assert.deepEqual(rowActions({ ...gaps, kind: 'album' }, true, true), [
+        'approve',
+        'decline',
+        'find',
+        'remove',
+    ]);
+});
