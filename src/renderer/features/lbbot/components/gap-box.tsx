@@ -736,20 +736,21 @@ const GapBox = ({
                                 {t('naviConnect.gapBox.fillGaps')}
                             </Button>
                         )}
+                        {/* Last in the group: when the line wraps it stays at the end (R1). */}
+                        <ActionIcon
+                            aria-expanded={open}
+                            aria-label={
+                                open
+                                    ? t('naviConnect.gapBox.clickToFold')
+                                    : t('naviConnect.gapBox.clickToSee')
+                            }
+                            className={styles.chevron}
+                            data-open={open ? 'true' : 'false'}
+                            icon="arrowDownS"
+                            onClick={() => setView(open ? 'folded' : 'tracks')}
+                            variant="transparent"
+                        />
                     </span>
-                    <ActionIcon
-                        aria-expanded={open}
-                        aria-label={
-                            open
-                                ? t('naviConnect.gapBox.clickToFold')
-                                : t('naviConnect.gapBox.clickToSee')
-                        }
-                        className={styles.chevron}
-                        data-open={open ? 'true' : 'false'}
-                        icon="arrowDownS"
-                        onClick={() => setView(open ? 'folded' : 'tracks')}
-                        variant="transparent"
-                    />
                 </div>
                 {/* Where the ask stands, under the line: asked, on the list, or the decline's
                     note verbatim. It folds in (a wishlist read landing after the box moves

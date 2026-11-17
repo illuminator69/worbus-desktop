@@ -522,3 +522,17 @@ test('a_handled_refusal_shows_no_toast', () => {
     assert.equal(refusalToasts(true, false), false);
     assert.equal(refusalToasts(true, true), false);
 });
+
+// Residual (Ruling 6, re-review R6): the wishlist actions' `settle` says a refusal through
+// `refusalToasts`, so an inline condition cannot bring back a toast for a handled refusal.
+test('settle_toasts_only_through_refusalToasts', () => {
+    const hooks = readFileSync(new URL('../hooks/use-lbbot.ts', import.meta.url), 'utf8');
+    const start = hooks.indexOf(
+        'const settle = useCallback(',
+        hooks.indexOf('export const useWishlistActions'),
+    );
+    assert.ok(start > 0, 'settle is defined');
+    const body = hooks.slice(start, hooks.indexOf('\n    );\n', start));
+    assert.match(body, /if \(refusalToasts\(result\.ok, handled\)\) \{\s*toast\.error\(/);
+    assert.equal(body.split('toast.').length - 1, 1, 'settle has no other toast');
+});

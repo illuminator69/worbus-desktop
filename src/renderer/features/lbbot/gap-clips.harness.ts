@@ -3,6 +3,7 @@ import type { LbBotGapTrackState, LbBotTrack } from '/@/shared/types/lbbot-types
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import ts from 'typescript';
 
 import { CLIP_IDLE, clipListIdentity, type ClipState } from '../preview/clip-logic.ts';
 import {
@@ -261,4 +262,75 @@ test('clips_wait_for_the_tracklist_read_to_settle', () => {
     assert.equal(gapClipsReady('rel-1', 'error'), true);
     // No release to read: nothing to wait for.
     assert.equal(gapClipsReady('', 'pending'), true);
+});
+
+// Residual (Ruling 6, re-review R5): the guard reads the JSX tree, not the text before a tag. No
+// condition on the way down to a clip control may name `downloadsShown`: an `&&` or a ternary around
+// it or around any block that holds it (the controls group, the rows' fold), an `if` around the JSX,
+// or an attribute of an element that holds it (`<Fold open={downloadsShown && open}>`).
+const boxTree = (): ts.SourceFile =>
+    ts.createSourceFile(
+        'gap-box.tsx',
+        source('./components/gap-box.tsx'),
+        ts.ScriptTarget.Latest,
+        true,
+        ts.ScriptKind.TSX,
+    );
+
+const jsxNamed = (root: ts.Node, name: string): ts.Node[] => {
+    const found: ts.Node[] = [];
+    const visit = (node: ts.Node) => {
+        if (
+            (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) &&
+            node.tagName.getText() === name
+        ) {
+            found.push(node);
+        }
+        ts.forEachChild(node, visit);
+    };
+    visit(root);
+    return found;
+};
+
+/** Every condition that decides whether `node` is drawn, as source text. */
+const gatesOf = (node: ts.Node): string[] => {
+    const gates: string[] = [];
+    let child = node;
+    for (let up = node.parent; up; child = up, up = up.parent) {
+        if (ts.isBinaryExpression(up) && up.right === child) gates.push(up.left.getText());
+        if (ts.isConditionalExpression(up) && up.condition !== child)
+            gates.push(up.condition.getText());
+        if (ts.isIfStatement(up) && up.expression !== child) gates.push(up.expression.getText());
+        if (ts.isJsxElement(up)) gates.push(up.openingElement.attributes.getText());
+    }
+    return gates;
+};
+
+test('no_condition_above_a_clip_control_names_downloadsShown', () => {
+    const tree = boxTree();
+    for (const tag of ['PlayClipsButton', 'GapClipButton', 'GapClipsSource', 'GapClipWatch']) {
+        const uses = jsxNamed(tree, tag);
+        assert.ok(uses.length > 0, `${tag} is rendered`);
+        for (const use of uses) {
+            const gate = gatesOf(use).find((text) => text.includes('downloadsShown'));
+            assert.equal(gate, undefined, `${tag} is drawn behind: ${gate}`);
+        }
+    }
+});
+
+// Residual (Ruling 6, re-review R1): the fold chevron is the controls group's last item, so when the
+// line wraps it stays at the end (right-aligned), never alone at the start of the next line.
+test('the_chevron_ends_the_controls_group', () => {
+    const tree = boxTree();
+    const chevron = jsxNamed(tree, 'ActionIcon').find((node) =>
+        node.getText().includes('className={styles.chevron}'),
+    );
+    assert.ok(chevron, 'the chevron is rendered');
+    const group = chevron.parent;
+    assert.ok(ts.isJsxElement(group), 'the chevron sits inside an element');
+    assert.match(group.openingElement.getText(), /className=\{styles\.controls\}/);
+    const items = group.children.filter(
+        (c) => !(ts.isJsxText(c) && !c.text.trim()) && !(ts.isJsxExpression(c) && !c.expression),
+    );
+    assert.equal(items[items.length - 1], chevron, 'the chevron is the last item');
 });

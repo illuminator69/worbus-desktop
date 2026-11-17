@@ -22,8 +22,8 @@
         color-mix(in oklab, var(--theme-colors-state-error) 60%, var(--theme-colors-foreground));
 }
 
-/* "3 tracks missing", then the controls (Play clips, Fill gaps or a non-admin's ask) and the
-   chevron. The title keeps at least 12rem (or the whole line, if narrower); when the controls do not
+/* "3 tracks missing", then the controls (Play clips, Fill gaps or a non-admin's ask, and last the
+   chevron, so it stays at the end when the group wraps). The title keeps at least 12rem (or the whole line, if narrower); when the controls do not
    fit beside it they wrap to a second line, right-aligned, so nothing passes the box's edge at the
    window's 480 px minimum or a 1.3 font scale (review finding 1). */
 .line {
@@ -106,9 +106,6 @@
     margin-left: auto;
 }
 
-.controls:empty {
-    display: none;
-}
 
 .chevron svg {
     transform: rotate(0deg);
