@@ -14,24 +14,53 @@ import type {
  * can run it with `node --test`.
  */
 
-export const PERIOD_OPTIONS: { label: string; value: LbBotListeningPeriod }[] = [
+const ROLLING_OPTIONS: { label: string; value: LbBotListeningPeriod }[] = [
     { label: '7 days', value: '7d' },
     { label: '30 days', value: '30d' },
     { label: '90 days', value: '90d' },
-    { label: 'Year', value: '365d' },
+    // The rolling 365 days, not the calendar year: named so the year choices beside it cannot be mistaken for it.
+    { label: '12 months', value: '365d' },
     { label: 'All time', value: 'all' },
 ];
 
-const PERIOD_PHRASES: Record<LbBotListeningPeriod, string> = {
+/**
+ * The period control's choices: the five rolling ones, then up to `max` calendar years the
+ * mirror holds (`status.years`, UTC), newest first and labelled by their number. The years go
+ * last and at most three are kept so eight choices fit the control.
+ */
+export const periodOptions = (
+    years: readonly number[],
+    max = 3,
+): { label: string; value: LbBotListeningPeriod }[] => [
+    ...ROLLING_OPTIONS,
+    ...[...new Set(years)]
+        .filter((year) => Number.isInteger(year) && year >= 1970 && year <= 9999)
+        .sort((a, b) => b - a)
+        .slice(0, Math.max(0, max))
+        .map((year) => ({ label: String(year), value: String(year) as LbBotListeningPeriod })),
+];
+
+/** A calendar year as the period: four digits. */
+export const isYearPeriod = (period: string): boolean => /^\d{4}$/.test(period);
+
+/** A period held in state that is no longer among the choices (the status changed) is the default. */
+export const periodOrDefault = (
+    period: LbBotListeningPeriod,
+    options: readonly { value: LbBotListeningPeriod }[],
+): LbBotListeningPeriod =>
+    options.some((option) => option.value === period) ? period : DEFAULT_PERIOD;
+
+const PERIOD_PHRASES: Record<string, string> = {
     '7d': 'in the last 7 days',
     '30d': 'in the last 30 days',
     '90d': 'in the last 90 days',
-    '365d': 'in the last year',
+    '365d': 'in the last 12 months',
     all: 'of all time',
 };
 
-/** "in the last 30 days" - the period as a phrase for a ranking's reason line. */
-export const periodPhrase = (period: LbBotListeningPeriod): string => PERIOD_PHRASES[period];
+/** "in the last 30 days" - the period as a phrase for a ranking's reason line; "in 2026" for a year. */
+export const periodPhrase = (period: LbBotListeningPeriod): string =>
+    isYearPeriod(period) ? `in ${period}` : (PERIOD_PHRASES[period] ?? 'in this period');
 
 export const DEFAULT_PERIOD: LbBotListeningPeriod = '30d';
 
@@ -151,17 +180,18 @@ export interface HeatmapCell {
     level: number;
 }
 
+// Date strings are zone-local calendar days; read them as UTC so the weekday
+// is the one printed, whatever zone this machine is in. Monday = 0.
+const weekdayIndex = (date: string): number =>
+    (((Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000) + 3) % 7) + 7) % 7;
+
 /**
  * The days that are drawn: from the first Monday inside the data, so the grid is
  * whole weeks (the leading days before it - at most six - are not drawn). With no
  * Monday inside (under a week of data) everything is kept.
  */
 const wholeWeeks = (days: readonly LbBotDayCount[]): readonly LbBotDayCount[] => {
-    // Date strings are zone-local calendar days; read them as UTC so the weekday
-    // is the one printed, whatever zone this machine is in.
-    const monday = days.findIndex(
-        (d) => (((Date.parse(`${d.date}T00:00:00Z`) / 86_400_000 + 3) % 7) + 7) % 7 === 0,
-    );
+    const monday = days.findIndex((d) => weekdayIndex(d.date) === 0);
     return monday < 0 ? days : days.slice(monday);
 };
 
@@ -174,16 +204,26 @@ const wholeWeeks = (days: readonly LbBotDayCount[]): readonly LbBotDayCount[] =>
  */
 export const heatmapGrid = (
     days: readonly LbBotDayCount[],
+): { columns: (HeatmapCell | null)[][]; max: number } => weeksOf(wholeWeeks(days), 0);
+
+/** `drawn` laid out in weeks of seven, `lead` empty cells first; the last week is padded. */
+const weeksOf = (
+    drawn: readonly LbBotDayCount[],
+    lead: number,
 ): { columns: (HeatmapCell | null)[][]; max: number } => {
-    const drawn = wholeWeeks(days);
     if (drawn.length === 0) return { columns: [], max: 0 };
     const max = drawn.reduce((m, d) => Math.max(m, d.count), 0);
-    const cells: (HeatmapCell | null)[] = drawn.map((d) => ({
-        count: d.count,
-        date: d.date,
-        level:
-            d.count <= 0 || max <= 0 ? 0 : Math.min(4, Math.max(1, Math.ceil((d.count / max) * 4))),
-    }));
+    const cells: (HeatmapCell | null)[] = [
+        ...Array.from({ length: lead }, () => null),
+        ...drawn.map((d) => ({
+            count: d.count,
+            date: d.date,
+            level:
+                d.count <= 0 || max <= 0
+                    ? 0
+                    : Math.min(4, Math.max(1, Math.ceil((d.count / max) * 4))),
+        })),
+    ];
     const columns: (HeatmapCell | null)[][] = [];
     for (let i = 0; i < cells.length; i += 7) {
         const week = cells.slice(i, i + 7);
@@ -201,10 +241,10 @@ export const heatmapCaption = (days: readonly LbBotDayCount[]): string => {
     const last = drawn[drawn.length - 1].date;
     const weeks = Math.ceil(drawn.length / 7);
     const span = drawn.length < 7 ? `${drawn.length} days` : `${weeks} weeks`;
-    return `Plays per day, ${first} to ${last} (${span}). The period below does not change it.`;
+    return `Plays per day, ${first} to ${last} (${span}). The period picked above does not change it.`;
 };
 
-const PERIOD_DAYS: Record<LbBotListeningPeriod, null | number> = {
+const PERIOD_DAYS: Record<string, null | number> = {
     '7d': 7,
     '30d': 30,
     '90d': 90,
@@ -217,7 +257,7 @@ export const dailyForPeriod = (
     daily: readonly LbBotDayCount[],
     period: LbBotListeningPeriod,
 ): LbBotDayCount[] => {
-    const wanted = PERIOD_DAYS[period];
+    const wanted = PERIOD_DAYS[period] ?? null;
     return wanted === null || wanted >= daily.length
         ? [...daily]
         : daily.slice(daily.length - wanted);
@@ -231,7 +271,7 @@ export const DAILY_CAP = 90;
  * AND a series at its maximum. A short history on "All time" is just short - no note.
  */
 export const dailyNote = (period: LbBotListeningPeriod, available: number): string => {
-    const wanted = PERIOD_DAYS[period];
+    const wanted = PERIOD_DAYS[period] ?? null;
     const capped = available >= DAILY_CAP && (wanted === null || wanted > available);
     return capped
         ? `Showing the last ${available} days, the longest daily series lb-bot sends.`
@@ -460,4 +500,90 @@ export const historyMenuTarget = (
     if (row.ndAlbumId) return { id: row.ndAlbumId, kind: 'album' };
     if (row.ndArtistId) return { id: row.ndArtistId, kind: 'artist' };
     return { kind: 'none' };
+};
+
+// ---------------------------------------------------------------------------
+// A calendar year (discovery stage 1): months, the year's days, and its wording
+// ---------------------------------------------------------------------------
+
+const MONTH_LABELS = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+];
+/** A year's months as bars: "Jan" to "Dec", the ratio against the busiest month (0 when all are 0). */
+export const monthBars = (
+    months: readonly { count: number; month: string }[],
+): { count: number; label: string; ratio: number }[] => {
+    const max = months.reduce((m, row) => Math.max(m, row.count), 0);
+    return months.map((row) => {
+        const index = Number.parseInt(row.month.slice(5, 7), 10) - 1;
+        return {
+            count: row.count,
+            label: MONTH_LABELS[index] ?? row.month,
+            ratio: max > 0 ? row.count / max : 0,
+        };
+    });
+};
+
+/**
+ * A year's days in weeks starting on Monday. The first week is padded with empty cells for the
+ * days before 1 January, so every day of the year is drawn in its own weekday row - also in the
+ * first days of January, when the year has not reached its first Monday.
+ */
+export const yearHeatmapGrid = (
+    days: readonly LbBotDayCount[],
+): { columns: (HeatmapCell | null)[][]; max: number } =>
+    weeksOf(days, days.length > 0 ? weekdayIndex(days[0].date) : 0);
+
+/** A date as day and short month ("4 Mar"): the one style the year's page uses; the year is in its title. */
+export const dayMonth = (date: string): string => {
+    const month = MONTH_LABELS[Number.parseInt(date.slice(5, 7), 10) - 1];
+    return month ? `${Number.parseInt(date.slice(8, 10), 10)} ${month}` : '';
+};
+
+/** What the year's heat map shows: one square per day, in weeks that start on Monday. */
+export const yearHeatmapCaption = (days: readonly LbBotDayCount[], year: number): string =>
+    days.length === 0
+        ? ''
+        : `Plays per day in ${year}, one square per day, weeks starting on Monday.`;
+
+/** Rolling periods, and any year up to the running one in the app's zone, can be asked for. The
+ *  choices come from lb-bot's UTC years, so the newest can be a year ahead of the app's zone, and
+ *  lb-bot answers 400 to that: it is shown as empty without a request. */
+export const fetchableYear = (period: string, thisYear: number): boolean =>
+    !isYearPeriod(period) || Number(period) <= thisYear;
+
+/** Said in place of the figures of a year with no listens, and of a rolling period with none. */
+export const emptyPeriodText = (period: LbBotListeningPeriod, thisYear: number): string => {
+    if (!isYearPeriod(period)) return 'No listens in this period.';
+    return Number(period) < thisYear ? `No listens in ${period}.` : `No listens in ${period} yet.`;
+};
+
+/** One line above a year's figures when the import has not reached its start. */
+export const partialYearNote = (year: number): string =>
+    `The import has not reached the start of ${year} yet, so this year is incomplete.`;
+
+/** The longest run's two days as one muted line; nothing when the year has none. */
+export const yearStreakRange = (
+    from: null | string | undefined,
+    to: null | string | undefined,
+): string => {
+    if (!from || !to) return '';
+    return from === to ? dayMonth(from) : `${dayMonth(from)} to ${dayMonth(to)}`;
+};
+
+/** The reason line of the "First heard in 2026" row: how many, and that only the most played are shown. */
+export const firstHeardNote = (count: number, shown: number, year: number): string => {
+    const lead = `${count} ${count === 1 ? 'artist' : 'artists'} you first heard in ${year}`;
+    return count > shown ? `${lead}; the ${shown} you played most are shown.` : `${lead}.`;
 };

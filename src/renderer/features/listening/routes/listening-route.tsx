@@ -16,20 +16,27 @@ import {
 import { useListeningSync } from '/@/renderer/features/lbbot/hooks/use-sync-watch';
 import {
     DailyChart,
+    FirstHeard,
     Genres,
     Heatmap,
     HoursChart,
+    MonthChart,
     RecentSection,
     StatTiles,
     TopLists,
     UnownedSection,
+    YearHeatmap,
 } from '/@/renderer/features/listening/components/listening-sections';
 import {
     DEFAULT_PERIOD,
     DEFAULT_TAB,
+    emptyPeriodText,
+    fetchableYear,
     LISTENING_TABS,
     ListeningTab,
-    PERIOD_OPTIONS,
+    partialYearNote,
+    periodOptions,
+    periodOrDefault,
     readState,
     showsPeriodPicker,
     statusLines,
@@ -64,40 +71,57 @@ const errorOf = (error: Error | null): null | { message: string; status: number 
 const when = (epochSeconds: null | number): string =>
     epochSeconds ? new Date(epochSeconds * 1000).toLocaleString() : 'never';
 
-/** The one period control: drawn on the tabs whose content it changes (L2). */
+/** The one period control: drawn on the tabs whose content it changes (L2). Its choices are the
+ *  rolling periods and the calendar years lb-bot holds; up to eight, so it scrolls inside its own
+ *  box rather than clip a label or widen the page. */
 const PeriodPicker = ({
     onChange,
+    options,
     value,
 }: {
     onChange: (period: LbBotListeningPeriod) => void;
+    options: { label: string; value: LbBotListeningPeriod }[];
     value: LbBotListeningPeriod;
 }) => (
-    <SegmentedControl
-        data={PERIOD_OPTIONS}
-        onChange={(next) => onChange(next as LbBotListeningPeriod)}
-        value={value}
-    />
+    <div className={styles.periodScroll}>
+        <SegmentedControl
+            data={options}
+            onChange={(next) => onChange(next as LbBotListeningPeriod)}
+            value={value}
+        />
+    </div>
 );
 
 const ListeningRoute = () => {
-    const [period, setPeriod] = useState<LbBotListeningPeriod>(DEFAULT_PERIOD);
+    const [chosen, setPeriod] = useState<LbBotListeningPeriod>(DEFAULT_PERIOD);
     const [tab, setTab] = useState<ListeningTab>(DEFAULT_TAB);
     const [unownedKind, setUnownedKind] = useState<'album' | 'artist'>('album');
 
     const available = useLbBotAvailable();
     const supported = useListeningSupported();
     const statusQuery = useListeningStatus();
+    // A body persisted before years carries none: no year choices, never an error. The running year
+    // is the app's clock; the choices are UTC, so the newest may still be empty here.
+    const years = statusQuery.data?.years;
+    const options = useMemo(() => periodOptions(years ?? []), [years]);
+    const thisYear = new Date().getFullYear();
+    // A period held in state that the status no longer offers is the default (read the status
+    // first: with none read yet the choice stands).
+    const period = statusQuery.data ? periodOrDefault(chosen, options) : chosen;
     const view = statusQuery.data ? statusView(statusQuery.data) : null;
     const off = view?.kind === 'off';
     const older = [statusQuery.error].some(isListeningUnavailable);
     // Nothing to read when the mirror is off, or an answer said this lb-bot is older.
     const readable = !off && !older;
-    const summaryQuery = useListeningSummary(period, view?.poll === true, readable);
+    // The choices are UTC years, the window is this zone's: a year ahead of this zone's is not
+    // asked for (lb-bot would answer 400). It reads as empty, and its choice stays in the picker.
+    const futureYear = !fetchableYear(period, thisYear);
+    const summaryQuery = useListeningSummary(period, view?.poll === true, readable && !futureYear);
     // Only the tab that shows a list reads it.
     const unownedQuery = useListeningUnowned(
         period,
         unownedKind,
-        readable && tab === 'not-in-library',
+        readable && !futureYear && tab === 'not-in-library',
     );
     const recentQuery = useListeningRecent(readable && tab === 'history');
 
@@ -105,13 +129,14 @@ const ListeningRoute = () => {
     // it is not this period's answer, so it is dimmed while fetching and dropped
     // when nothing can fetch (lb-bot unreachable would leave it standing for good).
     const placeholder = summaryQuery.isPlaceholderData;
-    const summary = placeholder && !supported ? undefined : summaryQuery.data;
+    // A year not asked for has no body, and a held one (`keepPreviousData`) is not its answer.
+    const summary = futureYear || (placeholder && !supported) ? undefined : summaryQuery.data;
     const recentRows = useMemo(
         () => recentQuery.data?.pages.flatMap((page) => page.rows) ?? [],
         [recentQuery.data],
     );
     const unavailable = [statusQuery.error, summaryQuery.error].some(isListeningUnavailable);
-    const loading = supported && !summary && !off && summaryQuery.isPending;
+    const loading = supported && !summary && !off && !futureYear && summaryQuery.isPending;
     const listeningSync = useListeningSync();
     // A status that could not be read is no status (a failed re-read leaves the last
     // data in place); the line says what the read is doing instead.
@@ -121,7 +146,25 @@ const ListeningRoute = () => {
     // older, and a ListenBrainz user is configured (`off` has nothing to pull).
     const canSync = supported && !older && !off;
     const summaryTab = tab === 'overview' || tab === 'activity';
-    const picker = showsPeriodPicker(tab) && !!summary && !off;
+    // Drawn whenever the page has something to pick for: a body, an empty year not asked for, or a
+    // failed read (a failed pick must never strand the user without the control).
+    const picker =
+        summaryTab &&
+        showsPeriodPicker(tab) &&
+        !off &&
+        !unavailable &&
+        (!!summary || futureYear || summaryQuery.isError);
+    // The body is drawn by what it IS, not by what is picked: while the new period loads, the
+    // previous body stays dimmed in its own layout and nothing collapses in between.
+    const bodyYear = summary && typeof summary.year === 'number' ? summary.year : null;
+    const bodyPeriod = (summary?.period || period) as LbBotListeningPeriod;
+    const partialNote =
+        bodyYear !== null && summary?.partial === true ? partialYearNote(bodyYear) : '';
+    // A partial year is not called empty: it is called incomplete.
+    const emptyNote =
+        summary && summary.totals.plays === 0 && view?.kind !== 'importing' && !partialNote
+            ? emptyPeriodText(bodyPeriod, thisYear)
+            : '';
 
     return (
         <ForkListPage
@@ -220,52 +263,79 @@ const ListeningRoute = () => {
                 {summaryTab && loading && <Spinner container />}
 
                 {/* A failure is not "nothing here": no body, not a 404 (that has
-                    its own sentence), and the read errored. */}
+                    its own sentence), and the read errored. The words are the page's own, never
+                    lb-bot's error text; the picker stays above so another period can be tried. */}
                 {summaryTab &&
                     supported &&
                     !summary &&
                     !unavailable &&
                     !off &&
-                    summaryQuery.isError && (
-                        <Group gap="sm">
-                            <Text isMuted>
-                                {summaryQuery.error.message || 'Could not load listening history.'}
-                            </Text>
-                            {!(
-                                summaryQuery.error instanceof LbBotReadError &&
-                                summaryQuery.error.status === 400
-                            ) && (
-                                <Button
-                                    onClick={() => void summaryQuery.refetch()}
-                                    size="compact-sm"
-                                    variant="default"
-                                >
-                                    Retry
-                                </Button>
-                            )}
-                        </Group>
-                    )}
+                    !futureYear &&
+                    summaryQuery.isError &&
+                    (() => {
+                        const refused =
+                            summaryQuery.error instanceof LbBotReadError &&
+                            summaryQuery.error.status === 400;
+                        return (
+                            <Group gap="sm">
+                                <Text isMuted>
+                                    {refused
+                                        ? 'lb-bot could not answer this period. Pick another.'
+                                        : 'Could not load listening history for this period.'}
+                                </Text>
+                                {!refused && (
+                                    <Button
+                                        onClick={() => void summaryQuery.refetch()}
+                                        size="compact-sm"
+                                        variant="default"
+                                    >
+                                        Retry
+                                    </Button>
+                                )}
+                            </Group>
+                        );
+                    })()}
 
-                {tab === 'overview' && picker && (
-                    <PeriodPicker onChange={setPeriod} value={period} />
+                {picker && <PeriodPicker onChange={setPeriod} options={options} value={period} />}
+
+                {summaryTab && futureYear && !off && !unavailable && (
+                    <Text isMuted>{emptyPeriodText(period, thisYear)}</Text>
                 )}
 
                 {tab === 'overview' && summary && !off && (
                     <div className={styles.stack} style={{ opacity: placeholder ? 0.5 : 1 }}>
-                        {summary.totals.plays === 0 && view?.kind !== 'importing' && (
-                            <Text isMuted>No listens in this period.</Text>
+                        {partialNote && (
+                            <Text isMuted size="sm">
+                                {partialNote}
+                            </Text>
                         )}
+                        {emptyNote && <Text isMuted>{emptyNote}</Text>}
                         <StatTiles summary={summary} />
-                        <TopLists period={period} summary={summary} />
+                        <TopLists period={bodyPeriod} summary={summary} />
+                        {bodyYear !== null && <FirstHeard summary={summary} />}
                         <Genres summary={summary} />
                     </div>
                 )}
 
                 {tab === 'activity' && summary && !off && (
                     <div className={styles.stack} style={{ opacity: placeholder ? 0.5 : 1 }}>
-                        <Heatmap summary={summary} />
-                        {picker && <PeriodPicker onChange={setPeriod} value={period} />}
-                        <DailyChart period={period} summary={summary} />
+                        {partialNote && (
+                            <Text isMuted size="sm">
+                                {partialNote}
+                            </Text>
+                        )}
+                        {emptyNote && <Text isMuted>{emptyNote}</Text>}
+                        {bodyYear === null ? (
+                            <>
+                                <Heatmap summary={summary} />
+                                <DailyChart period={bodyPeriod} summary={summary} />
+                            </>
+                        ) : (
+                            <>
+                                <YearHeatmap summary={summary} />
+                                <MonthChart summary={summary} />
+                            </>
+                        )}
                         <HoursChart summary={summary} />
                     </div>
                 )}
@@ -290,22 +360,26 @@ const ListeningRoute = () => {
 
                 {tab === 'not-in-library' && supported && !off && !unavailable && (
                     <>
-                        <PeriodPicker onChange={setPeriod} value={period} />
-                        <UnownedSection
-                            kind={unownedKind}
-                            onKind={setUnownedKind}
-                            onRetry={() => void unownedQuery.refetch()}
-                            period={period}
-                            read={readState({
-                                available,
-                                error: errorOf(unownedQuery.error),
-                                fetching: unownedQuery.isFetching,
-                                hasData: unownedQuery.data !== undefined,
-                                rowCount: unownedQuery.data?.rows.length ?? 0,
-                                supported,
-                            })}
-                            rows={unownedQuery.data?.rows}
-                        />
+                        <PeriodPicker onChange={setPeriod} options={options} value={period} />
+                        {futureYear ? (
+                            <Text isMuted>{emptyPeriodText(period, thisYear)}</Text>
+                        ) : (
+                            <UnownedSection
+                                kind={unownedKind}
+                                onKind={setUnownedKind}
+                                onRetry={() => void unownedQuery.refetch()}
+                                period={period}
+                                read={readState({
+                                    available,
+                                    error: errorOf(unownedQuery.error),
+                                    fetching: unownedQuery.isFetching,
+                                    hasData: unownedQuery.data !== undefined,
+                                    rowCount: unownedQuery.data?.rows.length ?? 0,
+                                    supported,
+                                })}
+                                rows={unownedQuery.data?.rows}
+                            />
+                        )}
                     </>
                 )}
             </Stack>

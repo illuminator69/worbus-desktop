@@ -409,6 +409,12 @@ export interface LbBotBrowseArtist {
     owned: boolean;
 }
 
+/** A year's busiest day. */
+export interface LbBotBusiestDay {
+    count: number;
+    date: string;
+}
+
 /** One Cover Art Archive image on offer. `full` is what an apply sends back. */
 export interface LbBotCover {
     full: string;
@@ -581,6 +587,12 @@ export interface LbBotFillStatus {
     updatedAt: number;
     /** `placed` past the verifier's deadline: on disk, not (yet) in Navidrome. */
     verifyGaveUp: boolean;
+}
+
+/** A year's first-heard artists: how many, and up to ten of them shaped as top artists. */
+export interface LbBotFirstHeard {
+    artists: LbBotTopArtist[];
+    count: number;
 }
 
 /**
@@ -834,7 +846,9 @@ export interface LbBotIndexStart {
  */
 export type LbBotLinkKind = 'album' | 'artist' | 'track' | 'unknown';
 
-export type LbBotListeningPeriod = '7d' | '30d' | '90d' | '365d' | 'all';
+/** A rolling period, or one calendar year as its four digits ("2026"): lb-bot answers a year over
+ *  `[1 January, 1 January of the next year)` in the caller's zone (discovery stage 1). */
+export type LbBotListeningPeriod = '7d' | '30d' | '90d' | '365d' | 'all' | `${number}`;
 
 /** `off`: no ListenBrainz user configured. `importing`: first backfill running.
  *  `error`: the last sync failed (rows already stored are still served). */
@@ -853,20 +867,37 @@ export interface LbBotListeningStatus {
     state: LbBotListeningState;
     /** ListenBrainz's own listen count, null when unknown. */
     total: null | number;
+    /** Calendar years lb-bot holds listens for, newest first (UTC), `[]` when none. An lb-bot from
+     *  before years sends none; a body persisted before this field reads as absent in the renderer. */
+    years: number[];
 }
 
 export interface LbBotListeningSummary {
+    /** A year only: the day with the most plays (the earliest on a tie), `null` with no listens. */
+    busiestDay?: LbBotBusiestDay | null;
+    /** The last 90 days; `[]` in a calendar year (see `months` and `days`). */
     daily: LbBotDayCount[];
+    /** A year only: one entry per day from 1 January, to today in the running year. */
+    days?: LbBotDayCount[];
+    /** A year only: artists whose first stored listen falls in it. `null` while the import is
+     *  `partial` (it cannot be known), absent in a rolling period. */
+    firstHeard?: LbBotFirstHeard | null;
     generatedAt: number;
     /** Plays of albums the library holds — the denominator for `genres`. */
     genrePlays: number;
     genres: { genre: string; plays: number }[];
-    /** The last 112 days ending today in `tz`, oldest first. */
+    /** The last 112 days ending today in `tz`, oldest first; `[]` in a calendar year (see `days`). */
     heatmap: LbBotDayCount[];
     /** 24 ints: plays per local hour within the period. */
     hours: number[];
+    /** A year only: one entry per month from January, to the current one in the running year. */
+    months?: LbBotMonthCount[];
+    /** A year only: true while the import has not reached the year's start, so figures are incomplete. */
+    partial?: boolean;
     period: string;
-    streak: { current: number; longest: number };
+    /** `current` is absent in a year; `from` / `to` are the longest run's first and last day, `null`
+     *  with no listens (and absent in a rolling period). */
+    streak: { current?: number; from?: null | string; longest: number; to?: null | string };
     topAlbums: LbBotTopAlbum[];
     topArtists: LbBotTopArtist[];
     topTracks: LbBotTopTrack[];
@@ -880,6 +911,8 @@ export interface LbBotListeningSummary {
         secondsKnownFor: number;
     };
     tz: string;
+    /** A year only: the calendar year the answer covers. */
+    year?: number;
 }
 
 /** One library artist as the merge surfaces name it. */
@@ -1015,6 +1048,12 @@ export interface LbBotMetaSource {
     name: string;
     title: string;
     url: string;
+}
+
+/** One month of a year, `month` = "2026-03". */
+export interface LbBotMonthCount {
+    count: number;
+    month: string;
 }
 
 /**
