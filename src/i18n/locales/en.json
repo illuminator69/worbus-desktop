@@ -1950,7 +1950,6 @@
             "similar": "Similar artists"
         },
         "asks": {
-            "adminOnly": "Only an admin of this server can get albums.",
             "approve": "Approve",
             "ask": "Ask for this album",
             "askGaps": "Ask to fill the gaps",

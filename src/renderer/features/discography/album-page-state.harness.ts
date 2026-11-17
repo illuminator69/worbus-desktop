@@ -4,6 +4,7 @@ import test from 'node:test';
 
 import { downloadsShown } from '../../../shared/utils/lbbot-mode.ts';
 import {
+    albumPageLine,
     albumPageOffer,
     albumPageState,
     gapAskControl,
@@ -76,8 +77,9 @@ test('external_page_off_offers_wishlist_not_sources', () => {
 });
 
 // Non-admin asks (2026-11-15), Task D2 (B-408's desktop half): a non-admin on a server that gets
-// albums is told why there is no Find sources - only an admin can get albums - and never that the
-// server is not set up for it. That sentence stays for a server whose mode is off.
+// albums is offered no Find sources, and is never told that the server is not set up for it. That
+// sentence stays for a server whose mode is off. (Since gaps and clips D3 the `adminOnly` offer has
+// no line of its own: see the last test.)
 test('a_non_admin_on_a_server_that_downloads_is_told_only_an_admin_can', () => {
     const asker = { admin: false, modeShown: downloadsShown('on') };
     // The page gates the sources on the role-folded flag: false for every non-admin.
@@ -369,4 +371,29 @@ test('a_refused_ask_no_gaps_rereads_the_box_any_other_says_lbbots_sentence', () 
     assert.equal(gapAskRefused('no_gaps'), 'reread');
     assert.equal(gapAskRefused('asks_limit'), 'say');
     assert.equal(gapAskRefused(undefined), 'say');
+});
+
+// Gaps and clips (D3, the owner 2026-11-17): "Only an admin of this server can get albums." leaves
+// the not-owned album page; "Ask for this album" already says an admin decides once asked. The line
+// under the buttons is where this person's ask stands, or, on a server with downloads off, that the
+// server is not set up to get albums; for a non-admin who has not asked it is nothing.
+test('the_only_an_admin_sentence_is_gone_from_the_not_owned_page', () => {
+    assert.equal(albumPageLine(null, 'adminOnly'), '');
+    assert.equal(
+        words(albumPageLine(null, 'wishlistOnly')),
+        "This server isn't set up to get albums.",
+    );
+    assert.equal(albumPageLine(null, 'sources'), '');
+    assert.equal(albumPageLine(null, 'none'), '');
+    assert.equal(
+        words(albumPageLine('naviConnect.asks.asked', 'adminOnly')),
+        'Asked. An admin of this server decides.',
+    );
+    // The string itself is gone: nothing else used it.
+    const asks = (en.naviConnect as Record<string, Record<string, unknown>>).asks;
+    assert.equal(asks.adminOnly, undefined);
+    assert.ok(
+        !JSON.stringify(en).includes('Only an admin of this server can get albums'),
+        'the sentence is nowhere in en.json',
+    );
 });

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { generatePath, Link, Navigate, useParams, useSearchParams } from 'react-router';
 
 import {
+    albumPageLine,
     albumPageOffer,
     albumPageState,
     wishlistControl,
@@ -149,8 +150,9 @@ const LbBotExternalAlbumRoute = () => {
     });
     // Worbus P1: with downloading off the page offers the wishlist and one plain line, never Find
     // sources, the request box or its quality picker (and so never a slskd search).
-    // Non-admin asks (B-408's desktop half): a non-admin on a server that gets albums is told only
-    // an admin can, never that the server is not set up for it.
+    // Non-admin asks (B-408's desktop half): a non-admin on a server that gets albums is never told
+    // that the server is not set up for it (and, since D3, not that only an admin can: their Ask
+    // says an admin decides).
     const who = useWishlistWho();
     const offer = albumPageOffer(state, useLbBotDownloadsShown(), who);
     const wishlist = useLbBotWishlist().data;
@@ -162,15 +164,10 @@ const LbBotExternalAlbumRoute = () => {
             downloadsOn: who.modeShown,
         },
     );
-    // One line under the buttons: where this person's ask stands when there is one to say, else
-    // why there is no Find sources.
-    const offerLine = control.sentence
-        ? t(control.sentence)
-        : offer === 'adminOnly'
-          ? t('naviConnect.asks.adminOnly')
-          : offer === 'wishlistOnly'
-            ? t('naviConnect.albumPage.downloadsOff')
-            : '';
+    // One line under the buttons: where this person's ask stands when there is one to say, else a
+    // server that does not get albums (`albumPageLine`; D3: no "Only an admin..." line).
+    const lineKey = albumPageLine(control.sentence, offer);
+    const offerLine = lineKey ? t(lineKey) : '';
     // The request box mounts the first time this album's page offers sources and then stays, so
     // downloading turning off mid-search folds it closed instead of dropping it (About and the
     // tracklist ease up rather than jump). A page opened while off never mounts it: no read runs

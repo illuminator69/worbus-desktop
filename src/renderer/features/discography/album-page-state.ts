@@ -25,8 +25,8 @@ export const albumPageState = (input: {
 /**
  * Worbus P1: what a ready page offers. `sources` is Find sources, the request box and the
  * wishlist, as before; `wishlistOnly` (downloading off) is the wishlist and one plain line in
- * their place; `adminOnly` (non-admin asks, B-408's desktop half) is the wishlist and "Only an
- * admin of this server can get albums." for a non-admin on a server that gets albums; `none` for
+ * their place; `adminOnly` (non-admin asks, B-408's desktop half) is the wishlist alone, for a
+ * non-admin on a server that gets albums (since D3 with no line of its own); `none` for
  * every other state. `downloadsShown` is `useLbBotDownloadsShown()` (the mode and the role);
  * `who.modeShown` is `downloadsShown(mode)` alone (an older peer's unknown mode shows them).
  */
@@ -49,6 +49,16 @@ export interface WishlistControl {
     note: string;
     sentence: null | string;
 }
+
+/**
+ * The one line under the not-owned page's buttons, as an en.json key ('' for none): where this
+ * person's ask stands when there is one to say (`wishlistControl`'s sentence), else, on a server
+ * that does not get albums, that it is not set up to. Gaps and clips (D3, the owner 2026-11-17): a
+ * non-admin who has not asked gets no line - "Only an admin of this server can get albums." is gone;
+ * "Ask for this album" says an admin decides once asked.
+ */
+export const albumPageLine = (sentence: null | string, offer: AlbumPageOffer): string =>
+    sentence ?? (offer === 'wishlistOnly' ? 'naviConnect.albumPage.downloadsOff' : '');
 
 export interface WishlistControl {
     action: null | WishlistControlAction;
