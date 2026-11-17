@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router';
 import styles from '../routes/lbbot-downloads-route.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
+import { ReleasePill } from '/@/renderer/features/discography/components/release-pill';
 import {
     askLine,
     placeRows,
@@ -16,6 +17,7 @@ import {
     WishlistGone,
     WishlistPlacement,
     WishlistRowAction,
+    wishlistRowLabel,
     wishlistRowLines,
     wishlistSections,
 } from '/@/renderer/features/lbbot/components/wishlist-copy';
@@ -278,6 +280,9 @@ export const WishlistList = () => {
         // A wanted row's search lines follow the server's mode, whoever reads them.
         const lines = entry.state === 'wanted' ? wishlistRowLines(who.modeShown, entry) : null;
         const ask = askLine(entry, who.admin, who.modeShown);
+        // Gaps and clips (D2): a "gaps" ask is the album's missing tracks, said where the state
+        // words go, in every section (an admin's Asked for too).
+        const label = wishlistRowLabel(entry);
         const actions = stale ? [] : rowActions(entry, who.admin, downloadsShown, canDecide);
         return (
             <div
@@ -301,6 +306,11 @@ export const WishlistList = () => {
                     <Text isMuted size="sm">
                         {entry.artist}
                     </Text>
+                    {label && (
+                        <span data-wishlist-kind={entry.kind}>
+                            <ReleasePill tone="partly">{t(label.key)}</ReleasePill>
+                        </span>
+                    )}
                     {ask && (
                         <Text isMuted size="sm">
                             {t(ask.key, {

@@ -266,3 +266,11 @@ export const wishlistQueryKey = (admin: boolean, account: string): string[] => [
     admin ? 'admin' : 'user',
     account,
 ];
+
+/**
+ * Gaps and clips (D2): a row's label where its state words go. A "gaps" ask (an owned album's
+ * missing tracks) is listed as the album, labelled "Missing tracks", in every section; an album row,
+ * or a row from an lb-bot before kinds, has none.
+ */
+export const wishlistRowLabel = (entry: { kind?: string }): CopyLine | null =>
+    entry.kind === 'gaps' ? { key: 'naviConnect.wishlist.missingTracks' } : null;

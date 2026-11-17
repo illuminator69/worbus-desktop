@@ -80,6 +80,7 @@ import type {
     LbBotUnownedRow,
     LbBotVariant,
     LbBotWishlist,
+    LbBotWishlistKind,
     LbBotWishlistWrite,
 } from '/@/shared/types/lbbot-types';
 
@@ -2423,6 +2424,8 @@ const toGap = (d: Json, groupId: string): LbBotGap => ({
     mp3WouldHelp: d.mp3WouldHelp === true,
     noSourceReason: str(d.noSourceReason),
     present: num(d.present),
+    // Gaps and clips: the album's release-group, where the gaps ask is found ('' from an older lb-bot).
+    rgid: str(d.rgid),
     sources: Array.isArray(d.sources) ? d.sources.flatMap(toSource) : [],
     sourcesFoundAt: num(d.sourcesFoundAt),
     sourcesPage: num(d.sourcesPage),
@@ -2860,11 +2863,19 @@ ipcMain.handle(
     'lbbot-wishlist-add',
     async (
         _event,
-        args: { artist: string; rgid: string; title: string },
+        args: { artist: string; kind?: LbBotWishlistKind; rgid: string; title: string },
     ): Promise<LbBotResult<LbBotWishlistWrite>> => {
         if (!args.rgid) return failed(0, 'That album has no MusicBrainz release-group id.');
+        // Gaps and clips: `kind` "gaps" asks for an owned album's missing tracks; an album add sends
+        // the body it always did (lb-bot's default is "album"). A refused gaps ask (409 `no_gaps`,
+        // the album is no longer incomplete) keeps its code for the box.
         const result = await request('POST', '/lb/wishlist', {
-            body: { artist: args.artist, rgid: args.rgid, title: args.title },
+            body: {
+                artist: args.artist,
+                ...(args.kind === 'gaps' ? { kind: 'gaps' } : {}),
+                rgid: args.rgid,
+                title: args.title,
+            },
         });
         // A refusal keeps its `code` and lb-bot's sentence (`asks_limit`: the limit's words).
         // Walk merge (2026-11-17): asks' write answer, with `added` read by discovery stage 2's

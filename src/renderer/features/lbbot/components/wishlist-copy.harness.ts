@@ -14,6 +14,7 @@ import {
     wishlistAsRead,
     wishlistEmptyLine,
     wishlistQueryKey,
+    wishlistRowLabel,
     wishlistRowLines,
     wishlistSections,
 } from './wishlist-copy.ts';
@@ -471,4 +472,33 @@ test('a_non_admins_line_names_nobody_whatever_the_row_carries', () => {
         'Asked. An admin of this server decides.',
     );
     assert.equal(said(askLine({ ...named, state: 'declined' }, false, true)), 'Declined');
+});
+
+// Gaps and clips (D2): a "gaps" ask (a non-admin asked for an owned album's missing tracks) is
+// listed as the album, with the label "Missing tracks" where the row's state words go: in the
+// list, and in an admin's "Asked for" section too.
+test('a_gaps_row_says_missing_tracks_in_every_section', () => {
+    const gaps = {
+        askers: [{ askedAt: 1, user: 'bob' }],
+        kind: 'gaps',
+        mine: false,
+        rgid: 'g',
+        state: 'asked',
+    };
+    const album = { ...gaps, kind: 'album', rgid: 'a' };
+    const admin = wishlistSections([gaps, album, { ...gaps, rgid: 'w', state: 'wanted' }], true);
+    assert.deepEqual(
+        admin.asked.map((r) => [r.rgid, wishlistRowLabel(r) && lookup(wishlistRowLabel(r)!.key)]),
+        [
+            ['g', 'Missing tracks'],
+            ['a', null],
+        ],
+    );
+    assert.equal(lookup(wishlistRowLabel(admin.list[0])!.key), 'Missing tracks');
+    // A non-admin's own list.
+    const own = wishlistSections([{ ...gaps, mine: true }], false);
+    assert.equal(lookup(wishlistRowLabel(own.list[0])!.key), 'Missing tracks');
+    // An album row, and a row from an lb-bot before kinds (no `kind`): as today, no label.
+    assert.equal(wishlistRowLabel({ kind: 'album' }), null);
+    assert.equal(wishlistRowLabel({}), null);
 });

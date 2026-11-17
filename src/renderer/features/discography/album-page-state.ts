@@ -124,3 +124,46 @@ export const wishlistControl = (
         opts.downloadsOn ? 'naviConnect.asks.wanted' : 'naviConnect.wishlist.savedForLater',
     );
 };
+
+/** A wishlist row as the gaps box reads it (`kind` absent: an lb-bot before kinds, an album). */
+interface GapAskRow {
+    kind?: string;
+    legacy?: boolean;
+    mine: boolean;
+    note: string;
+    rgid: string;
+    state: string;
+}
+
+/**
+ * Gaps and clips (D2): a non-admin's ask to fill an owned album's gaps, in the gaps box where an
+ * admin's Fill gaps sits, as `wishlistControl`'s keys. The box's row is the wishlist row for the
+ * gap's release-group whose `kind` is "gaps" (lb-bot keeps one row per rgid; an album row there is
+ * not this ask, and asking turns it into one). No row: "Ask to fill the gaps", approval on or off.
+ * Asked, declined and Withdraw are the album ask's; wanted says the server is looking for the
+ * missing tracks. Null where no ask can be made: a gap with no `rgid` (an lb-bot before this round,
+ * which would take the add for the whole album), or a server that does not get albums and no ask
+ * already made (one made still says where it stands). `downloadsOn` is the server's mode.
+ */
+export const gapAskControl = (
+    gap: { rgid: string },
+    entries: null | readonly GapAskRow[] | undefined,
+    opts: { asksNeedApproval: boolean; downloadsOn: boolean },
+): null | WishlistControl => {
+    if (!gap.rgid) return null;
+    const entry = entries?.find((e) => e.rgid === gap.rgid && e.kind === 'gaps') ?? null;
+    if (!entry && !opts.downloadsOn) return null;
+    const control = wishlistControl(entry, { ...opts, admin: false });
+    if (!entry) return { ...control, action: 'ask', label: 'naviConnect.asks.askGaps' };
+    return control.sentence === 'naviConnect.asks.wanted'
+        ? { ...control, sentence: 'naviConnect.asks.wantedGaps' }
+        : control;
+};
+
+/**
+ * A refused gaps ask: 409 `no_gaps` (lb-bot no longer has the album incomplete: filled meanwhile, or
+ * rescanned) re-reads the box, which then shows where the album stands; any other refusal says
+ * lb-bot's sentence (`asks_limit`: the limit's words), as an album ask does.
+ */
+export const gapAskRefused = (code: string | undefined): 'reread' | 'say' =>
+    code === 'no_gaps' ? 'reread' : 'say';

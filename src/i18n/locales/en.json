@@ -1953,6 +1953,7 @@
             "adminOnly": "Only an admin of this server can get albums.",
             "approve": "Approve",
             "ask": "Ask for this album",
+            "askGaps": "Ask to fill the gaps",
             "asked": "Asked. An admin of this server decides.",
             "askedButton": "Asked",
             "askedBy": "Asked by {{who}}, {{ago}}",
@@ -1974,6 +1975,7 @@
             "onTheList": "On the list",
             "show": "Show",
             "wanted": "On the list. The server is looking for it.",
+            "wantedGaps": "On the list. The server is looking for the missing tracks.",
             "withdraw": "Withdraw"
         },
         "audioMuse": {
@@ -2279,6 +2281,7 @@
             "emptyEvery": "Nothing on the wishlist. When a download fails because nobody is sharing an album, you can put it here and lb-bot will keep looking every {{hours}} hours.",
             "emptyOff": "Nothing on the wishlist. Add a missing album to keep it here.",
             "emptyPeriodically": "Nothing on the wishlist. When a download fails because nobody is sharing an album, you can put it here and lb-bot will keep looking periodically.",
+            "missingTracks": "Missing tracks",
             "open": "Open",
             "readFailed": "Could not read the wishlist from lb-bot.",
             "remove": "Remove",

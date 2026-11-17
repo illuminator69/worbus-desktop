@@ -3,7 +3,13 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { downloadsShown } from '../../../shared/utils/lbbot-mode.ts';
-import { albumPageOffer, albumPageState, wishlistControl } from './album-page-state.ts';
+import {
+    albumPageOffer,
+    albumPageState,
+    gapAskControl,
+    gapAskRefused,
+    wishlistControl,
+} from './album-page-state.ts';
 
 /**
  * F7 Task 6: the not-owned album page's shell.
@@ -253,4 +259,114 @@ test('an_old_lbbot_entry_keeps_todays_control', () => {
             tick: true,
         });
     }
+});
+
+// Gaps and clips (D2): a non-admin asks for an owned album's gaps to be filled, in the gaps box where
+// an admin's Fill gaps sits. The box reads its state from the gap (`rgid`, which lb-bot's gap answer
+// carries since this round) and the wishlist row for that rgid whose `kind` is "gaps".
+const GAP = { rgid: 'rg-1' };
+const ASKS_ON = { asksNeedApproval: true, downloadsOn: true };
+const gapRow = (state: 'asked' | 'declined' | 'wanted', more: Partial<typeof ROW> = {}) => ({
+    ...ROW,
+    kind: 'gaps',
+    mine: true,
+    state,
+    ...more,
+});
+const gapShown = (...args: Parameters<typeof gapAskControl>) => {
+    const c = gapAskControl(...args);
+    assert.ok(c, 'the box offers an ask');
+    return {
+        action: c.action,
+        actionLabel: words(c.actionLabel),
+        label: words(c.label),
+        note: c.note,
+        sentence: words(c.sentence),
+        tick: c.tick,
+    };
+};
+
+test('a_non_admin_with_no_ask_yet_is_offered_ask_to_fill_the_gaps', () => {
+    for (const entries of [[], undefined, null]) {
+        assert.deepEqual(gapShown(GAP, entries, ASKS_ON), {
+            action: 'ask',
+            actionLabel: null,
+            label: 'Ask to fill the gaps',
+            note: '',
+            sentence: null,
+            tick: false,
+        });
+    }
+    // Approval off: the same words (the add is wanted at once).
+    assert.equal(
+        gapShown(GAP, [], { ...ASKS_ON, asksNeedApproval: false }).label,
+        'Ask to fill the gaps',
+    );
+    assert.equal(gapShown(GAP, [], { ...ASKS_ON, asksNeedApproval: false }).action, 'ask');
+    // Another album's row, or this album asked for whole: not this box's ask.
+    assert.equal(
+        gapShown(GAP, [gapRow('asked', { rgid: 'rg-2' })], ASKS_ON).label,
+        'Ask to fill the gaps',
+    );
+    assert.equal(
+        gapShown(GAP, [{ ...gapRow('asked'), kind: 'album' }], ASKS_ON).label,
+        'Ask to fill the gaps',
+    );
+});
+
+test('asked_shows_the_asked_line_and_withdraw', () => {
+    assert.deepEqual(gapShown(GAP, [gapRow('asked')], ASKS_ON), {
+        action: 'withdraw',
+        actionLabel: 'Withdraw',
+        label: 'Asked',
+        note: '',
+        sentence: 'Asked. An admin of this server decides.',
+        tick: false,
+    });
+});
+
+test('wanted_or_approved_says_the_server_is_looking_for_the_missing_tracks', () => {
+    assert.deepEqual(gapShown(GAP, [gapRow('wanted')], ASKS_ON), {
+        action: 'withdraw',
+        actionLabel: 'Withdraw',
+        label: 'On the wishlist',
+        note: '',
+        sentence: 'On the list. The server is looking for the missing tracks.',
+        tick: true,
+    });
+    // Somebody else's ask on the same album: where it stands, nothing to withdraw.
+    assert.deepEqual(gapShown(GAP, [gapRow('wanted', { mine: false })], ASKS_ON), {
+        action: null,
+        actionLabel: null,
+        label: 'On the wishlist',
+        note: '',
+        sentence: 'On the list. The server is looking for the missing tracks.',
+        tick: true,
+    });
+});
+
+test('declined_shows_the_declined_line_and_the_note', () => {
+    assert.deepEqual(gapShown(GAP, [gapRow('declined', { note: 'Owned on CD' })], ASKS_ON), {
+        action: 'withdraw',
+        actionLabel: 'Withdraw',
+        label: 'Declined',
+        note: 'Owned on CD',
+        sentence: null,
+        tick: false,
+    });
+});
+
+test('no_ask_where_lbbot_cannot_take_one', () => {
+    // An lb-bot before this round: its gap answer carries no rgid, and a gaps add would be an album.
+    assert.equal(gapAskControl({ rgid: '' }, [], ASKS_ON), null);
+    // A server that does not get albums: no new ask; an ask already made still says where it stands.
+    const off = { ...ASKS_ON, downloadsOn: false };
+    assert.equal(gapAskControl(GAP, [], off), null);
+    assert.equal(gapShown(GAP, [gapRow('asked')], off).label, 'Asked');
+});
+
+test('a_refused_ask_no_gaps_rereads_the_box_any_other_says_lbbots_sentence', () => {
+    assert.equal(gapAskRefused('no_gaps'), 'reread');
+    assert.equal(gapAskRefused('asks_limit'), 'say');
+    assert.equal(gapAskRefused(undefined), 'say');
 });

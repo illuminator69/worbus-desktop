@@ -35,6 +35,8 @@ test('an_old_lbbot_row_reads_wanted_and_not_mine', () => {
             attempts: 2,
             decidedAt: 0,
             decidedBy: '',
+            // An lb-bot before kinds (gaps and clips): every row is an album row.
+            kind: 'album',
             lastReason: 'No peer had it.',
             lastTriedAt: 1_700_000_500,
             legacy: true,
@@ -198,4 +200,18 @@ test('a_row_says_whether_it_came_from_an_lbbot_before_asks', () => {
     for (const state of ['wanted', 'asked', 'declined', 'maybe']) {
         assert.equal(wishlistEntry({ ...OLD_ROW, state })[0].legacy, false, state);
     }
+});
+
+// Gaps and clips (2026-11-17): a row says what it asks for. "gaps" is an owned album's missing
+// tracks; absent (an lb-bot before kinds) or anything else is the whole album.
+test('a_row_carries_its_kind_album_unless_lbbot_says_gaps', () => {
+    const row = (kind: unknown) => wishlistEntry({ ...OLD_ROW, kind, state: 'asked' })[0].kind;
+    assert.equal(row('gaps'), 'gaps');
+    assert.equal(row('album'), 'album');
+    assert.equal(row(undefined), 'album');
+    assert.equal(row('tracks'), 'album');
+    assert.equal(
+        wishlistBody({ wishlist: [{ ...OLD_ROW, kind: 'gaps' }] }).entries[0].kind,
+        'gaps',
+    );
 });

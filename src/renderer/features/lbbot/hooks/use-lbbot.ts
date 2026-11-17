@@ -43,6 +43,7 @@ import type {
     LbBotTracklist,
     LbBotUnowned,
     LbBotWishlist,
+    LbBotWishlistKind,
     LbBotWishlistWrite,
 } from '/@/shared/types/lbbot-types';
 import type { LbBotActivityRequest } from '/@/shared/utils/lbbot-activity';
@@ -3954,13 +3955,16 @@ export const useWishlistActions = () => {
     const key = useWishlistQueryKey();
 
     const settle = useCallback(
-        (result: LbBotResult<LbBotWishlistWrite>): boolean => {
+        (result: LbBotResult<LbBotWishlistWrite>, handled = false): boolean => {
             // A refusal leaves the list as it was (`wishlistAfterWrite`, finding 1).
             queryClient.setQueryData<LbBotWishlist>(key, (previous) =>
                 wishlistAfterWrite(previous, result),
             );
             if (!result.ok) {
-                toast.error({ message: result.error || 'lb-bot would not take that request.' });
+                // A refusal its caller has taken care of says nothing more (the gaps box's no_gaps).
+                if (!handled) {
+                    toast.error({ message: result.error || 'lb-bot would not take that request.' });
+                }
                 return false;
             }
             void queryClient.invalidateQueries({ queryKey: ['lbbot', 'wishlist'] });
@@ -3971,10 +3975,18 @@ export const useWishlistActions = () => {
         [key, queryClient],
     );
 
+    /**
+     * Gaps and clips: `kind` "gaps" asks for an owned album's missing tracks. `onRefused` sees a
+     * refusal first, and one it answers true for is not toasted (the gaps box re-reads on `no_gaps`).
+     */
     const add = useCallback(
-        async (args: { artist: string; rgid: string; title: string }): Promise<boolean> => {
+        async (
+            args: { artist: string; kind?: LbBotWishlistKind; rgid: string; title: string },
+            onRefused?: (result: LbBotResult<LbBotWishlistWrite>) => boolean,
+        ): Promise<boolean> => {
             if (!lbBot) return false;
-            return settle(await lbBot.wishlistAdd(args));
+            const result = await lbBot.wishlistAdd(args);
+            return settle(result, !result.ok && !!onRefused?.(result));
         },
         [settle],
     );

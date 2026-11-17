@@ -46,6 +46,7 @@ import type {
     LbBotTracklist,
     LbBotUnowned,
     LbBotWishlist,
+    LbBotWishlistKind,
     LbBotWishlistWrite,
 } from '/@/shared/types/lbbot-types';
 import type { LbBotActivityRequest } from '/@/shared/utils/lbbot-activity';
@@ -425,6 +426,8 @@ const wishlist = (): Promise<LbBotWishlist> => ipcRenderer.invoke('lbbot-wishlis
 /** Non-admin asks: a non-admin's add is an ask while lb-bot's approval is on (`data.state`). */
 const wishlistAdd = (args: {
     artist: string;
+    /** Gaps and clips: "gaps" asks for an owned album's missing tracks; absent is the album. */
+    kind?: LbBotWishlistKind;
     rgid: string;
     title: string;
 }): Promise<LbBotResult<LbBotWishlistWrite>> => ipcRenderer.invoke('lbbot-wishlist-add', args);

@@ -728,6 +728,9 @@ export interface LbBotGap {
     mp3WouldHelp: boolean;
     noSourceReason: string;
     present: number;
+    /** The album's release-group id (gaps and clips, 2026-11-17): the gaps box finds its "gaps" ask
+     *  in the wishlist by it. '' from an lb-bot before that round, which takes no gaps ask. */
+    rgid: string;
     sources: LbBotGapSource[];
     sourcesFoundAt: number;
     sourcesPage: number;
@@ -1621,6 +1624,9 @@ export interface LbBotWishlistEntry {
     decidedAt: number;
     /** Who decided (an admin's answer only; '' otherwise). */
     decidedBy: string;
+    /** Gaps and clips (2026-11-17): what the row asks for, the whole album or an owned album's
+     *  missing tracks. `album` from an lb-bot before kinds, and for a kind this app does not know. */
+    kind: LbBotWishlistKind;
     /** Why the last re-search did not land it, in lb-bot's own words. Empty
      *  before the first one has run. */
     lastReason: string;
@@ -1638,6 +1644,9 @@ export interface LbBotWishlistEntry {
     state: LbBotWishlistState;
     title: string;
 }
+
+/** A wishlist row's ask: the whole album, or (an owned album with gaps) its missing tracks. */
+export type LbBotWishlistKind = 'album' | 'gaps';
 
 /**
  * Non-admin asks: `wanted` (the server looks for it), `asked` (a non-admin asked; nothing

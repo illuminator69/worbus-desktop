@@ -2,6 +2,7 @@ import type {
     LbBotWishlist,
     LbBotWishlistAsker,
     LbBotWishlistEntry,
+    LbBotWishlistKind,
     LbBotWishlistState,
     LbBotWishlistWrite,
 } from '../../../../shared/types/lbbot-types.ts';
@@ -29,6 +30,9 @@ const num = (value: unknown): number => {
 };
 
 const STATES: readonly LbBotWishlistState[] = ['wanted', 'asked', 'declined'];
+
+/** A row's kind; missing or unknown is `album` (an lb-bot before kinds, gaps and clips). */
+const kindOf = (value: unknown): LbBotWishlistKind => (value === 'gaps' ? 'gaps' : 'album');
 
 /** A row's state; missing or unknown is `wanted` (an lb-bot before asks). */
 const stateOf = (value: unknown): LbBotWishlistState =>
@@ -58,6 +62,7 @@ export const wishlistEntry = (row: unknown): LbBotWishlistEntry[] => {
             attempts: num(r.attempts),
             decidedAt: num(r.decidedAt),
             decidedBy: str(r.decidedBy),
+            kind: kindOf(r.kind),
             lastReason: str(r.lastReason),
             lastTriedAt: num(r.lastTriedAt),
             legacy: typeof r.state !== 'string',

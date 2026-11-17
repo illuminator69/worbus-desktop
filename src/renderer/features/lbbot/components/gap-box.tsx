@@ -7,6 +7,7 @@ import { useLocation } from 'react-router';
 import styles from './gap-box.module.css';
 
 import { albumQueries } from '/@/renderer/features/albums/api/album-api';
+import { gapAskControl, gapAskRefused } from '/@/renderer/features/discography/album-page-state';
 import { PillTone, ReleasePill } from '/@/renderer/features/discography/components/release-pill';
 import scanStyles from '/@/renderer/features/discography/components/scan.module.css';
 import { openAlbumMatchModal } from '/@/renderer/features/lbbot/components/album-match-modal';
@@ -18,6 +19,7 @@ import {
     shownSelection,
     sourceKey,
 } from '/@/renderer/features/lbbot/components/source-cards-model';
+import { WishlistButton } from '/@/renderer/features/lbbot/components/wishlist-button';
 import {
     GAP_CLIPS_EMPTY,
     gapClipKey,
@@ -68,6 +70,8 @@ import {
     useLbBotGap,
     useLbBotTracklist,
     useLbBotWebUrl,
+    useLbBotWishlist,
+    useWishlistWho,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { gapBoxShrinks } from '/@/renderer/features/lbbot/keep-top';
 import { gapSearchForce } from '/@/renderer/features/lbbot/search-again';
@@ -334,6 +338,19 @@ const GapBox = ({
     const [clipList, setClipList] = useState<GapClipList>(GAP_CLIPS_EMPTY);
     const clipListNow = gapClipList(clipList, gap ?? null, tracklist.data?.tracks);
     if (clipListNow !== clipList) setClipList(clipListNow);
+
+    // Gaps and clips (D2): a non-admin asks for the gaps to be filled where an admin's Fill gaps
+    // sits (`gapAskControl`: the wishlist row for this album's rgid whose kind is "gaps"). An
+    // admin's box is unchanged. lb-bot's `wishlistChanged` notice re-reads the wishlist.
+    const who = useWishlistWho();
+    const wishlist = useLbBotWishlist();
+    const ask =
+        !who.admin && gap
+            ? gapAskControl(gap, wishlist.data?.entries, {
+                  asksNeedApproval: wishlist.data?.asksNeedApproval ?? false,
+                  downloadsOn: who.modeShown,
+              })
+            : null;
 
     // When the box saw a fill land during this visit: the result row holds from here (the ledger's
     // settle lags the landing by a poll; before B-233 by up to a 90 s grace, walk finding R11 Task 4).
@@ -661,6 +678,23 @@ const GapBox = ({
                     </button>
                     {/* Clips are everyone's, not a download: not behind `downloadsShown`. */}
                     {missing.length > 0 && <PlayClipsButton size="compact-sm" />}
+                    {/* A non-admin's ask, in Fill gaps' place. A refused ask whose album is no
+                        longer incomplete (409 no_gaps) re-reads the box, which then says so. */}
+                    {ask && gap && (
+                        <WishlistButton
+                            artist={gap.artist}
+                            control={ask}
+                            kind="gaps"
+                            onRefused={(result) => {
+                                if (gapAskRefused(result.code) !== 'reread') return false;
+                                void refetch();
+                                return true;
+                            }}
+                            rgid={gap.rgid}
+                            size="compact-sm"
+                            title={gap.album || albumName}
+                        />
+                    )}
                     {/* Fill gaps stays beside the title, open or folded: always one click. */}
                     {downloadsShown && (
                         <Button
@@ -686,6 +720,14 @@ const GapBox = ({
                         variant="transparent"
                     />
                 </div>
+                {/* Where the ask stands, under the line: asked, on the list, or the decline's
+                    note verbatim. */}
+                {ask && (ask.sentence || ask.note) && (
+                    <div className={styles.askLine} data-gap-ask-line="">
+                        {ask.sentence && <p>{t(ask.sentence)}</p>}
+                        {ask.note && <p data-ask-note="">{ask.note}</p>}
+                    </div>
+                )}
                 <Fold name="gap-tracks" open={open}>
                     <div className={styles.unfolded}>
                         {/* B-071: a multi-disc gap numbers its rows "2-1". */}

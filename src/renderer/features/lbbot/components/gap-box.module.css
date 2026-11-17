@@ -34,6 +34,20 @@
     padding: 6px 8px 6px 4px;
 }
 
+/* D2: where a non-admin's gaps ask stands, under the line. */
+.ask-line {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 16px 10px 48px;
+    font-size: 12.5px;
+    color: var(--theme-colors-foreground-muted);
+}
+
+.ask-line p {
+    margin: 0;
+}
+
 .toggle {
     display: flex;
     gap: 12px;
