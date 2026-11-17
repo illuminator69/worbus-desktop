@@ -274,3 +274,16 @@ export const wishlistQueryKey = (admin: boolean, account: string): string[] => [
  */
 export const wishlistRowLabel = (entry: { kind?: string }): CopyLine | null =>
     entry.kind === 'gaps' ? { key: 'naviConnect.wishlist.missingTracks' } : null;
+
+/**
+ * What lb-bot's `wishlistChanged` notice re-reads, as query-key prefixes: the wishlist, and (gaps and
+ * clips fix round 1, finding 5) every gaps box's gap, so an ask that left because its gaps were
+ * filled never leaves a stale "Ask to fill the gaps". Only mounted queries refetch.
+ */
+export const wishlistChangedReads = (): string[][] => [
+    ['lbbot', 'wishlist'],
+    ['lbbot', 'gap'],
+];
+
+/** A wishlist write's refusal is toasted in lb-bot's words unless its caller handled it. */
+export const refusalToasts = (ok: boolean, handled: boolean): boolean => !ok && !handled;

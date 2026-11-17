@@ -486,3 +486,13 @@ export const gapBoxGroup = (
     if (kept && kept.albumId === albumId) return { ...kept, mirroredMissing: 0 };
     return null;
 };
+
+/**
+ * Fix round 1 (review finding 6): a gaps ask lb-bot refused because it holds the album complete
+ * (`no_gaps`, `owned_in_part`) re-reads the box. A re-read that still shows missing tracks disagrees
+ * with the refusal, and the box says so (try again) rather than keep a button that fails silently.
+ * No answer says nothing here: the box says that itself.
+ */
+export const gapAskRereadSays = (
+    gap: null | Pick<LbBotGap, 'stalledPlacement' | 'status' | 'tracks'>,
+): boolean => !!gap && gap.status !== 'complete' && gapTracksToFetch(gap).length > 0;

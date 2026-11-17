@@ -1,13 +1,15 @@
 import type { LbBotGapTrackState, LbBotTrack } from '/@/shared/types/lbbot-types';
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { CLIP_IDLE, type ClipState } from '../preview/clip-logic.ts';
+import { CLIP_IDLE, clipListIdentity, type ClipState } from '../preview/clip-logic.ts';
 import {
     GAP_CLIPS_EMPTY,
     gapClipKey,
     gapClipList,
+    gapClipsReady,
     gapClipStops,
     gapClipTracks,
 } from './gap-clips.ts';
@@ -181,4 +183,82 @@ test('the clip stops when its own row has left, and only then', () => {
     // Idle or an outcome line: nothing plays, nothing to stop.
     assert.equal(gapClipStops(at('none', 1), tracks), false);
     assert.equal(gapClipStops(at('idle', null), tracks), false);
+});
+
+// Fix round 1, finding 2: what keeps a playing clip alive is that the player resets on its list's
+// identity, and the gaps box names its list by its group (`listKey`). Across another row landing and
+// the lengths arriving, the identity holds and the playing row does not stop.
+test('a_playing_clip_survives_another_row_landing_and_the_lengths_arriving', () => {
+    const groupId = 'grp-1';
+    const at0 = gapClipList(
+        GAP_CLIPS_EMPTY,
+        gapOf([slot(1, 'missing'), slot(2, 'missing'), slot(3, 'missing')]),
+        undefined,
+    );
+    const playing = { ...CLIP_IDLE, phase: 'playing' as const, row: 0 };
+    // Row 1 lands while row 0 plays.
+    const landed = gapClipList(
+        at0,
+        gapOf([slot(1, 'missing'), slot(2, 'done'), slot(3, 'missing')]),
+        undefined,
+    );
+    // The release's lengths arrive.
+    const lengths = gapClipList(
+        landed,
+        gapOf([slot(1, 'missing'), slot(2, 'done'), slot(3, 'missing')]),
+        [row(1, 1, 'T1-1', 100), row(1, 3, 'T1-3', 300)],
+    );
+    assert.notEqual(landed.tracks, at0.tracks);
+    assert.notEqual(lengths.tracks, landed.tracks);
+    const ids = [at0, landed, lengths].map((list) => clipListIdentity(groupId, list.tracks));
+    assert.equal(ids[1], ids[0]);
+    assert.equal(ids[2], ids[0]);
+    assert.equal(gapClipStops(playing, landed.tracks), false);
+    assert.equal(gapClipStops(playing, lengths.tracks), false);
+    // Without a key a new list is a new identity: the not-owned page's reset (review Q2) is kept.
+    assert.notEqual(
+        clipListIdentity(undefined, landed.tracks),
+        clipListIdentity(undefined, at0.tracks),
+    );
+});
+
+const source = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
+
+test('the_player_resets_on_the_lists_identity_and_the_box_names_its_list', () => {
+    const player = source('../preview/use-clip-player.ts');
+    assert.match(player, /const identity = clipListIdentity\(listKey, tracks\);/);
+    assert.match(player, /useEffect\(\(\) => reset, \[reset, identity\]\);/);
+    const box = source('./components/gap-box.tsx');
+    assert.match(box, /<ClipPlayerProvider listKey=\{groupId\} tracks=\{clipList\.tracks\}>/);
+});
+
+// Clips are everyone's: nothing that offers a clip in the box is behind `downloadsShown`.
+test('the_box_clip_controls_are_not_behind_downloadsShown', () => {
+    const box = source('./components/gap-box.tsx');
+    for (const tag of ['<PlayClipsButton', '<GapClipButton', '<GapClipsSource']) {
+        const at = box.indexOf(tag);
+        assert.ok(at > 0, `${tag} is rendered`);
+        // The JSX expression it sits in, from its opening brace.
+        const open = box.lastIndexOf('{', at);
+        assert.ok(!box.slice(open, at).includes('downloadsShown'), `${tag} is not gated`);
+    }
+    for (const name of ['GapClipButton', 'GapClipsSource', 'GapClipWatch']) {
+        const start = box.indexOf(`const ${name} = `);
+        assert.ok(start > 0, `${name} is defined`);
+        const end = box.indexOf('\n};\n', start);
+        assert.ok(
+            !box.slice(start, end).includes('downloadsShown'),
+            `${name} reads no downloads gate`,
+        );
+    }
+});
+
+// Fix round 1, finding 3: a row's clip is offered once the tracklist read has settled, so the find
+// carries the length (a wrong clip is worse than none); a failed read lets it go without one.
+test('clips_wait_for_the_tracklist_read_to_settle', () => {
+    assert.equal(gapClipsReady('rel-1', 'pending'), false);
+    assert.equal(gapClipsReady('rel-1', 'success'), true);
+    assert.equal(gapClipsReady('rel-1', 'error'), true);
+    // No release to read: nothing to wait for.
+    assert.equal(gapClipsReady('', 'pending'), true);
 });

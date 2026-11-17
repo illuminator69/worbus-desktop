@@ -84,8 +84,10 @@ import {
     sourceKey,
 } from '/@/renderer/features/lbbot/components/source-cards-model';
 import {
+    refusalToasts,
     wishlistAfterWrite,
     wishlistAsRead,
+    wishlistChangedReads,
     wishlistQueryKey,
 } from '/@/renderer/features/lbbot/components/wishlist-copy';
 import { gapProgress } from '/@/renderer/features/lbbot/gap-stage';
@@ -3895,7 +3897,10 @@ export const invalidatePlaylistsMissing = (): void => {
  * asks, so its `/lb/attention` read is too (a non-admin has none: the read is admin only).
  */
 export const invalidateWishlistReads = (): void => {
-    void queryClient.invalidateQueries({ queryKey: ['lbbot', 'wishlist'] });
+    // The wishlist and (gaps and clips, finding 5) the gaps boxes' gaps: `wishlistChangedReads`.
+    for (const queryKey of wishlistChangedReads()) {
+        void queryClient.invalidateQueries({ queryKey });
+    }
     void queryClient.invalidateQueries({ exact: true, queryKey: [...ATTENTION_KEY] });
 };
 
@@ -3960,13 +3965,11 @@ export const useWishlistActions = () => {
             queryClient.setQueryData<LbBotWishlist>(key, (previous) =>
                 wishlistAfterWrite(previous, result),
             );
-            if (!result.ok) {
-                // A refusal its caller has taken care of says nothing more (the gaps box's no_gaps).
-                if (!handled) {
-                    toast.error({ message: result.error || 'lb-bot would not take that request.' });
-                }
-                return false;
+            // A refusal its caller has taken care of says nothing more (the gaps box's no_gaps).
+            if (refusalToasts(result.ok, handled)) {
+                toast.error({ message: result.error || 'lb-bot would not take that request.' });
             }
+            if (!result.ok) return false;
             void queryClient.invalidateQueries({ queryKey: ['lbbot', 'wishlist'] });
             // To fix counts the asks (`/lb/attention`'s `counts.asks`); an admin's read only.
             void queryClient.invalidateQueries({ exact: true, queryKey: [...ATTENTION_KEY] });

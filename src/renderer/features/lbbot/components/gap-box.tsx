@@ -7,7 +7,11 @@ import { useLocation } from 'react-router';
 import styles from './gap-box.module.css';
 
 import { albumQueries } from '/@/renderer/features/albums/api/album-api';
-import { gapAskControl, gapAskRefused } from '/@/renderer/features/discography/album-page-state';
+import {
+    gapAskControl,
+    gapAskRefused,
+    HUB_WISHLIST_KIND,
+} from '/@/renderer/features/discography/album-page-state';
 import { PillTone, ReleasePill } from '/@/renderer/features/discography/components/release-pill';
 import scanStyles from '/@/renderer/features/discography/components/scan.module.css';
 import { openAlbumMatchModal } from '/@/renderer/features/lbbot/components/album-match-modal';
@@ -25,10 +29,12 @@ import {
     gapClipKey,
     gapClipList,
     type GapClipList,
+    gapClipsReady,
     gapClipStops,
 } from '/@/renderer/features/lbbot/gap-clips';
 import {
     GAP_RESULT_HOLD_MS,
+    gapAskRereadSays,
     gapAutoPickFailed,
     gapBoxGroup,
     type GapBoxGroup,
@@ -94,10 +100,11 @@ import {
     useClipsAvailable,
     useClipsOffered,
 } from '/@/renderer/features/preview/use-clip-player';
-import { useCurrentServer } from '/@/renderer/store';
+import { useCurrentServer, useHubFeature } from '/@/renderer/store';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Button } from '/@/shared/components/button/button';
 import { Icon } from '/@/shared/components/icon/icon';
+import { toast } from '/@/shared/components/toast/toast';
 import { Album } from '/@/shared/types/domain-types';
 import {
     LbBotGapAction,
@@ -334,7 +341,10 @@ const GapBox = ({
     // arriving never reset a playing clip; the lengths come from the release's tracklist (lb-bot
     // turns down a live or edited version by them), read only where clips are offered.
     const clipsAvailable = useClipsAvailable();
-    const tracklist = useLbBotTracklist(clipsAvailable ? gap?.canonicalMbid || null : null);
+    const clipRelease = clipsAvailable ? gap?.canonicalMbid || '' : '';
+    const tracklist = useLbBotTracklist(clipRelease || null);
+    // Finding 3: the clip controls wait for that read to settle, so a find carries the length.
+    const clipsReady = gapClipsReady(clipRelease, tracklist.status);
     const [clipList, setClipList] = useState<GapClipList>(GAP_CLIPS_EMPTY);
     const clipListNow = gapClipList(clipList, gap ?? null, tracklist.data?.tracks);
     if (clipListNow !== clipList) setClipList(clipListNow);
@@ -344,13 +354,34 @@ const GapBox = ({
     // admin's box is unchanged. lb-bot's `wishlistChanged` notice re-reads the wishlist.
     const who = useWishlistWho();
     const wishlist = useLbBotWishlist();
+    // Ruling 3 (b): only through a hub that passes `kind` (an older one makes it an album add).
+    const kindOk = useHubFeature(HUB_WISHLIST_KIND);
     const ask =
         !who.admin && gap
             ? gapAskControl(gap, wishlist.data?.entries, {
                   asksNeedApproval: wishlist.data?.asksNeedApproval ?? false,
                   downloadsOn: who.modeShown,
+                  kindOk,
               })
             : null;
+    // Finding 7: the line under the ask folds in and out, holding its last words while it shuts.
+    const askWords = ask && (ask.sentence || ask.note) ? ask : null;
+    const [askLine, setAskLine] = useState(askWords);
+    if (askWords && (askWords.sentence !== askLine?.sentence || askWords.note !== askLine?.note)) {
+        setAskLine(askWords);
+    }
+    /** A refused ask lb-bot says is not needed (the album is no longer incomplete) re-reads the box;
+     *  a re-read that still shows gaps says try again (finding 6). Others toast lb-bot's words. */
+    const askRefused = (code: string | undefined): boolean => {
+        if (gapAskRefused(code) !== 'reread') return false;
+        void refetch().then((read) => {
+            const after = read.data?.ok ? (read.data.data ?? null) : null;
+            if (gapAskRereadSays(after)) {
+                toast.error({ message: t('naviConnect.asks.writeTryAgain') });
+            }
+        });
+        return true;
+    };
 
     // When the box saw a fill land during this visit: the result row holds from here (the ledger's
     // settle lags the landing by a poll; before B-233 by up to a 90 s grace, walk finding R11 Task 4).
@@ -676,36 +707,36 @@ const GapBox = ({
                             </span>
                         </span>
                     </button>
-                    {/* Clips are everyone's, not a download: not behind `downloadsShown`. */}
-                    {missing.length > 0 && <PlayClipsButton size="compact-sm" />}
-                    {/* A non-admin's ask, in Fill gaps' place. A refused ask whose album is no
+                    {/* Finding 1: the controls are one group that wraps under the title when the
+                        line is narrow (the title keeps its minimum), never past the box's edge. */}
+                    <span className={styles.controls}>
+                        {/* Clips are everyone's, not a download: not behind `downloadsShown`. */}
+                        {missing.length > 0 && clipsReady && <PlayClipsButton size="compact-sm" />}
+                        {/* A non-admin's ask, in Fill gaps' place. A refused ask whose album is no
                         longer incomplete (409 no_gaps) re-reads the box, which then says so. */}
-                    {ask && gap && (
-                        <WishlistButton
-                            artist={gap.artist}
-                            control={ask}
-                            kind="gaps"
-                            onRefused={(result) => {
-                                if (gapAskRefused(result.code) !== 'reread') return false;
-                                void refetch();
-                                return true;
-                            }}
-                            rgid={gap.rgid}
-                            size="compact-sm"
-                            title={gap.album || albumName}
-                        />
-                    )}
-                    {/* Fill gaps stays beside the title, open or folded: always one click. */}
-                    {downloadsShown && (
-                        <Button
-                            data-gap-fill=""
-                            onClick={fillGaps}
-                            size="compact-sm"
-                            variant="filled"
-                        >
-                            {t('naviConnect.gapBox.fillGaps')}
-                        </Button>
-                    )}
+                        {ask && gap && (
+                            <WishlistButton
+                                artist={gap.artist}
+                                control={ask}
+                                kind="gaps"
+                                onRefused={(result) => askRefused(result.code)}
+                                rgid={gap.rgid}
+                                size="compact-sm"
+                                title={gap.album || albumName}
+                            />
+                        )}
+                        {/* Fill gaps stays beside the title, open or folded: always one click. */}
+                        {downloadsShown && (
+                            <Button
+                                data-gap-fill=""
+                                onClick={fillGaps}
+                                size="compact-sm"
+                                variant="filled"
+                            >
+                                {t('naviConnect.gapBox.fillGaps')}
+                            </Button>
+                        )}
+                    </span>
                     <ActionIcon
                         aria-expanded={open}
                         aria-label={
@@ -721,13 +752,16 @@ const GapBox = ({
                     />
                 </div>
                 {/* Where the ask stands, under the line: asked, on the list, or the decline's
-                    note verbatim. */}
-                {ask && (ask.sentence || ask.note) && (
-                    <div className={styles.askLine} data-gap-ask-line="">
-                        {ask.sentence && <p>{t(ask.sentence)}</p>}
-                        {ask.note && <p data-ask-note="">{ask.note}</p>}
-                    </div>
-                )}
+                    note verbatim. It folds in (a wishlist read landing after the box moves
+                    nothing at once) and keeps its words while it folds away. */}
+                <Fold name="gap-ask" open={!!askWords}>
+                    {askLine && (
+                        <div className={styles.askLine} data-gap-ask-line="">
+                            {askLine.sentence && <p>{t(askLine.sentence)}</p>}
+                            {askLine.note && <p data-ask-note="">{askLine.note}</p>}
+                        </div>
+                    )}
+                </Fold>
                 <Fold name="gap-tracks" open={open}>
                     <div className={styles.unfolded}>
                         {/* B-071: a multi-disc gap numbers its rows "2-1". */}
@@ -750,7 +784,11 @@ const GapBox = ({
                                             <GapClipOutcome row={clipRow} />
                                         </span>
                                         <span className={styles.trailing}>
-                                            <GapClipButton row={clipRow} title={track.title} />
+                                            <GapClipButton
+                                                ready={clipsReady}
+                                                row={clipRow}
+                                                title={track.title}
+                                            />
                                             <ReleasePill
                                                 tone={TRACK_TONE[track.state] ?? 'missing'}
                                             >
@@ -1212,9 +1250,9 @@ const GapBox = ({
 };
 
 /** A missing row's clip control (stage B's), where the box's clip player offers clips. */
-const GapClipButton = ({ row, title }: { row: number; title: string }) => {
+const GapClipButton = ({ ready, row, title }: { ready: boolean; row: number; title: string }) => {
     const offered = useClipsOffered();
-    return offered && row >= 0 ? <ClipButton row={row} title={title} /> : null;
+    return offered && ready && row >= 0 ? <ClipButton row={row} title={title} /> : null;
 };
 
 /** The row a clip's outcome is about says it after its title, as on the not-owned page (review Q6). */

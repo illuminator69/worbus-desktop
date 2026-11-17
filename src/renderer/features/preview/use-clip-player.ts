@@ -22,6 +22,7 @@ import {
     CLIP_IDLE,
     type ClipEvent,
     clipGain,
+    clipListIdentity,
     clipOffered,
     clipOutcome,
     clipPausesMain,
@@ -451,7 +452,7 @@ export const ClipPlayerProvider = ({
     tracks: readonly (ClipTrack | null)[];
 }) => {
     const { player, progress, reset } = useClipController(tracks);
-    const identity = listKey ?? tracks;
+    const identity = clipListIdentity(listKey, tracks);
     useEffect(() => reset, [reset, identity]);
     const available = useClipsAvailable();
     useEffect(() => {

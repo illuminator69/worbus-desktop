@@ -1975,7 +1975,8 @@
             "show": "Show",
             "wanted": "On the list. The server is looking for it.",
             "wantedGaps": "On the list. The server is looking for the missing tracks.",
-            "withdraw": "Withdraw"
+            "withdraw": "Withdraw",
+            "writeTryAgain": "Couldn't change the wishlist just now. Try again."
         },
         "audioMuse": {
             "token": "AudioMuse access token",

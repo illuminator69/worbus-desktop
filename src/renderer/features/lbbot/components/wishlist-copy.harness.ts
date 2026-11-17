@@ -7,11 +7,13 @@ import {
     askLine,
     failedRowWishlistExplain,
     placeRows,
+    refusalToasts,
     rememberRows,
     rowActions,
     sectionRows,
     wishlistAfterWrite,
     wishlistAsRead,
+    wishlistChangedReads,
     wishlistEmptyLine,
     wishlistQueryKey,
     wishlistRowLabel,
@@ -501,4 +503,22 @@ test('a_gaps_row_says_missing_tracks_in_every_section', () => {
     // An album row, and a row from an lb-bot before kinds (no `kind`): as today, no label.
     assert.equal(wishlistRowLabel({ kind: 'album' }), null);
     assert.equal(wishlistRowLabel({}), null);
+});
+
+// Fix round 1, finding 5: lb-bot's `wishlistChanged` re-reads the wishlist and the gaps box's gap, so a
+// gaps ask that left because its gaps were filled never leaves a stale "Ask to fill the gaps".
+test('a_wishlist_notice_rereads_the_gaps_too', () => {
+    assert.deepEqual(wishlistChangedReads(), [
+        ['lbbot', 'wishlist'],
+        ['lbbot', 'gap'],
+    ]);
+});
+
+// Fix round 1, finding 9: a refusal is toasted unless its caller has handled it (the gaps box's
+// `no_gaps` / `owned_in_part`); a success is never toasted.
+test('a_handled_refusal_shows_no_toast', () => {
+    assert.equal(refusalToasts(false, false), true);
+    assert.equal(refusalToasts(false, true), false);
+    assert.equal(refusalToasts(true, false), false);
+    assert.equal(refusalToasts(true, true), false);
 });

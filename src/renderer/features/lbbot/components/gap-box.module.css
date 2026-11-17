@@ -22,14 +22,14 @@
         color-mix(in oklab, var(--theme-colors-state-error) 60%, var(--theme-colors-foreground));
 }
 
-/* "3 tracks missing", Play clips, Fill gaps (or a non-admin's ask), the chevron: as many as are
-   there, each as wide as it is. */
+/* "3 tracks missing", then the controls (Play clips, Fill gaps or a non-admin's ask) and the
+   chevron. The title keeps at least 12rem (or the whole line, if narrower); when the controls do not
+   fit beside it they wrap to a second line, right-aligned, so nothing passes the box's edge at the
+   window's 480 px minimum or a 1.3 font scale (review finding 1). */
 .line {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-auto-columns: auto;
-    grid-auto-flow: column;
-    gap: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 8px;
     align-items: center;
     padding: 6px 8px 6px 4px;
 }
@@ -50,9 +50,10 @@
 
 .toggle {
     display: flex;
+    flex: 1 1 12rem;
     gap: 12px;
     align-items: center;
-    min-width: 0;
+    min-width: min(12rem, 100%);
     padding: 6px 12px;
     font: inherit;
     color: inherit;
@@ -87,6 +88,26 @@
     margin: 0;
     font-size: 12.5px;
     color: var(--theme-colors-foreground-muted);
+}
+
+.line .sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    justify-content: flex-end;
+    max-width: 100%;
+    margin-left: auto;
+}
+
+.controls:empty {
+    display: none;
 }
 
 .chevron svg {

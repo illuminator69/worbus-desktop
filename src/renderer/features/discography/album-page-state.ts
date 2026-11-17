@@ -153,16 +153,19 @@ interface GapAskRow {
  * Asked, declined and Withdraw are the album ask's; wanted says the server is looking for the
  * missing tracks. Null where no ask can be made: a gap with no `rgid` (an lb-bot before this round,
  * which would take the add for the whole album), or a server that does not get albums and no ask
- * already made (one made still says where it stands). `downloadsOn` is the server's mode.
+ * already made (one made still says where it stands), or a hub that does not say it passes `kind`
+ * (`kindOk`: `HUB_WISHLIST_KIND` in welcome.features), which would strip it and turn the ask into a
+ * whole-album download. `downloadsOn` is the server's mode.
  */
 export const gapAskControl = (
     gap: { rgid: string },
     entries: null | readonly GapAskRow[] | undefined,
-    opts: { asksNeedApproval: boolean; downloadsOn: boolean },
+    opts: { asksNeedApproval: boolean; downloadsOn: boolean; kindOk?: boolean },
 ): null | WishlistControl => {
     if (!gap.rgid) return null;
     const entry = entries?.find((e) => e.rgid === gap.rgid && e.kind === 'gaps') ?? null;
-    if (!entry && !opts.downloadsOn) return null;
+    // Ruling 3 (b): a hub that does not pass `kind` would make the ask a whole-album download.
+    if (!entry && (!opts.downloadsOn || !opts.kindOk)) return null;
     const control = wishlistControl(entry, { ...opts, admin: false });
     if (!entry) return { ...control, action: 'ask', label: 'naviConnect.asks.askGaps' };
     return control.sentence === 'naviConnect.asks.wanted'
@@ -172,8 +175,12 @@ export const gapAskControl = (
 
 /**
  * A refused gaps ask: 409 `no_gaps` (lb-bot no longer has the album incomplete: filled meanwhile, or
- * rescanned) re-reads the box, which then shows where the album stands; any other refusal says
+ * rescanned) or 409 `owned_in_part` (Ruling 3c: lb-bot took the add as an album's for an album it holds
+ * in part) re-reads the box, which then shows where the album stands; any other refusal says
  * lb-bot's sentence (`asks_limit`: the limit's words), as an album ask does.
  */
 export const gapAskRefused = (code: string | undefined): 'reread' | 'say' =>
-    code === 'no_gaps' ? 'reread' : 'say';
+    code === 'no_gaps' || code === 'owned_in_part' ? 'reread' : 'say';
+
+/** The hub's `welcome.features` name for "the wishlist add passes `kind`" (Ruling 3a, lane H). */
+export const HUB_WISHLIST_KIND = 'wishlistKind';

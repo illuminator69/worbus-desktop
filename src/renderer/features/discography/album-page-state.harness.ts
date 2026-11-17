@@ -9,6 +9,7 @@ import {
     albumPageState,
     gapAskControl,
     gapAskRefused,
+    HUB_WISHLIST_KIND,
     wishlistControl,
 } from './album-page-state.ts';
 
@@ -267,7 +268,7 @@ test('an_old_lbbot_entry_keeps_todays_control', () => {
 // an admin's Fill gaps sits. The box reads its state from the gap (`rgid`, which lb-bot's gap answer
 // carries since this round) and the wishlist row for that rgid whose `kind` is "gaps".
 const GAP = { rgid: 'rg-1' };
-const ASKS_ON = { asksNeedApproval: true, downloadsOn: true };
+const ASKS_ON = { asksNeedApproval: true, downloadsOn: true, kindOk: true };
 const gapRow = (state: 'asked' | 'declined' | 'wanted', more: Partial<typeof ROW> = {}) => ({
     ...ROW,
     kind: 'gaps',
@@ -396,4 +397,42 @@ test('the_only_an_admin_sentence_is_gone_from_the_not_owned_page', () => {
         !JSON.stringify(en).includes('Only an admin of this server can get albums'),
         'the sentence is nowhere in en.json',
     );
+});
+
+// Fix round 1, Ruling 3 (b): an older hub strips `kind` from the add, and lb-bot would take the ask for
+// the whole album. The ask is offered only where the hub says it passes `kind` (welcome.features
+// `wishlistKind`); an ask already made still says where it stands.
+test('no_ask_where_the_hub_would_drop_its_kind', () => {
+    assert.equal(HUB_WISHLIST_KIND, 'wishlistKind');
+    const oldHub = { ...ASKS_ON, kindOk: false };
+    assert.equal(gapAskControl(GAP, [], oldHub), null);
+    assert.equal(
+        gapAskControl(GAP, undefined, { asksNeedApproval: true, downloadsOn: true }),
+        null,
+    );
+    assert.equal(gapShown(GAP, [gapRow('asked')], oldHub).label, 'Asked');
+});
+
+// Fix round 1, Ruling 3 (c): lb-bot answers an album add for an rgid it holds as incomplete with 409
+// `owned_in_part`; the box takes it as it takes `no_gaps`, and re-reads.
+test('owned_in_part_rereads_the_box_like_no_gaps', () => {
+    assert.equal(gapAskRefused('owned_in_part'), 'reread');
+    assert.equal(gapAskRefused('no_gaps'), 'reread');
+    assert.equal(gapAskRefused('not_yours'), 'say');
+    // Finding 6: what is said when the re-read still shows gaps (the asks lane's sentence).
+    assert.equal(
+        words('naviConnect.asks.writeTryAgain'),
+        "Couldn't change the wishlist just now. Try again.",
+    );
+});
+
+// Fix round 1, finding 9: the not-owned page's line is `albumPageLine`'s, and names no admin-only key.
+test('the_not_owned_page_draws_its_line_from_albumPageLine', () => {
+    const route = readFileSync(
+        new URL('../lbbot/routes/lbbot-external-album-route.tsx', import.meta.url),
+        'utf8',
+    );
+    assert.match(route, /albumPageLine\(control\.sentence, offer\)/);
+    assert.ok(!route.includes('asks.adminOnly'));
+    assert.ok(!/offer === 'adminOnly'/.test(route), 'the route decides no line of its own');
 });

@@ -284,3 +284,11 @@ export const clipGain = (now: {
     muted: now.muted,
     volume: Number.isFinite(now.volume) ? Math.min(1, Math.max(0, now.volume / 100)) : 0,
 });
+
+/**
+ * What a page's clip player resets on (review Q2; gaps and clips fix round 1): a new track list, or,
+ * for a page whose list changes while its rows keep their meaning (the gaps box: a landed row emptied
+ * in place, the lengths arriving), the list's name, `listKey`, alone.
+ */
+export const clipListIdentity = <T>(listKey: string | undefined, tracks: T): string | T =>
+    listKey ?? tracks;

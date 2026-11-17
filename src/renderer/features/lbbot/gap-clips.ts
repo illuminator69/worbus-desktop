@@ -110,3 +110,12 @@ export const gapClipStops = (
     (state.phase === 'loading' || state.phase === 'playing') &&
     state.row !== null &&
     !tracks[state.row];
+
+/**
+ * Fix round 1 (review finding 3): a row's clip is offered once the release's tracklist read has
+ * settled, so the find carries the track's length and lb-bot can turn down a live or edited version
+ * (a wrong clip is worse than none). A read that failed lets the clip go without a length; a gap
+ * with no release has nothing to wait for. `read` is the query's status.
+ */
+export const gapClipsReady = (mbid: string, read: 'error' | 'pending' | 'success'): boolean =>
+    !mbid || read !== 'pending';

@@ -6,6 +6,7 @@ import test from 'node:test';
 import {
     GAP_READ_PATIENCE_MS,
     GAP_RESULT_HOLD_MS,
+    gapAskRereadSays,
     gapBoxGroup,
     gapFillLanded,
     type GapFillRow,
@@ -782,4 +783,20 @@ test('after_a_walk_on_the_box_names_the_source_that_was_queued', async () => {
     assert.match(main, /queuedSourceId/);
     const box = readFileSync(new URL('./components/gap-box.tsx', import.meta.url), 'utf8');
     assert.match(box, /gapQueuedSource\(/);
+});
+
+// Fix round 1, finding 6: a gaps ask refused because lb-bot has the album complete (`no_gaps`) re-reads
+// the box. When the re-read still shows missing tracks the two disagree, and the box says so (try
+// again) instead of a button that fails silently.
+test('a_reread_that_still_shows_gaps_is_said', () => {
+    const gap = (states: LbBotGapTrackState[]) => ({
+        stalledPlacement: false,
+        status: 'ready' as const,
+        tracks: states.map((s, i) => track(i + 1, s)),
+    });
+    assert.equal(gapAskRereadSays(gap(['present', 'missing'])), true);
+    assert.equal(gapAskRereadSays(gap(['present', 'done'])), false);
+    assert.equal(gapAskRereadSays({ ...gap(['present', 'missing']), status: 'complete' }), false);
+    // No answer: the box says that itself.
+    assert.equal(gapAskRereadSays(null), false);
 });
