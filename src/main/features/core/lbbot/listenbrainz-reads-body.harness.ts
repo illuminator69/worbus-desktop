@@ -205,3 +205,18 @@ test('playlists_missing_before_any_scan', () => {
     assert.deepEqual(body.albums, []);
     assert.equal(toPlaylistsMissing(null), null);
 });
+
+// Cover fix (2026-11-21): `hasCover` survives the allow-list; absent stays absent (unknown), and a
+// non-boolean is dropped.
+test('chart_rows_carry_hasCover_only_when_lb_bot_sends_a_boolean', () => {
+    const album = (patch: Record<string, unknown>) =>
+        toListenBrainzChart({
+            albums: [{ coverUrl: '', rgid: RG(1), title: 'T', ...patch }],
+            ready: true,
+        })!.albums[0];
+    assert.equal(album({ hasCover: false }).hasCover, false);
+    assert.equal(album({ hasCover: true }).hasCover, true);
+    for (const patch of [{}, { hasCover: 'no' }, { hasCover: 0 }, { hasCover: null }]) {
+        assert.equal('hasCover' in album(patch), false, JSON.stringify(patch));
+    }
+});

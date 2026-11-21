@@ -25,7 +25,6 @@ import type {
     LbBotFillState,
     LbBotFillStatus,
     LbBotFreshFeed,
-    LbBotFreshRelease,
     LbBotGap,
     LbBotGapAction,
     LbBotGapSource,
@@ -90,6 +89,7 @@ import { BrowserWindow, ipcMain, Notification } from 'electron';
 import { getHubConfig, hubAuth } from '../hub';
 import { albumSourcesParams } from './album-sources-params';
 import { clipFindParams } from './clip-find-params';
+import { toFreshFeed } from './fresh-releases-body';
 import { indexArtistBody } from './index-artist-body';
 import {
     toArtistPopularity,
@@ -1364,37 +1364,7 @@ ipcMain.handle(
             days: String(args.days ?? 30),
             limit: String(FRESH_LIMIT),
         });
-        if (!data || !Array.isArray(data.releases)) return null;
-        const releases = data.releases.flatMap((row): LbBotFreshRelease[] => {
-            if (!row || typeof row !== 'object') return [];
-            const r = row as Json;
-            return [
-                {
-                    artist: str(r.artist),
-                    artistId: str(r.artistId),
-                    artistMbids: strList(r.artistMbids),
-                    artistOwned: r.artistOwned === true,
-                    // I-006 rider: absent from an older lb-bot, and absent is not 0.
-                    ...(typeof r.artistPlays === 'number' ? { artistPlays: r.artistPlays } : {}),
-                    coverUrl: str(r.coverUrl),
-                    releaseAlbumId: str(r.releaseAlbumId),
-                    releaseDate: str(r.releaseDate),
-                    releaseGroupMbid: str(r.releaseGroupMbid),
-                    releaseMbid: str(r.releaseMbid),
-                    releaseName: str(r.releaseName),
-                    releaseOwned: r.releaseOwned === true,
-                    secondaryType: str(r.secondaryType),
-                    type: str(r.type),
-                },
-            ];
-        });
-        // `total` is what lb-bot had before its own cut, so the page can say
-        // "showing N of M" rather than implying the feed is this small.
-        return {
-            releases,
-            total: num(data.total) || releases.length,
-            truncated: data.truncated === true,
-        };
+        return toFreshFeed(data);
     },
 );
 

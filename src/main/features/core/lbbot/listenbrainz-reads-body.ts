@@ -73,6 +73,8 @@ const toChartAlbum = (r: Json): LbBotListenBrainzChartAlbum[] => {
             artist: str(r.artist),
             artistMbids: strList(r.artistMbids),
             coverUrl: str(r.coverUrl),
+            // Cover fix: absent is unknown, not false.
+            ...(typeof r.hasCover === 'boolean' ? { hasCover: r.hasCover } : {}),
             plays: num(r.plays),
             releaseAlbumId: str(r.releaseAlbumId),
             releaseOwned: r.releaseOwned === true,
