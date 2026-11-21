@@ -298,6 +298,16 @@ export const gapReason = (gap: GapRecord): string =>
 export const gapRowsOwed = (gap: Pick<GapRecord, 'sources' | 'sourcesTotal'>): boolean =>
     gap.sources.length === 0 && (gap.sourcesTotal ?? 0) > 0;
 
+/**
+ * B-533: the result row's "N of M in your library". lb-bot moves `present` only after Navidrome has
+ * indexed the placed files, seconds after the read that saw the tracks land, and a non-admin's box
+ * has no ledger row polling after it. The record's own rows already say what the album holds
+ * (present, or put there by the fill: `heldTracks`), before and after that move alike, so the row
+ * counts them, never above the total. A record with no rows keeps lb-bot's own count.
+ */
+const gapResultPresent = (gap: Pick<LbBotGap, 'present' | 'total' | 'tracks'>): number =>
+    gap.tracks.length > 0 ? Math.min(gap.total, heldTracks(gap)) : gap.present;
+
 export const gapStage = (input: GapInput): GapStage => {
     const { fill, gap } = input;
     if (!gap) {
@@ -336,7 +346,7 @@ export const gapStage = (input: GapInput): GapStage => {
             return {
                 added: settled && settled.done > 0 ? settled.done : added || (fill?.total ?? 0),
                 kind: 'done',
-                present: gap.present,
+                present: gapResultPresent(gap),
                 total: gap.total,
             };
         }
@@ -402,16 +412,6 @@ export const gapStage = (input: GapInput): GapStage => {
         missing: toFetch.length > 0 ? toFetch.length : input.mirroredMissing,
     };
 };
-
-/**
- * B-533: the result row's count ("N of M in your library") is the count of the read that saw the
- * tracks land, which lags lb-bot's own count after the fill, and a non-admin's box has no ledger
- * row polling after it. So the box re-reads the gap once when the result row shows, per landing
- * (`heldFrom`, the instant the hold runs from; `rereadFor` is the one already read for, 0 for
- * none). A second fill in the same visit is a new landing and is read again.
- */
-export const gapResultRereadDue = (stage: GapStage, heldFrom: number, rereadFor: number): boolean =>
-    stage.kind === 'done' && heldFrom > 0 && heldFrom !== rereadFor;
 
 /**
  * How long failed reads of the gap are retried before the box stops asking: PROTOCOL 15.2's

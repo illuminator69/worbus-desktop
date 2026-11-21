@@ -14,7 +14,6 @@ import {
     gapPolls,
     gapReadGaveUp,
     type GapRecord,
-    gapResultRereadDue,
     gapRowsOwed,
     gapStage,
     gapViewOnAsk,
@@ -201,7 +200,7 @@ test('aFinishedFillShowsItsResultForAFewSecondsThenTheBoxGoes', () => {
     assert.deepEqual(gapStage(input({ fill: done, gap: filled, now: 101_000 })), {
         added: 2,
         kind: 'done',
-        present: 1,
+        present: 3,
         total: 3,
     });
     assert.deepEqual(
@@ -499,7 +498,7 @@ test('the result row holds from the landing the box saw, not from the ledger set
     assert.deepEqual(
         gapStage(input({ fill: running, gap: filled, landedAt: 100_000, now: 101_000 })),
         // `present` is lb-bot's own count, which this fixture derives from the `present` rows.
-        { added: 2, kind: 'done', present: 1, total: 3 },
+        { added: 2, kind: 'done', present: 3, total: 3 },
     );
     assert.equal(
         gapStage(
@@ -802,51 +801,71 @@ test('a_reread_that_still_shows_gaps_is_said', () => {
     assert.equal(gapAskRereadSays(null), false);
 });
 
-// B-533: a non-admin's box has no ledger row polling after the fill, so the result row kept the
-// count of the read that saw the tracks land ("26 of 30") while lb-bot's later read said 30 of 30.
-// The box re-reads the gap once when the result row first shows, and the row shows that count.
-test('theResultRowShowsLbBotsCountAfterTheFill, read once when the row first shows (B-533)', () => {
-    const tracks = [track(1, 'present'), track(2, 'done'), track(3, 'done')];
-    // The read that saw the tracks land: lb-bot's index has not yet counted them present.
-    const atTheSettle = gap({ status: 'complete', tracks });
-    // lb-bot's read after the fill: the same album, now counted whole.
-    const afterTheFill = {
-        ...atTheSettle,
-        present: 3,
-        tracks: [track(1, 'present'), track(2, 'present'), track(3, 'present')],
-    };
+// B-533: the result row's count came from `gap.present`, which lb-bot moves only after Navidrome has
+// indexed the placed files, seconds after the read that saw the tracks land. A non-admin's box has
+// no ledger row polling after that, so the row said "26 of 30" while the album held 30. The row
+// counts the record's own rows instead: what is present plus what the fill put there.
+test('theResultRowCountsTheTracksTheRecordHolds, before and after lb-bot moves present (B-533)', () => {
     const landedAt = 100_000;
-    const at = (g: GapRecord, now: number) => gapStage(input({ gap: g, landedAt, now }));
-
-    // The row shows the pre-fill count, and a re-read is due for this landing.
-    assert.deepEqual(at(atTheSettle, landedAt + 100), {
-        added: 2,
-        kind: 'done',
-        present: 1,
-        total: 3,
-    });
-    assert.equal(gapResultRereadDue(at(atTheSettle, landedAt + 100), landedAt, 0), true);
-    // Once re-read for this landing, no further read, however often the box renders.
-    assert.equal(gapResultRereadDue(at(atTheSettle, landedAt + 100), landedAt, landedAt), false);
-    // The re-read's record: the row shows lb-bot's count, still held from the same landing.
-    const after = at(afterTheFill, landedAt + 1_000);
-    assert.equal(after.kind, 'done');
-    assert.equal(after.kind === 'done' ? after.present : -1, 3);
-    assert.equal(gapResultRereadDue(after, landedAt, landedAt), false);
-    // A second fill in the same visit is a new landing: it is read again.
-    assert.equal(gapResultRereadDue(after, landedAt + 60_000, landedAt), true);
+    const at = (g: GapRecord) => gapStage(input({ gap: g, landedAt, now: landedAt + 100 }));
+    const rows = [track(1, 'present'), track(2, 'done'), track(3, 'done')];
+    const atTheSettle = { ...gap({ status: 'complete', tracks: rows }), present: 1 };
+    // lb-bot's count after the fill: the index has moved, the rows say the same.
+    const afterTheFill = {
+        ...gap({
+            status: 'complete',
+            tracks: [track(1, 'present'), track(2, 'present'), track(3, 'present')],
+        }),
+        present: 3,
+    };
+    for (const g of [atTheSettle, afterTheFill]) {
+        assert.deepEqual(at(g), {
+            added: g === atTheSettle ? 2 : 0,
+            kind: 'done',
+            present: 3,
+            total: 3,
+        });
+    }
 });
 
-test('no re-read is due outside the result row, or before a landing is held (B-533)', () => {
-    const folded = gapStage(input());
-    assert.equal(gapResultRereadDue(folded, 0, 0), false);
-    assert.equal(gapResultRereadDue({ kind: 'absent' }, 100_000, 0), false);
-    const done = { added: 1, kind: 'done', present: 1, total: 2 } as const;
-    assert.equal(gapResultRereadDue(done, 0, 0), false);
+test('theResultRowCountNeverExceedsTheTotalAndKeepsLbBotsCountWithNoRows (B-533)', () => {
+    const landedAt = 100_000;
+    const stage = (g: GapRecord) =>
+        gapStage(
+            input({
+                fill: fill('done', { finishedAt: landedAt }),
+                gap: g,
+                landedAt,
+                now: landedAt + 1,
+            }),
+        );
+    // A downloaded-but-unplaced row is not held: it is not counted.
+    const placing = {
+        ...gap({ status: 'complete', tracks: [track(1, 'present'), track(2, 'done')] }),
+        total: 2,
+    };
+    assert.equal(
+        stage(placing).kind === 'done' ? (stage(placing) as { present: number }).present : -1,
+        2,
+    );
+    // A record with more held rows than its total (a re-numbered edition) is capped at the total.
+    const over = {
+        ...gap({ status: 'complete', tracks: [track(1, 'present'), track(2, 'done')] }),
+        total: 1,
+    };
+    assert.equal((stage(over) as { present: number }).present, 1);
+    // No rows at all: lb-bot's own count stands.
+    const bare = { ...gap({ status: 'complete', tracks: [] }), present: 5, total: 5 };
+    assert.equal(gapStage(input({ gap: bare, landedAt, now: landedAt + 1 })).kind, 'done');
+    assert.equal(
+        (gapStage(input({ gap: bare, landedAt, now: landedAt + 1 })) as { present: number })
+            .present,
+        5,
+    );
 });
 
-test('the box re-reads the gap through that rule, once per landing (B-533)', async () => {
+test('the box does not re-read the gap on its own at the result row (B-533)', async () => {
     const { readFileSync } = await import('node:fs');
     const box = readFileSync(new URL('./components/gap-box.tsx', import.meta.url), 'utf8');
-    assert.match(box, /gapResultRereadDue\(stage, heldFrom, \w+\.current\)/);
+    assert.doesNotMatch(box, /gapResultRereadDue/);
 });

@@ -166,7 +166,7 @@ export const WeeklyMissingRow = ({ title }: { title: string }) => {
                                 />
                             }
                             caption={album.playlists.map(iso).join(', ') || undefined}
-                            imageUrl={freshCoverUrl(album)}
+                            imageUrl={album.coverUrl}
                             isUnowned
                             itemType={LibraryItem.ALBUM}
                             onClick={() => navigate(albumPage)}

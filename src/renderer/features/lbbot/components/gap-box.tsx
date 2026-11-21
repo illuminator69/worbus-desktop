@@ -45,7 +45,6 @@ import {
     gapProgress,
     gapQueuedSource,
     gapReadGaveUp,
-    gapResultRereadDue,
     gapRowsOwed,
     gapStage,
     gapStageFamily,
@@ -432,15 +431,6 @@ const GapBox = ({
         const timer = window.setTimeout(() => setNow(Date.now()), left + 50);
         return () => window.clearTimeout(timer);
     }, [heldFrom]);
-
-    // B-533: the result row's count is the read that saw the tracks land; one re-read per landing
-    // shows lb-bot's count after the fill, for a non-admin's box too (no ledger row polls for it).
-    const rereadFor = useRef(0);
-    useEffect(() => {
-        if (!gapResultRereadDue(stage, heldFrom, rereadFor.current)) return;
-        rereadFor.current = heldFrom;
-        void refetch();
-    }, [heldFrom, refetch, stage]);
 
     // A fetch is held as committed until lb-bot says it is busy, or for 30 s if it never does.
     // Fix round 7: a refused Auto ends the hold too (lb-bot's task ended in error).

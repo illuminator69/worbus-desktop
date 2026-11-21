@@ -421,6 +421,9 @@ test('the Fresh page, the Fresh shelf and the chart tile ask freshCoverUrl for t
     ]) {
         const src = read(path);
         assert.match(src, /imageUrl=\{freshCoverUrl\((release|album)\)\}/, path);
-        assert.doesNotMatch(src, /imageUrl=\{(release|album)\.coverUrl/, path);
+        // (The weekly-missing row in the chart file is neither Fresh nor a chart: it keeps `album.coverUrl`.)
+        if (!path.includes('listenbrainz-reads-rows')) {
+            assert.doesNotMatch(src, /imageUrl=\{(release|album)\.coverUrl/, path);
+        }
     }
 });
