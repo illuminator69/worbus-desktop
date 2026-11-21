@@ -839,7 +839,7 @@ test('theResultRowCountNeverExceedsTheTotalAndKeepsLbBotsCountWithNoRows (B-533)
                 now: landedAt + 1,
             }),
         );
-    // A downloaded-but-unplaced row is not held: it is not counted.
+    // A placed (done) row counts as held, beside a present one.
     const placing = {
         ...gap({ status: 'complete', tracks: [track(1, 'present'), track(2, 'done')] }),
         total: 2,
