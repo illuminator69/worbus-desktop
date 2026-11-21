@@ -1,4 +1,5 @@
 import type {
+    ClipFindArgs,
     LbBotAlbumCandidate,
     LbBotAlbumCoverSet,
     LbBotAlbumJob,
@@ -53,8 +54,6 @@ import type { LbBotActivityRequest } from '/@/shared/utils/lbbot-activity';
 import type { LbBotAttentionAlbum, LbBotAttentionFolder } from '/@/shared/utils/lbbot-attention';
 
 import { ipcRenderer } from 'electron';
-
-import type { ClipFindArgs } from '../main/features/core/lbbot/clip-find-params';
 
 /**
  * Renderer-facing bridge for lb-bot's library-gap intelligence. The main process

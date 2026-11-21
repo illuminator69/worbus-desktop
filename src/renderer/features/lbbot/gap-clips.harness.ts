@@ -407,10 +407,6 @@ test("identity filled in a moment later changes the tracks in place, never the r
     assert.notEqual(next, first);
     // Same rows: the row keys do not take the identity (the row a playing clip is on keeps its place).
     assert.deepEqual(next.keys, first.keys);
-    assert.equal(
-        clipListIdentity('group-1', first.tracks),
-        clipListIdentity('group-1', next.tracks),
-    );
     assert.deepEqual(
         next.tracks.map((t) => t?.recording),
         ['rec-2', 'rec-3'],

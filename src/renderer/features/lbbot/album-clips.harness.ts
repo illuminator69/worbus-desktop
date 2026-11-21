@@ -1,9 +1,9 @@
 import type { LbBotTrack } from '/@/shared/types/lbbot-types';
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { clipListIdentity } from '../preview/clip-logic.ts';
 import { albumClipListKey, albumClipTracks } from './album-clips.ts';
 
 /**
@@ -92,20 +92,36 @@ test('no tracklist: no rows', () => {
     assert.deepEqual(albumClipTracks(ctx('rel-A'), undefined), []);
 });
 
-test("the same rows with their ids filled in a moment later keep the list's identity", () => {
-    const before = albumClipTracks(ctx('rel-A'), [tl(1, 'Venus and Mars'), tl(2, 'Rock Show')]);
-    const after = albumClipTracks(ctx('rel-A'), [
-        tl(1, 'Venus and Mars', { recordingMbid: 'rec-1' }),
-        tl(2, 'Rock Show', { recordingMbid: 'rec-2' }),
-    ]);
-    assert.notEqual(before, after);
-    assert.equal(
-        clipListIdentity(albumClipListKey('rg-1', 'rel-A'), before),
-        clipListIdentity(albumClipListKey('rg-1', 'rel-A'), after),
-    );
-    // Another album's page, or another edition: another list.
-    assert.notEqual(
-        clipListIdentity(albumClipListKey('rg-1', 'rel-A'), before),
-        clipListIdentity(albumClipListKey('rg-2', 'rel-A'), before),
-    );
+test('the list is named by album and release: another edition or album is another list', () => {
+    assert.equal(albumClipListKey('rg-1', 'rel-A'), albumClipListKey('rg-1', 'rel-A'));
+    assert.notEqual(albumClipListKey('rg-1', 'rel-A'), albumClipListKey('rg-2', 'rel-A'));
+});
+
+// Source pins: the page's two decisions and the main process's two mappings live in files a harness
+// cannot load (React, electron), so the lines that carry them are read as text.
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+
+test("the route names its clip list and sends the tracklist's own release", () => {
+    const route = read('./routes/lbbot-external-album-route.tsx');
+    assert.match(route, /clipRelease = request\.tracklistRelease/);
+    assert.match(route, /clipListKey = albumClipListKey\(rgid, clipRelease\)/);
+    assert.match(route, /<ClipPlayerProvider listKey=\{clipListKey\} tracks=\{clipTracks\}>/);
+});
+
+test('the request hook returns the release the tracklist was read for', () => {
+    const hook = read('./hooks/use-album-request.ts');
+    assert.match(hook, /useLbBotTracklist\(releaseMbid\)/);
+    assert.match(hook, /tracklistRelease: releaseMbid/);
+});
+
+test('the main process carries the recording ids', () => {
+    const main = read('../../../main/features/core/lbbot/index.ts');
+    // The tracklist route names the recording `mbid`; a gap row names it `recordingMbid`.
+    assert.match(main, /const recordingMbid = str\(r\.mbid\);/);
+    assert.match(main, /recordingMbid: str\(r\.recordingMbid\),\n\s+state:/);
+});
+
+test('the tracklist query is keyed with the shape segment, so pre-ids entries are not hydrated', () => {
+    const hook = read('./hooks/use-lbbot.ts');
+    assert.match(hook, /queryKey: \['lbbot', 'tracklist', releaseMbid, 'rec'\]/);
 });

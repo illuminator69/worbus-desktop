@@ -23,6 +23,17 @@ test('with no identity the query is exactly the one before this round', () => {
         }),
         { album: 'Venus and Mars', artist: 'Wings', durationMs: '231000', title: 'Rock Show' },
     );
+    // Byte for byte: the same keys in the same order (the order is the query string's).
+    assert.deepEqual(
+        Object.keys(clipFindParams({ album: 'A', artist: 'B', durationMs: 1, title: 'T' })),
+        ['album', 'artist', 'durationMs', 'title'],
+    );
+    assert.equal(
+        new URLSearchParams(
+            clipFindParams({ album: 'A', artist: 'B', durationMs: 1000, title: 'T' }),
+        ).toString(),
+        'album=A&artist=B&durationMs=1000&title=T',
+    );
     // Missing fields stay the empty strings they were.
     assert.deepEqual(clipFindParams({ artist: '', title: '' } as never), {
         album: '',

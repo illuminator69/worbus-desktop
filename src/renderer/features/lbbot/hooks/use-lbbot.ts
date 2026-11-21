@@ -1970,7 +1970,9 @@ export const useLbBotTracklist = (releaseMbid: null | string) =>
             enabled: !!lbBot && !!releaseMbid,
             gcTime: Infinity,
             queryFn: () => lbBot!.albumTracklist(releaseMbid!),
-            queryKey: ['lbbot', 'tracklist', releaseMbid],
+            // 'rec': the rows carry the recording id (clips by identity). An entry persisted before that
+            // has none and is fresh for a week, so it must not hydrate into this key.
+            queryKey: ['lbbot', 'tracklist', releaseMbid, 'rec'],
             staleTime: staleUnlessAnswered(Infinity),
         }),
     );

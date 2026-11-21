@@ -1,22 +1,13 @@
-/**
- * The query `GET /lb/clip` is asked with. The first four are the find as it always was. The album's
- * and the track's MusicBrainz identity (clips by identity: `rgid`, the release group; `release`, the
- * release whose tracklist the app shows; `recording`; and `disc` and `position` as a tiebreak) ride
- * along only when they have a value, so an older app, or a row without ids, asks exactly what it always
- * asked. lb-bot ignores a malformed one, so nothing is checked here beyond "has a value".
- */
-export interface ClipFindArgs {
-    album?: string;
-    artist: string;
-    disc?: number;
-    durationMs?: number;
-    position?: number;
-    recording?: string;
-    release?: string;
-    rgid?: string;
-    title: string;
-}
+import type { ClipFindArgs } from '/@/shared/types/lbbot-types';
 
+/**
+ * The query `GET /lb/clip` is asked with: the find as it always was, plus the identity fields of
+ * `ClipFindArgs` only when they have a value, so an older app or a row without ids asks exactly what
+ * it always asked. lb-bot ignores a malformed one, so nothing is checked beyond "has a value".
+ *
+ * `request` already drops empty strings, so the string filters here are belt and braces; the numeric
+ * ones are the ones that matter (`String(0)` is '0', which `request` would send).
+ */
 const wholePositive = (value: unknown): value is number =>
     typeof value === 'number' && Number.isInteger(value) && value > 0;
 

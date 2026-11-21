@@ -1,4 +1,5 @@
 import type {
+    ClipFindArgs,
     LbBotAlbumCandidate,
     LbBotAlbumCoverSet,
     LbBotAlbumJob,
@@ -88,7 +89,7 @@ import { BrowserWindow, ipcMain, Notification } from 'electron';
 
 import { getHubConfig, hubAuth } from '../hub';
 import { albumSourcesParams } from './album-sources-params';
-import { type ClipFindArgs, clipFindParams } from './clip-find-params';
+import { clipFindParams } from './clip-find-params';
 import { indexArtistBody } from './index-artist-body';
 import {
     toArtistPopularity,
@@ -1645,7 +1646,7 @@ ipcMain.handle(
                 // The medium (B-066); the gaps box matches a missing track by disc and position.
                 const disc = num(r.disc);
                 // The recording id (lb-bot's `mbid` on this route; a clip find sends it).
-                const recordingMbid = str(r.mbid) || str(r.recordingMbid);
+                const recordingMbid = str(r.mbid);
                 return [
                     {
                         ...(disc > 0 ? { disc } : {}),

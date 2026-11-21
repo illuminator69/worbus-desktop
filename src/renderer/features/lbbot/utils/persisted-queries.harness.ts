@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { shouldPersistLbBotQuery } from './persisted-queries.ts';
+import { isLbBotNonAnswer, shouldPersistLbBotQuery } from './persisted-queries.ts';
 
 /**
  * A failed refetch must not drop the last good body from the next snapshot (the
@@ -33,4 +33,20 @@ test('an error with no data, or a pending query, does not persist', () => {
 test('the age window still applies, and unlisted kinds never persist', () => {
     assert.equal(shouldPersistLbBotQuery(q('overrides', 'error', {}, 40 * 86_400_000)), false);
     assert.equal(shouldPersistLbBotQuery(q('listening-recent', 'success', {})), false);
+});
+
+// Clips by identity: the tracklist key gained a shape segment ('rec'), so entries persisted before the
+// rows carried a recording id are not hydrated into it. The kind is still the second segment, so the
+// non-answer and persistence rules read it as before.
+test('the tracklist key with its shape segment is still read by kind', () => {
+    const key = ['lbbot', 'tracklist', 'rel-1', 'rec'];
+    assert.equal(isLbBotNonAnswer(key, { tracks: [] }), true);
+    assert.equal(isLbBotNonAnswer(key, { tracks: [{ title: 'T' }] }), false);
+    const query = (data: unknown) =>
+        ({
+            queryKey: key,
+            state: { data, dataUpdatedAt: Date.now() - 1000, status: 'success' },
+        }) as never;
+    assert.equal(shouldPersistLbBotQuery(query({ tracks: [{ title: 'T' }] })), true);
+    assert.equal(shouldPersistLbBotQuery(query({ tracks: [] })), false);
 });

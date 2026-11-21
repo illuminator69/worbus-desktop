@@ -228,6 +228,27 @@ export const LB_BOT_QUALITY_OPTIONS: { label: string; value: LbBotQuality }[] = 
 ];
 
 /**
+ * A clip find's arguments (clips by identity). The first four are the find as it always was; the album's
+ * and the track's MusicBrainz identity (`rgid`, the release group; `release`, the release whose tracklist
+ * the app shows; `recording`; `disc` and `position` as a tiebreak) ride along only when they have a value.
+ */
+export interface ClipFindArgs {
+    album?: string;
+    artist: string;
+    disc?: number;
+    durationMs?: number;
+    position?: number;
+    recording?: string;
+    release?: string;
+    rgid?: string;
+    title: string;
+}
+
+// Album override (I-022) types - LbBotAlbum* (from here), LbBotCover and
+// LbBotPreview* (further down): camelCase as lb-bot answers; nothing here is a
+// path. The lint keeps interfaces alphabetical, so they sit with their neighbours.
+
+/**
  * One MusicBrainz album search hit — the other half of reaching outside the
  * library.
  *
@@ -257,10 +278,6 @@ export interface LbBotAlbumCandidate {
     title: string;
     year: string;
 }
-
-// Album override (I-022) types - LbBotAlbum* (from here), LbBotCover and
-// LbBotPreview* (further down): camelCase as lb-bot answers; nothing here is a
-// path. The lint keeps interfaces alphabetical, so they sit with their neighbours.
 
 /** The answer to a cover-only change (synchronous). */
 export interface LbBotAlbumCoverSet {
@@ -373,6 +390,11 @@ export interface LbBotBrowse {
     artists: LbBotBrowseArtist[];
 }
 
+// There is deliberately no `year`: Deezer's chart and editorial rows carry
+// `record_type` and a position, and no release date at all. A field that is
+// structurally always empty would later read as a bug in the marking rather
+// than as an absence in the source.
+
 /**
  * One row of a Deezer browse feed — a chart or an editorial selection.
  *
@@ -400,11 +422,6 @@ export interface LbBotBrowseAlbum {
     rgid: string;
     title: string;
 }
-
-// There is deliberately no `year`: Deezer's chart and editorial rows carry
-// `record_type` and a position, and no release date at all. A field that is
-// structurally always empty would later read as a bug in the marking rather
-// than as an absence in the source.
 
 export interface LbBotBrowseArtist {
     /** Navidrome artist id, when owned. */

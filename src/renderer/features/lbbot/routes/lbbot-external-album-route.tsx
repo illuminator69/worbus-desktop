@@ -180,8 +180,9 @@ const LbBotExternalAlbumRoute = () => {
     // Find it shows here (and only here), so a persisted About without its links is asked again.
     const meta = useLbBotAlbumMeta(rgid, undefined, { findIt: true }).data;
 
-    // Clips (stage B): the page's track list in row order, as the rows ask for their clips. Memoized
-    // on what it is made of: a new list stops a playing clip (another edition's rows are other tracks).
+    // Clips (stage B): the page's track list in row order, as the rows ask for their clips. The list is
+    // named by `albumClipListKey`: only another album or edition resets the player, while the same rows
+    // arriving again (a refetch, ids filled in) are a new array under the same key and stop nothing.
     const clipArtist = request.releasesQuery.data?.artist || artistName;
     const clipAlbum = request.variant?.title || '';
     const tracklist = request.tracklistQuery.data?.tracks;
