@@ -404,6 +404,16 @@ export const gapStage = (input: GapInput): GapStage => {
 };
 
 /**
+ * B-533: the result row's count ("N of M in your library") is the count of the read that saw the
+ * tracks land, which lags lb-bot's own count after the fill, and a non-admin's box has no ledger
+ * row polling after it. So the box re-reads the gap once when the result row shows, per landing
+ * (`heldFrom`, the instant the hold runs from; `rereadFor` is the one already read for, 0 for
+ * none). A second fill in the same visit is a new landing and is read again.
+ */
+export const gapResultRereadDue = (stage: GapStage, heldFrom: number, rereadFor: number): boolean =>
+    stage.kind === 'done' && heldFrom > 0 && heldFrom !== rereadFor;
+
+/**
  * How long failed reads of the gap are retried before the box stops asking: PROTOCOL 15.2's
  * bounded patience on the clock (two minutes continuous). A failed read is not an answer, so the
  * box keeps what it had; after this it says lb-bot cannot be reached and asks again on a press,
