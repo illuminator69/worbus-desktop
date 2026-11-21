@@ -88,6 +88,7 @@ import { BrowserWindow, ipcMain, Notification } from 'electron';
 
 import { getHubConfig, hubAuth } from '../hub';
 import { albumSourcesParams } from './album-sources-params';
+import { type ClipFindArgs, clipFindParams } from './clip-find-params';
 import { indexArtistBody } from './index-artist-body';
 import {
     toArtistPopularity,
@@ -1643,12 +1644,15 @@ ipcMain.handle(
                 const durationSeconds = num(r.duration);
                 // The medium (B-066); the gaps box matches a missing track by disc and position.
                 const disc = num(r.disc);
+                // The recording id (lb-bot's `mbid` on this route; a clip find sends it).
+                const recordingMbid = str(r.mbid) || str(r.recordingMbid);
                 return [
                     {
                         ...(disc > 0 ? { disc } : {}),
                         ...(durationSeconds > 0 ? { durationSeconds } : {}),
                         position: num(r.position),
                         present: presenceKnown ? r.present === true : undefined,
+                        ...(recordingMbid ? { recordingMbid } : {}),
                         title: str(r.title),
                     },
                 ];
@@ -1665,22 +1669,8 @@ ipcMain.handle(
 // without the route, which the renderer reads as "no clips on this server" for the session.
 ipcMain.handle(
     'lbbot-clip-find',
-    async (
-        _event,
-        args: { album?: string; artist: string; durationMs?: number; title: string },
-    ): Promise<LbBotResult<LbBotClip>> => {
-        const durationMs =
-            typeof args.durationMs === 'number' && args.durationMs > 0
-                ? String(Math.round(args.durationMs))
-                : '';
-        const result = await request('GET', '/lb/clip', {
-            params: {
-                album: args.album ?? '',
-                artist: args.artist ?? '',
-                durationMs,
-                title: args.title ?? '',
-            },
-        });
+    async (_event, args: ClipFindArgs): Promise<LbBotResult<LbBotClip>> => {
+        const result = await request('GET', '/lb/clip', { params: clipFindParams(args) });
         if (!result.ok) return { ...result, data: null };
         const d = result.data ?? {};
         const found = d.found === true && !!str(d.id);
@@ -2382,6 +2372,8 @@ const toGapTrack = (row: unknown): LbBotGapTrack[] => {
             disc: num(r.disc),
             downloadError: str(r.downloadError),
             position: num(r.position),
+            // Clips by identity: the slot's recording id ('' from an older lb-bot).
+            recordingMbid: str(r.recordingMbid),
             state: (str(r.state) || 'missing') as LbBotGapTrackState,
             title: str(r.title),
         },

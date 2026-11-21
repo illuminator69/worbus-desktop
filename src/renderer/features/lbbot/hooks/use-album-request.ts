@@ -328,6 +328,8 @@ export const useAlbumRequest = ({
         },
         starting,
         tracklistQuery,
+        // The release the tracklist above was read for (clips by identity).
+        tracklistRelease: releaseMbid,
         variant,
         variantIndex,
         variants,

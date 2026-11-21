@@ -54,6 +54,8 @@ import type { LbBotAttentionAlbum, LbBotAttentionFolder } from '/@/shared/utils/
 
 import { ipcRenderer } from 'electron';
 
+import type { ClipFindArgs } from '../main/features/core/lbbot/clip-find-params';
+
 /**
  * Renderer-facing bridge for lb-bot's library-gap intelligence. The main process
  * does the HTTP (always through the navi-connect hub) and normalizes lb-bot's
@@ -220,12 +222,8 @@ const albumTracklist = (releaseMbid: string, albumIds?: string[]): Promise<LbBot
     ipcRenderer.invoke('lbbot-album-tracklist', { albumIds, releaseMbid });
 
 /** Clips (stage B): is there a 30-second clip of this track. A 404 is an lb-bot without the route. */
-const clipFind = (args: {
-    album?: string;
-    artist: string;
-    durationMs?: number;
-    title: string;
-}): Promise<LbBotResult<LbBotClip>> => ipcRenderer.invoke('lbbot-clip-find', args);
+const clipFind = (args: ClipFindArgs): Promise<LbBotResult<LbBotClip>> =>
+    ipcRenderer.invoke('lbbot-clip-find', args);
 
 /** The clip's bytes for a find's `id`, fetched by the main process (the bearer stays there). */
 const clipAudio = (id: string): Promise<LbBotClipAudio> =>

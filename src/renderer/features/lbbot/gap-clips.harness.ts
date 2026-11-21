@@ -334,3 +334,96 @@ test('the_chevron_ends_the_controls_group', () => {
     );
     assert.equal(items[items.length - 1], chevron, 'the chevron is the last item');
 });
+
+// ---------------------------------------------------------------------------
+// Clips by identity (D1): the find carries the album's and the track's MusicBrainz identity.
+// ---------------------------------------------------------------------------
+
+const idSlot = (
+    position: number,
+    recordingMbid: string,
+    disc = 1,
+    state: LbBotGapTrackState = 'missing',
+) => ({ ...slot(position, state, disc), recordingMbid });
+
+const identGap = (tracks: ReturnType<typeof idSlot>[]) => ({
+    ...gapOf(tracks),
+    canonicalMbid: 'rel-canon',
+    rgid: 'rg-gap',
+});
+
+test('identity: rgid and release from the gap answer, recording, disc and position from the row', () => {
+    const gap = identGap([idSlot(2, 'rec-2'), idSlot(1, 'rec-d2-1', 2)]);
+    assert.deepEqual(gapClipTracks(gap, []), [
+        {
+            album: 'Drukqs',
+            artist: 'Aphex Twin',
+            disc: 1,
+            durationMs: 0,
+            position: 2,
+            recording: 'rec-2',
+            release: 'rel-canon',
+            rgid: 'rg-gap',
+            title: 'T1-2',
+        },
+        {
+            album: 'Drukqs',
+            artist: 'Aphex Twin',
+            disc: 2,
+            durationMs: 0,
+            position: 1,
+            recording: 'rec-d2-1',
+            release: 'rel-canon',
+            rgid: 'rg-gap',
+            title: 'T2-1',
+        },
+    ]);
+});
+
+test("identity: an older lb-bot's answer (no rgid, canonicalMbid or recordingMbid) makes today's tracks", () => {
+    // The main process turns a missing field into '' (and a missing disc into 0).
+    const old = {
+        ...gapOf([{ ...slot(2, 'missing', 0), recordingMbid: '' }]),
+        canonicalMbid: '',
+        rgid: '',
+    };
+    assert.deepEqual(gapClipTracks(old, []), [
+        { album: 'Drukqs', artist: 'Aphex Twin', durationMs: 0, title: 'T0-2' },
+    ]);
+    // Fixtures that never had the fields at all.
+    assert.deepEqual(gapClipTracks(gapOf([slot(2, 'missing', 0)]), []), [
+        { album: 'Drukqs', artist: 'Aphex Twin', durationMs: 0, title: 'T0-2' },
+    ]);
+    // A disc and a position alone are a tiebreak for an identity, not an identity: none is sent.
+    assert.deepEqual(gapClipTracks(gapOf([slot(2, 'missing', 1)]), []), [
+        { album: 'Drukqs', artist: 'Aphex Twin', durationMs: 0, title: 'T1-2' },
+    ]);
+});
+
+test("identity filled in a moment later changes the tracks in place, never the rows or the list's name", () => {
+    const bare = gapOf([slot(2, 'missing'), slot(3, 'missing')]);
+    const first = gapClipList(GAP_CLIPS_EMPTY, bare, []);
+    const next = gapClipList(first, identGap([idSlot(2, 'rec-2'), idSlot(3, 'rec-3')]), []);
+    assert.notEqual(next, first);
+    // Same rows: the row keys do not take the identity (the row a playing clip is on keeps its place).
+    assert.deepEqual(next.keys, first.keys);
+    assert.equal(
+        clipListIdentity('group-1', first.tracks),
+        clipListIdentity('group-1', next.tracks),
+    );
+    assert.deepEqual(
+        next.tracks.map((t) => t?.recording),
+        ['rec-2', 'rec-3'],
+    );
+    // And once it has the identity the next poll changes nothing.
+    const again = gapClipList(next, identGap([idSlot(2, 'rec-2'), idSlot(3, 'rec-3')]), []);
+    assert.equal(again, next);
+});
+
+test('identity: a playing clip is not stopped by the identity arriving', () => {
+    const first = gapClipList(GAP_CLIPS_EMPTY, gapOf([slot(2, 'missing')]), []);
+    const next = gapClipList(first, identGap([idSlot(2, 'rec-2')]), []);
+    const playing: Pick<ClipState, 'phase' | 'row'> = { phase: 'playing', row: 0 };
+    assert.equal(gapClipStops(playing, first.tracks), false);
+    assert.equal(gapClipStops(playing, next.tracks), false);
+});

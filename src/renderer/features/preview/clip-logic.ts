@@ -62,6 +62,38 @@ export const durationMsOf = (track: { durationSeconds?: number }): number | unde
 };
 
 /**
+ * Clips by identity: what a find sends of the album's and the track's MusicBrainz identity. Every field
+ * is optional and an unknown one is absent, never '' or 0 (the main process sends a param only when
+ * it has a value, and lb-bot ignores a malformed one). The disc and the position are lb-bot's
+ * tiebreak between two tracks of one album, so they go only along with an id; alone they would make
+ * an older lb-bot's find differ from the one it always got.
+ */
+export interface ClipIdentity {
+    disc?: number;
+    position?: number;
+    /** The track's recording MBID. */
+    recording?: string;
+    /** The release whose tracklist the page shows. */
+    release?: string;
+    /** The release group. */
+    rgid?: string;
+}
+
+const positive = (value: number | undefined): value is number =>
+    typeof value === 'number' && Number.isInteger(value) && value > 0;
+
+export const clipIdentity = (input: ClipIdentity): ClipIdentity => {
+    const hasId = !!(input.rgid || input.release || input.recording);
+    return {
+        ...(input.rgid ? { rgid: input.rgid } : {}),
+        ...(input.release ? { release: input.release } : {}),
+        ...(input.recording ? { recording: input.recording } : {}),
+        ...(hasId && positive(input.disc) ? { disc: input.disc } : {}),
+        ...(hasId && positive(input.position) ? { position: input.position } : {}),
+    };
+};
+
+/**
  * Ruling 8: a clip whose decoded length is under 80 % of the find's `seconds` (lb-bot says 30) arrived
  * in part - a truncated MP3 plays its first second and ends cleanly. Checked on every clip: the hub's
  * Content-Length is that of the body it buffered, so it cannot show a cut before the hub. An unknown

@@ -843,6 +843,9 @@ export interface LbBotGapTrack {
     disc: number;
     downloadError: string;
     position: number;
+    /** The slot's recording MBID (clips by identity): '' when lb-bot gives none, which is also what an
+     *  older lb-bot's missing field decodes to. Optional so a fixture without it still types. */
+    recordingMbid?: string;
     state: LbBotGapTrackState;
     title: string;
 }
@@ -1523,6 +1526,9 @@ export interface LbBotTrack {
     position: number;
     /** Undefined when presence is unknown (the library holds none of this album). */
     present?: boolean;
+    /** The track's recording MBID (lb-bot's `mbid` on this route); absent when it gives none. Sent with
+     *  a clip find so lb-bot can find the clip by identity. */
+    recordingMbid?: string;
     title: string;
 }
 

@@ -22,6 +22,8 @@ import {
     CLIP_IDLE,
     type ClipEvent,
     clipGain,
+    clipIdentity,
+    type ClipIdentity,
     clipListIdentity,
     clipOffered,
     clipOutcome,
@@ -61,7 +63,7 @@ const lbBot = isElectron() ? window.api?.lbBot : null;
 /** Ruling 5: the longest a clip waits for the main player's fade to finish. */
 const ENGINE_PAUSE_CAP_MS = 500;
 
-export interface ClipTrack {
+export interface ClipTrack extends ClipIdentity {
     album: string;
     artist: string;
     durationMs?: number;
@@ -270,6 +272,7 @@ const useClipController = (
                 album: track.album,
                 artist: track.artist,
                 durationMs: track.durationMs,
+                ...clipIdentity(track),
                 title: track.title,
             })
             .catch(failedFind);

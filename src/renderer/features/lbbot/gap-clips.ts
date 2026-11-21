@@ -3,6 +3,7 @@ import type { LbBotGap, LbBotGapTrack, LbBotTrack } from '/@/shared/types/lbbot-
 import type { ClipState } from '../preview/clip-logic.ts';
 import type { ClipTrack } from '../preview/use-clip-player.ts';
 
+import { clipIdentity } from '../preview/clip-logic.ts';
 import { gapTracksToFetch } from './gap-stage.ts';
 
 /**
@@ -26,7 +27,8 @@ export interface GapClipList {
 }
 
 /** What the box reads of the gap record: its missing list, its album and its artist. */
-type GapForClips = Pick<LbBotGap, 'album' | 'artist' | 'stalledPlacement' | 'status' | 'tracks'>;
+type GapForClips = Partial<Pick<LbBotGap, 'canonicalMbid' | 'rgid'>> &
+    Pick<LbBotGap, 'album' | 'artist' | 'stalledPlacement' | 'status' | 'tracks'>;
 
 export const GAP_CLIPS_EMPTY: GapClipList = { keys: [], tracks: [] };
 
@@ -66,6 +68,15 @@ export const gapClipTracks = (
             album: gap.album,
             artist: gap.artist,
             durationMs: msOf(row),
+            // Clips by identity: the gap answer's release group and canonical release, the slot's own
+            // recording id, disc and position ('' / 0 from an older lb-bot: then none is sent).
+            ...clipIdentity({
+                disc: track.disc,
+                position: track.position,
+                recording: track.recordingMbid,
+                release: gap.canonicalMbid,
+                rgid: gap.rgid,
+            }),
             title: track.title,
         };
     });
@@ -78,7 +89,13 @@ const sameTrack = (a: ClipTrack | null, b: ClipTrack | null): boolean =>
         a.album === b.album &&
         a.artist === b.artist &&
         a.durationMs === b.durationMs &&
-        a.title === b.title);
+        a.title === b.title &&
+        // The identity arriving (or changing) replaces the track in place; it never joins a row's key.
+        a.rgid === b.rgid &&
+        a.release === b.release &&
+        a.recording === b.recording &&
+        a.disc === b.disc &&
+        a.position === b.position);
 
 /**
  * The list the clip player holds, after a read of the gap (`gap` null: no record, the list kept).

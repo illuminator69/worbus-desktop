@@ -8,6 +8,7 @@ import {
     albumPageState,
     wishlistControl,
 } from '/@/renderer/features/discography/album-page-state';
+import { albumClipListKey, albumClipTracks } from '/@/renderer/features/lbbot/album-clips';
 import { AlbumRequestBox } from '/@/renderer/features/lbbot/components/album-request-box';
 import { NotOwnedAlbum } from '/@/renderer/features/lbbot/components/not-owned-album';
 import ghostStyles from '/@/renderer/features/lbbot/components/not-owned-album.module.css';
@@ -27,7 +28,6 @@ import {
     useWishlistWho,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { Fold } from '/@/renderer/features/motion/fold';
-import { durationMsOf } from '/@/renderer/features/preview/clip-logic';
 import { PlayClipsButton } from '/@/renderer/features/preview/components/preview-button';
 import { ClipPlayerProvider, type ClipTrack } from '/@/renderer/features/preview/use-clip-player';
 import { ForkDetailPage } from '/@/renderer/features/shared/components/fork-detail-page';
@@ -185,16 +185,17 @@ const LbBotExternalAlbumRoute = () => {
     const clipArtist = request.releasesQuery.data?.artist || artistName;
     const clipAlbum = request.variant?.title || '';
     const tracklist = request.tracklistQuery.data?.tracks;
+    // Clips by identity: the release is the one the tracklist above was read for (the picked edition's).
+    const clipRelease = request.tracklistRelease || '';
     const clipTracks = useMemo<ClipTrack[]>(
         () =>
-            (tracklist ?? []).map((track) => ({
-                album: clipAlbum,
-                artist: clipArtist,
-                durationMs: durationMsOf(track),
-                title: track.title,
-            })),
-        [tracklist, clipAlbum, clipArtist],
+            albumClipTracks(
+                { album: clipAlbum, artist: clipArtist, release: clipRelease, rgid },
+                tracklist,
+            ),
+        [tracklist, clipAlbum, clipArtist, clipRelease, rgid],
     );
+    const clipListKey = albumClipListKey(rgid, clipRelease);
 
     if (state === 'redirect' && ownedAlbumId) {
         return (
@@ -227,7 +228,7 @@ const LbBotExternalAlbumRoute = () => {
     const searching = request.sources.state === 'waiting';
 
     return (
-        <ClipPlayerProvider tracks={clipTracks}>
+        <ClipPlayerProvider listKey={clipListKey} tracks={clipTracks}>
             <ForkDetailPage
                 headerChildren={
                     <Stack gap="sm">

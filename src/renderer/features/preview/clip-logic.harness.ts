@@ -700,3 +700,30 @@ test("clipGain: the store volume as a linear gain, and the app's mute as the mai
     assert.deepEqual(clipGain({ muted: false, volume: 140 }), { muted: false, volume: 1 });
     assert.deepEqual(clipGain({ muted: false, volume: Number.NaN }), { muted: false, volume: 0 });
 });
+
+test('clipIdentity keeps only the fields that have a value', async () => {
+    const { clipIdentity } = await import('./clip-logic.ts');
+    assert.deepEqual(clipIdentity({}), {});
+    assert.deepEqual(
+        clipIdentity({ disc: 0, position: 0, recording: '', release: '', rgid: '' }),
+        {},
+    );
+    assert.deepEqual(
+        clipIdentity({ disc: 2, position: 5, recording: 'r', release: 'e', rgid: 'g' }),
+        {
+            disc: 2,
+            position: 5,
+            recording: 'r',
+            release: 'e',
+            rgid: 'g',
+        },
+    );
+    assert.deepEqual(clipIdentity({ disc: -1, position: 1.5, rgid: 'g' }), { rgid: 'g' });
+    // The place is a tiebreak for an identity: with no id of any kind it is not sent.
+    assert.deepEqual(clipIdentity({ disc: 1, position: 2 }), {});
+    assert.deepEqual(clipIdentity({ disc: 1, position: 2, recording: 'r' }), {
+        disc: 1,
+        position: 2,
+        recording: 'r',
+    });
+});
