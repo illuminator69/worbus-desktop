@@ -20,6 +20,7 @@ import {
 } from '/@/renderer/features/lbbot/stores/fresh-filters.store';
 import { externalAlbumPath } from '/@/renderer/features/lbbot/utils/external-paths';
 import {
+    freshCoverUrl,
     freshScopeInEffect,
     freshShelf,
     freshShelfReason,
@@ -107,7 +108,7 @@ export const FreshRow = ({ title }: { title: string }) => {
                                 </span>
                             }
                             badgePlacement="top-start"
-                            imageUrl={release.coverUrl}
+                            imageUrl={freshCoverUrl(release)}
                             isStale={switching}
                             isUnowned={!release.releaseOwned}
                             itemType={LibraryItem.ALBUM}

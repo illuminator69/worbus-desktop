@@ -24,6 +24,7 @@ import {
     FRESH_SCOPE_WORDS,
     FRESH_TYPE_WORDS,
     freshBuckets,
+    freshCoverUrl,
     freshScopeInEffect,
     freshTileTarget,
 } from '/@/renderer/features/lbbot/utils/fresh-order';
@@ -130,7 +131,7 @@ const FreshTile = ({ release }: { release: LbBotFreshRelease }) => {
             // Straight from the Cover Art Archive, never through anything that would
             // attach this user's Navidrome or reverse-proxy headers to a third-party
             // request. ItemImage shows the album placeholder where there is none.
-            imageUrl={release.coverUrl || null}
+            imageUrl={freshCoverUrl(release)}
             isBusy={artistLink.isPending(artistRow)}
             isUnowned={!release.releaseOwned}
             itemType={LibraryItem.ALBUM}

@@ -701,6 +701,9 @@ export interface LbBotFreshRelease {
     /** Public Cover Art Archive URL. Fetched straight from the Archive — never
      *  through anything carrying Navidrome or reverse-proxy credentials. */
     coverUrl: string;
+    /** Absent: lb-bot did not say (older lb-bot or a cached body). False: the release has no
+     *  Cover Art Archive art, so ask for none. */
+    hasCover?: boolean;
     /** Navidrome album id, when `releaseOwned`. The handle for the real album
      *  page — a tile that says "In library" must not open a download page, and
      *  the virtual page's own redirect cannot cover an album lb-bot filled
@@ -929,6 +932,9 @@ export interface LbBotListenBrainzChartAlbum {
     artist: string;
     artistMbids: string[];
     coverUrl: string;
+    /** Absent: lb-bot did not say (older lb-bot or a cached body). False: the release has no
+     *  Cover Art Archive art, so ask for none. */
+    hasCover?: boolean;
     plays: number;
     /** Navidrome album id, when the library holds the release group; may be empty on an owned row. */
     releaseAlbumId: string;

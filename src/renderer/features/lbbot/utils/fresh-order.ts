@@ -30,6 +30,8 @@ interface FreshOrderRow {
     artist: string;
     artistOwned: boolean;
     artistPlays?: number;
+    /** Absent: lb-bot did not say (an older lb-bot or a cached body). False: no art. */
+    hasCover?: boolean;
     releaseDate: string;
     releaseName: string;
     type?: string;
@@ -184,13 +186,26 @@ export const freshBuckets = <T extends FreshOrderRow>(
     });
 };
 
-/** The Fresh shelf: the page's rows in the page's order, the first `size` of them. */
+/**
+ * The cover URL of a Fresh or chart row: none when lb-bot says the release has no Cover Art
+ * Archive art (no request, the placeholder at once) or sent no URL; the URL otherwise, so an
+ * older lb-bot's body (no `hasCover`) keeps every cover it had.
+ */
+export const freshCoverUrl = (row: { coverUrl: string; hasCover?: boolean }): null | string =>
+    row.hasCover === false || !row.coverUrl ? null : row.coverUrl;
+
+/**
+ * The Fresh shelf: the page's rows in the page's order, the first `size` of them that have art
+ * (`hasCover !== false`). When no row has art the shelf is the page's first `size` rows, so the
+ * Home row never vanishes because nothing has art. The page itself still lists every release.
+ */
 export const freshShelf = <T extends FreshOrderRow>(
     rows: readonly T[] | undefined,
     filters: FreshFilters,
     now: number,
     size: number = FRESH_SHELF_SIZE,
-): T[] =>
-    freshBuckets(rows, filters, now)
-        .flatMap((bucket) => bucket.releases)
-        .slice(0, size);
+): T[] => {
+    const ordered = freshBuckets(rows, filters, now).flatMap((bucket) => bucket.releases);
+    const withArt = ordered.filter((release) => release.hasCover !== false);
+    return (withArt.length > 0 ? withArt : ordered).slice(0, size);
+};

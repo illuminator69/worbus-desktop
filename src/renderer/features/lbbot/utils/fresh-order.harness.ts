@@ -7,6 +7,7 @@ import {
     FRESH_SHELF_SIZE,
     FRESH_TYPE_WORDS,
     freshBuckets,
+    freshCoverUrl,
     freshScopeInEffect,
     freshShelf,
     freshShelfReason,
@@ -33,6 +34,7 @@ interface Row {
     artist: string;
     artistOwned: boolean;
     artistPlays?: number;
+    hasCover?: boolean;
     releaseDate: string;
     releaseName: string;
     type: string;
@@ -362,4 +364,63 @@ test('thePageAndTheShelfReadTheSameFunctionsAndTheSameQuery', () => {
     assert.match(shelf, /isPlaceholderData/);
     assert.match(shelf, /switching && !available \? undefined : query\.data/);
     assert.match(shelf, /isStale=\{switching\}/);
+});
+
+// The cover fix (2026-11-21): lb-bot says which releases have Cover Art Archive art (`hasCover`).
+test('freshCoverUrl: no art is no URL, unknown keeps the URL', () => {
+    assert.equal(freshCoverUrl({ coverUrl: 'u', hasCover: false }), null);
+    assert.equal(freshCoverUrl({ coverUrl: 'u' }), 'u');
+    assert.equal(freshCoverUrl({ coverUrl: 'u', hasCover: true }), 'u');
+    assert.equal(freshCoverUrl({ coverUrl: '', hasCover: true }), null);
+    assert.equal(freshCoverUrl({ coverUrl: '' }), null);
+});
+
+test('freshShelf: skips releases without art, keeping the page order', () => {
+    const rows = [
+        row('Aa', '2026-10-28'),
+        row('Bb', '2026-10-27', { hasCover: false }),
+        row('Cc', '2026-10-26', { hasCover: true }),
+        row('Dd', '2026-10-25'),
+    ];
+    const filters = { scope: 'all', sort: 'newest', type: 'all' } as const;
+    assert.deepEqual(
+        freshShelf(rows, filters, NOW, 2).map((r) => r.artist),
+        ['Aa', 'Cc'],
+    );
+    // The page still lists every release.
+    assert.equal(freshBuckets(rows, filters, NOW).flatMap((b) => b.releases).length, 4);
+});
+
+test('freshShelf: unknown art is kept', () => {
+    const rows = [row('Aa', '2026-10-28'), row('Bb', '2026-10-27'), row('Cc', '2026-10-26')];
+    const filters = { scope: 'all', sort: 'newest', type: 'all' } as const;
+    assert.deepEqual(
+        freshShelf(rows, filters, NOW, 2).map((r) => r.artist),
+        ['Aa', 'Bb'],
+    );
+});
+
+test("freshShelf: when no row has art, the shelf is the page's first rows", () => {
+    const rows = [
+        row('Aa', '2026-10-28', { hasCover: false }),
+        row('Bb', '2026-10-27', { hasCover: false }),
+        row('Cc', '2026-10-26', { hasCover: false }),
+    ];
+    const filters = { scope: 'all', sort: 'newest', type: 'all' } as const;
+    assert.deepEqual(
+        freshShelf(rows, filters, NOW, 2).map((r) => r.artist),
+        ['Aa', 'Bb'],
+    );
+});
+
+test('the Fresh page, the Fresh shelf and the chart tile ask freshCoverUrl for their cover', () => {
+    for (const path of [
+        '../routes/lbbot-fresh-route.tsx',
+        '../../discover/components/fresh-row.tsx',
+        '../../discover/components/listenbrainz-reads-rows.tsx',
+    ]) {
+        const src = read(path);
+        assert.match(src, /imageUrl=\{freshCoverUrl\((release|album)\)\}/, path);
+        assert.doesNotMatch(src, /imageUrl=\{(release|album)\.coverUrl/, path);
+    }
 });

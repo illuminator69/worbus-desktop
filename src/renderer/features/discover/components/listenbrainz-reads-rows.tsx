@@ -22,6 +22,7 @@ import {
     artistLinkPath,
     externalAlbumPathFor,
 } from '/@/renderer/features/lbbot/utils/external-paths';
+import { freshCoverUrl } from '/@/renderer/features/lbbot/utils/fresh-order';
 import { useLibraryContextMenu } from '/@/renderer/features/shared/hooks/use-library-context-menu';
 import { AppRoute } from '/@/renderer/router/routes';
 import { LibraryItem } from '/@/shared/types/domain-types';
@@ -62,7 +63,7 @@ export const LbChartsRow = ({ title }: { title: string }) => {
                                 />
                             )
                         }
-                        imageUrl={album.coverUrl}
+                        imageUrl={freshCoverUrl(album)}
                         isUnowned={!album.releaseOwned}
                         itemType={LibraryItem.ALBUM}
                         onClick={() =>
@@ -165,7 +166,7 @@ export const WeeklyMissingRow = ({ title }: { title: string }) => {
                                 />
                             }
                             caption={album.playlists.map(iso).join(', ') || undefined}
-                            imageUrl={album.coverUrl}
+                            imageUrl={freshCoverUrl(album)}
                             isUnowned
                             itemType={LibraryItem.ALBUM}
                             onClick={() => navigate(albumPage)}
