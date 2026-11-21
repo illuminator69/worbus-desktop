@@ -118,6 +118,8 @@ test('the main process carries the recording ids', () => {
     const main = read('../../../main/features/core/lbbot/index.ts');
     // The tracklist route names the recording `mbid`; a gap row names it `recordingMbid`.
     assert.match(main, /const recordingMbid = str\(r\.mbid\);/);
+    // ...and the id is what lands on the tracklist row (left off when lb-bot gives none).
+    assert.match(main, /\.\.\.\(recordingMbid \? \{ recordingMbid \} : \{\}\),/);
     assert.match(main, /recordingMbid: str\(r\.recordingMbid\),\n\s+state:/);
 });
 
