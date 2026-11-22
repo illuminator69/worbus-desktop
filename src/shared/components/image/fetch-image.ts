@@ -181,11 +181,13 @@ const ask = async (
         /** Review 2: an empty 200 that arrived after the caller aborted, and when it was sent. */
         onLateEmpty?: (sentAt: number) => void;
         onLateFailure?: () => void;
+        /** Re-review 2: a transient answer (or none: a network error) after the caller aborted. */
+        onLateTransient?: () => void;
         /** M3: the request is being sent now. */
         onSend?: () => void;
     } = {},
 ): Promise<Answer> => {
-    const { onLate, onLateEmpty, onLateFailure, onSend } = hooks;
+    const { onLate, onLateEmpty, onLateFailure, onLateTransient, onSend } = hooks;
     let sentAt = 0;
     const origin = new URL(request.url).origin;
     // A re-ask waits for the server's re-ask lane first, then for one of its slots.
@@ -236,15 +238,18 @@ const ask = async (
     // Review L3: an image that arrives after the caller stopped waiting is handed on, not dropped;
     // cover verify M1: so is a definite failure (a tile that scrolled away within the ~1.6 s of a
     // missing thumbnail's redirects would otherwise ask again on its next visit).
-    if (onLate || onLateEmpty || onLateFailure) {
+    if (onLate || onLateEmpty || onLateFailure || onLateTransient) {
         void sent.then(
             (answer) => {
                 if (!signal.aborted) return;
                 if (isImage(answer)) onLate?.(answer.blob!);
                 else if (isDefinite(answer)) onLateFailure?.();
                 else if (answer.ok && !answer.blob?.size) onLateEmpty?.(sentAt);
+                else onLateTransient?.();
             },
-            () => {},
+            () => {
+                if (signal.aborted) onLateTransient?.();
+            },
         );
     }
     return Promise.race([sent, whenAborted(signal)]);
@@ -264,6 +269,12 @@ type FetchOptions = {
     /** Review L3: an image that arrived after the caller aborted (the request ran on). */
     onLateImage?: (blob: Blob) => void;
     reaskTimeoutMs?: number;
+    /**
+     * Re-review 4: whether this cover was forgotten since the call began (`forgottenSince`). Its
+     * answers are then the old cover's, and write no progress. Per key: another cover's forget
+     * does not touch this one's schedule.
+     */
+    stale?: () => boolean;
 };
 type ImageRequestLike = { credentials?: RequestCredentials; headers?: HeadersInit; url: string };
 
@@ -275,10 +286,11 @@ type ImageRequestLike = { credentials?: RequestCredentials; headers?: HeadersIni
  * cover's budget from its first ask). Bounded: an entry past its window is dropped when the map
  * grows past `MAX_SCHEDULES`.
  */
+type Landed = 'definite' | 'empty' | 'image' | 'transient';
 type Progress = {
     asks: number;
     /** Review 3: what an ask answered after its caller left (`wake` tells a run waiting for it). */
-    landed?: 'definite' | 'empty' | 'image';
+    landed?: Landed;
     lastAskAt: number;
     until: number;
     wake?: () => void;
@@ -292,18 +304,11 @@ const running = new Map<
 >();
 
 /**
- * Review 1: forgets seen so far. A run started before a forget writes no new progress (its answers
- * are the old cover's); a forget is rare (a cover changed from inside the app), so the count is global.
- */
-let forgets = 0;
-
-/**
  * Review 1 (B-428): the covers of these keys changed. Their schedules' progress goes, and a running
  * schedule is left to its current callers: a new caller starts its own (with its own `init`, so
  * B-428's revalidating `no-cache`), asked at once.
  */
 export const forgetSchedules = (match: (key: string) => boolean) => {
-    forgets += 1;
     for (const key of [...schedules.keys()]) if (match(key)) schedules.delete(key);
     for (const key of [...running.keys()]) if (match(key)) running.delete(key);
 };
@@ -372,7 +377,6 @@ const runSchedule = async (
     const { signal: callerSignal, ...rest } = init;
     const coverEndpoint = isSubsonicCover(request.url);
     // M3: a schedule a caller left, resumed within its window.
-    const forgetsAtStart = forgets;
     let progress = key ? schedules.get(key) : undefined;
     if (progress && progress.until <= Date.now()) {
         schedules.delete(key!);
@@ -381,12 +385,14 @@ const runSchedule = async (
     const end = () => {
         if (key && schedules.get(key) === progress) schedules.delete(key);
     };
-    const landed = (what: 'definite' | 'empty' | 'image', asked: number) => {
+    const landed = (what: Landed, asked: number) => {
         if (!progress) return;
-        // An empty answer counts only for the latest ask (an image or a failure always does).
-        if (what === 'empty' && progress.asks !== asked + 1) return;
+        // An empty or transient answer counts only for the latest ask (an image or a definite
+        // failure always does, and ends the schedule).
+        const final = what === 'image' || what === 'definite';
+        if (!final && progress.asks !== asked + 1) return;
         progress.landed = what;
-        if (what !== 'empty') end();
+        if (final) end();
         progress.wake?.();
     };
     // Review M1: the cover's budget, from its first ask; lane and slot waiting count in it.
@@ -396,6 +402,20 @@ const runSchedule = async (
         progress ? progress.until - Date.now() : budgetMs,
     );
     const signal = callerSignal ? AbortSignal.any([callerSignal, budget.signal]) : budget.signal;
+    /**
+     * A resume's wait (review 3, re-review 1): until `until`, or until a late answer of the kind in
+     * `stops` lands for this schedule (an image the left row's ask brought, say).
+     */
+    const waitFor = async (p: Progress, until: number, stops: readonly Landed[]) => {
+        while (!(p.landed && stops.includes(p.landed))) {
+            const left = until - Date.now();
+            if (left <= 0) return;
+            await Promise.race([
+                sleep(left, signal),
+                new Promise<void>((resolve) => (p.wake = resolve)),
+            ]);
+        }
+    };
     // M1: whether the last answer was an empty 200 (the cover's budget ending then is `exhausted`).
     let lastEmpty = !!progress;
     let attempt = progress?.asks ?? 0;
@@ -407,23 +427,31 @@ const runSchedule = async (
                 // Its last ask went out before its caller left. Review 3: its answer may still be
                 // the image; wait for it (at most a re-ask's timeout from its send), never a 10th ask.
                 const spent = progress;
-                const wait = spent.lastAskAt + reaskTimeoutMs - Date.now();
-                if (wait > 0 && !spent.landed) {
-                    await Promise.race([
-                        sleep(wait, signal),
-                        new Promise<void>((resolve) => (spent.wake = resolve)),
-                    ]);
-                }
+                await waitFor(spent, spent.lastAskAt + reaskTimeoutMs, [
+                    'definite',
+                    'empty',
+                    'image',
+                    'transient',
+                ]);
                 end();
                 // The image is in memory by now (`loadCachedImage` takes it): nothing to remember.
                 if (spent.landed === 'image')
                     throw new ImageFetchError('The image arrived after its row left', 'transient');
                 if (spent.landed === 'definite')
                     throw new ImageFetchError('The last ask failed after its row left', 'definite');
+                // Re-review 2: a 5xx, 429, timeout or network error last is not "ran out".
+                if (spent.landed === 'transient')
+                    throw new ImageFetchError('The last ask failed for now', 'transient');
                 throw new ImageFetchError(`No image after ${attempt} asks (empty)`, 'exhausted');
             }
-            const wait = progress.lastAskAt + delays[attempt - 1] - Date.now();
-            if (wait > 0) await sleep(wait, signal);
+            // Re-review 1: the left row's ask may still bring the image (or a final failure) while
+            // this one waits for its next ask; it ends the wait, as on the spent path.
+            const resumed = progress;
+            await waitFor(resumed, resumed.lastAskAt + delays[attempt - 1], ['definite', 'image']);
+            if (resumed.landed === 'image')
+                throw new ImageFetchError('The image arrived after its row left', 'transient');
+            if (resumed.landed === 'definite')
+                throw new ImageFetchError('An ask failed after its row left', 'definite');
         }
         for (; ; attempt += 1) {
             const asked = attempt;
@@ -437,15 +465,15 @@ const runSchedule = async (
                     // Review 3: a late image or definite failure ends this run's schedule, so a
                     // cover later evicted is asked afresh (not resumed as spent).
                     onLate: (blob) => {
+                        options.onLateImage?.(blob); // kept first, then a waiting run is woken
                         landed('image', asked);
-                        options.onLateImage?.(blob);
                     },
                     // Review 2: an empty first answer that lands after its row left still starts
                     // the count, so the remount after it waits instead of asking afresh.
                     onLateEmpty: key
                         ? (at) => {
                               if (progress) return landed('empty', asked);
-                              if (schedules.has(key) || forgets !== forgetsAtStart) return;
+                              if (schedules.has(key) || options.stale?.()) return;
                               keepProgress(key, {
                                   asks: asked + 1,
                                   lastAskAt: at,
@@ -454,9 +482,10 @@ const runSchedule = async (
                           }
                         : undefined,
                     onLateFailure: () => {
-                        landed('definite', asked);
                         options.onLateFailure?.();
+                        landed('definite', asked);
                     },
+                    onLateTransient: () => landed('transient', asked),
                     onSend: () => {
                         sentAt = Date.now();
                         if (!progress) return;
@@ -486,7 +515,7 @@ const runSchedule = async (
             lastEmpty = answer.ok;
             // M3: the first empty answer starts the schedule's progress (a 5xx alone does not, so
             // it is asked at once on the next mount, as before).
-            if (key && answer.ok && !progress && forgets === forgetsAtStart) {
+            if (key && answer.ok && !progress && !options.stale?.()) {
                 progress = { asks: attempt + 1, lastAskAt: sentAt, until: sentAt + budgetMs };
                 keepProgress(key, progress);
             }

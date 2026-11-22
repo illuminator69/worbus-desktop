@@ -369,6 +369,8 @@ export const loadCachedImage = async (
                 const url = cache.put(key, late, { since });
                 if (url) cache.release(url);
             },
+            // Re-review 4: forgotten since this fetch began (per key, like `put`'s `since`).
+            stale: () => cache.forgottenSince(key, since),
         });
     } catch (error) {
         // Review 3: the image arrived meanwhile (a late answer of the schedule's last ask).

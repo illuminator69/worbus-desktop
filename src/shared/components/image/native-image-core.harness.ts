@@ -839,3 +839,118 @@ test('review_5_the_debounce_skip_is_in_the_effective_request', () => {
         'a remembered failure is not exempt from the debounce',
     );
 });
+
+test('rereview_1_a_late_image_wakes_a_remount_waiting_mid_schedule', async (t) => {
+    // Probe F: the row left during its 7th ask, which answered the image 5 s later; the remount
+    // waited on the tint (image in memory) until the 8th ask, 30 s after the 7th.
+    const m = (await load())!;
+    const net = fakeNet(t, (_id, n) => (n === 7 ? ['image', 5000] : 'empty'));
+    const cache = newCache(m);
+    const request = coverOf('http://rr1.test', 'mid-late');
+    const e = element(m, cache, request);
+    await net.advance(62_000, 500);
+    assert.equal(net.asked('mid-late').length, 7);
+    const sent7 = net.asked('mid-late')[6].at;
+    e.unmount();
+    await net.advance(1000);
+    const again = element(m, cache, request);
+    await net.advance(sent7 + 5000 - Date.now() + 100); // 100 ms past the landing
+    assert.equal(
+        again.state.status,
+        'loaded',
+        `${again.states.join(' > ')} 100 ms after the image landed`,
+    );
+    await net.advance(40_000, 1000);
+    assert.equal(net.asked('mid-late').length, 7, 'an extra ask with the image in memory');
+    again.unmount();
+});
+
+for (const late of ['s503', 'network'] as const) {
+    test(`rereview_2_a_late_${late}_last_answer_is_not_remembered_as_exhausted`, async (t) => {
+        // Probe G: the 9th answer is transient and lands after the row left; the spent resume
+        // remembered it as `exhausted` for 5 min (inline, it is not remembered at all).
+        const m = (await load())!;
+        const net = fakeNet(t, (_id, n) => (n === 9 ? [late, 3000] : 'empty'));
+        const cache = newCache(m);
+        const request = coverOf(`http://rr2-${late}.test`, `last-${late}`);
+        const e = element(m, cache, request);
+        await net.advance(122_000, 500);
+        assert.equal(net.asked(`last-${late}`).length, 9);
+        e.unmount();
+        await net.advance(500);
+        const again = element(m, cache, request);
+        await net.advance(25_000, 500);
+        assert.equal(again.state.status, 'error');
+        again.unmount();
+        const third = element(m, cache, request);
+        await net.flush();
+        assert.equal(net.asked(`last-${late}`).length, 10, 'a transient answer was remembered');
+        third.unmount();
+    });
+}
+
+test('rereview_3_a_stale_landed_does_not_skip_the_wait_for_the_last_ask', async (t) => {
+    // Guard: `onSend` clears `landed`. The row leaves during the 8th ask (a late empty answer)
+    // and again during the 9th (the image): the stale "empty" ended the remount as `exhausted`.
+    const m = (await load())!;
+    const net = fakeNet(t, (_id, n) =>
+        n === 8 ? ['empty', 5000] : n === 9 ? ['image', 3000] : 'empty',
+    );
+    const cache = newCache(m);
+    const request = coverOf('http://rr3a.test', 'stale-landed');
+    const first = element(m, cache, request);
+    await net.advance(92_000, 500); // the 8th ask went at ~91.5 s
+    assert.equal(net.asked('stale-landed').length, 8);
+    first.unmount();
+    await net.advance(6000, 500); // the 8th's empty answer lands while the row is gone
+    const second = element(m, cache, request);
+    while (net.asked('stale-landed').length < 9) await net.advance(100); // the 9th ask goes
+    second.unmount(); // and its row leaves at once; the image lands 3 s after the send
+    await net.advance(500);
+    const third = element(m, cache, request); // resumes the spent schedule, the 9th in flight
+    assert.ok(!cache.peek(request.cacheKey), 'the image landed before the remount');
+    await net.advance(4000, 500);
+    assert.equal(third.state.status, 'loaded', third.states.join(' > '));
+    assert.equal(net.asked('stale-landed').length, 9);
+    third.unmount();
+});
+
+test('rereview_3_the_spent_wait_ends_when_the_last_answer_lands', async (t) => {
+    // Guard: `wake` on the spent wait. Without it the tile waits out the re-ask timeout (~19 s).
+    const m = (await load())!;
+    const net = fakeNet(t, (_id, n) => (n === 9 ? ['image', 5000] : 'empty'));
+    const cache = newCache(m);
+    const request = coverOf('http://rr3b.test', 'spent-wake');
+    const e = element(m, cache, request);
+    await net.advance(122_000, 500);
+    const sent9 = net.asked('spent-wake')[8].at;
+    e.unmount();
+    await net.advance(500);
+    const again = element(m, cache, request);
+    await net.advance(sent9 + 5000 - Date.now() + 100);
+    assert.equal(
+        again.state.status,
+        'loaded',
+        `${again.states.join(' > ')} 100 ms after the landing`,
+    );
+    again.unmount();
+});
+
+test('rereview_4_an_unrelated_forget_does_not_restart_another_covers_schedule', async (t) => {
+    // Probe A with a forget of another item every second: the global count stopped every run
+    // from writing progress (60 asks in 60 s).
+    const m = (await load())!;
+    const delays = await delaysOf();
+    const net = fakeNet(t, () => ['empty', 1500]);
+    const cache = newCache(m);
+    const request = coverOf('http://rr4.test', 'slow-empty-2');
+    for (let second = 0; second < 150; second += 1) {
+        const e = element(m, cache, request);
+        await net.advance(900);
+        e.unmount();
+        cache.forgetItems([`unrelated-${second}`]);
+        await net.advance(100);
+    }
+    const asks = net.asked('slow-empty-2');
+    assert.equal(asks.length, delays.length + 2, `${asks.length} asks in 150 s`);
+});
