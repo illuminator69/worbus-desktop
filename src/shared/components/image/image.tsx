@@ -87,11 +87,19 @@ export function BaseImage({
     const isInSessionCache = Boolean(
         rawImageRequest?.cacheKey && loadedImageCacheKeys.has(rawImageRequest.cacheKey),
     );
+    // Cover verify M1: a cover that failed lately is not debounced either, so its first render
+    // shows the empty-art icon instead of the tint.
+    const failedLately = Boolean(
+        rawImageRequest &&
+        imageMemoryCache.failures.failed(rawImageRequest.cacheKey || rawImageRequest.url),
+    );
     const [debouncedImageRequest] = useDebouncedValue(rawImageRequest, 100, {
         waitForInitial: true,
     });
     const effectiveImageRequest =
-        isInSessionCache || !enableDebounce ? rawImageRequest : debouncedImageRequest;
+        isInSessionCache || failedLately || !enableDebounce
+            ? rawImageRequest
+            : debouncedImageRequest;
 
     const [hasLoadedInInstance, setHasLoadedInInstance] = useState(false);
 

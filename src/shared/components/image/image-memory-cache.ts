@@ -1,4 +1,5 @@
-import { fetchImage } from './fetch-image.ts';
+import { fetchImage, ImageFetchError } from './fetch-image.ts';
+import { ImageFailureMemory } from './image-failure-memory.ts';
 import { isImageBody } from './shown-stack.ts';
 
 /**
@@ -21,8 +22,9 @@ import { isImageBody } from './shown-stack.ts';
  *   player's, per song) or a body over `LARGE_BODY_BYTES` is kept in a small budget of its own, so
  *   a few originals of several MB cannot push out the hundreds of list covers this exists for. A
  *   body over `MAX_KEPT_BODY_BYTES` is shown and never kept.
- * - **Never an empty or non-image answer** (B-412): `put` refuses a body of nothing or a document,
- *   so a failed cover is asked again on the next mount.
+ * - **Never an empty or non-image answer** (B-412): `put` refuses a body of nothing or a document.
+ *   A failed cover is asked again on the next mount, unless `failures` (cover verify M1) holds it:
+ *   a definite failure for 30 min, an exhausted empty-answer schedule for 5 min.
  * - **A cover changed from inside the app is forgotten** (review M2, `forgetItems`): every size of
  *   the named items goes, the elements showing one are told (`onForget`) and ask again, and a fetch
  *   that was in flight when they were forgotten is shown but not kept. Navidrome 0.64.2 answers a
@@ -83,6 +85,8 @@ export type ImageMemoryCacheLimits = {
 };
 
 export class ImageMemoryCache {
+    /** Cover verify M1: the covers that failed lately (cleared with `forgetItems`). */
+    readonly failures: ImageFailureMemory;
     private readonly byUrl = new Map<string, Entry>();
     /** In Map order: the least recently shown first. */
     private readonly entries = new Map<string, Entry>();
@@ -103,7 +107,12 @@ export class ImageMemoryCache {
     private readonly urls: UrlApi;
     private version = 0;
 
-    constructor(limits: ImageMemoryCacheLimits = {}, urls: UrlApi = objectUrls) {
+    constructor(
+        limits: ImageMemoryCacheLimits = {},
+        urls: UrlApi = objectUrls,
+        failures = new ImageFailureMemory({ idOf: itemIdOf }),
+    ) {
+        this.failures = failures;
         this.maxBytes = limits.maxBytes ?? MEMORY_CACHE_MAX_BYTES;
         this.maxEntries = limits.maxEntries ?? MEMORY_CACHE_MAX_ENTRIES;
         this.largeBodyBytes = limits.largeBodyBytes ?? LARGE_BODY_BYTES;
@@ -125,18 +134,25 @@ export class ImageMemoryCache {
 
     /**
      * Review M2: the covers of these items changed (an album's cover, its songs'). Every size of
-     * each is dropped, a fetch in flight for one is not kept, and `onForget` listeners (the elements
-     * showing one) are told, so they ask again.
+     * each is dropped, a fetch in flight for one is not kept, a failure remembered for one is
+     * forgotten (cover verify M1), and `onForget` listeners (the elements showing one) are told, so
+     * they ask again.
      */
     forgetItems(ids: Iterable<string>) {
         const wanted = new Set([...ids].filter(Boolean));
         if (wanted.size === 0) return;
+        this.failures.forgetItems(wanted);
         this.version += 1;
         for (const id of wanted) this.forgottenAt.set(id, this.version);
         for (const entry of [...this.entries.values()]) {
             if (wanted.has(itemIdOf(entry.key))) this.detach(entry);
         }
         for (const listener of [...this.listeners]) listener(wanted);
+    }
+
+    /** Whether the item `key` names was forgotten after `since` (a `mark()`). */
+    forgottenSince(key: string, since: number): boolean {
+        return (this.forgottenAt.get(itemIdOf(key)) ?? 0) > since;
     }
 
     /** The holds outstanding, kept or not (the harness: 0 once every element has let go). */
@@ -205,9 +221,7 @@ export class ImageMemoryCache {
         if (blob.size === 0 || !isImageBody(blob.type)) return undefined;
         const kept = this.take(key);
         if (kept) return kept;
-        const stale =
-            options.since !== undefined &&
-            (this.forgottenAt.get(itemIdOf(key)) ?? 0) > options.since;
+        const stale = options.since !== undefined && this.forgottenSince(key, options.since);
         const entry: Entry = {
             blob,
             detached: false,
@@ -318,7 +332,8 @@ export const imageMemoryCache = new ImageMemoryCache();
  * A cover's URL, held for the caller (who `release`s it): from memory when this session has shown
  * it, else fetched (`fetchImage`: the per-server slots and B-412's re-asks) and kept. Review L3: a
  * cover whose caller went away (the row scrolled out) while its sent request ran on is kept when it
- * arrives, so scroll-back does not ask again.
+ * arrives, so scroll-back does not ask again. Cover verify M1: a definite or exhausted failure, late
+ * or not, is remembered in `cache.failures`; a transient one or an abort is not.
  */
 export const loadCachedImage = async (
     request: {
@@ -337,13 +352,26 @@ export const loadCachedImage = async (
     const since = cache.mark();
     // B-428: the first fetch of a forgotten cover revalidates (`mustRevalidate`).
     const revalidate = cache.mustRevalidate(key);
-    const blob = await fetchImage(request, revalidate ? { ...init, cache: 'no-cache' } : init, {
-        ...options,
-        onLateImage: (late) => {
-            const url = cache.put(key, late, { since });
-            if (url) cache.release(url);
-        },
-    });
+    // A failure of a fetch that started before its item was forgotten is not the new cover's.
+    const remember = (kind: 'definite' | 'exhausted') => {
+        if (!cache.forgottenSince(key, since)) cache.failures.remember(key, kind);
+    };
+    let blob: Blob;
+    try {
+        blob = await fetchImage(request, revalidate ? { ...init, cache: 'no-cache' } : init, {
+            ...options,
+            onLateFailure: () => remember('definite'),
+            onLateImage: (late) => {
+                const url = cache.put(key, late, { since });
+                if (url) cache.release(url);
+            },
+        });
+    } catch (error) {
+        if (error instanceof ImageFetchError && error.kind !== 'transient') {
+            remember(error.kind);
+        }
+        throw error;
+    }
     const url = cache.put(key, blob, { since });
     if (!url) throw new Error('Not an image');
     if (revalidate) cache.revalidated(key, revalidate);

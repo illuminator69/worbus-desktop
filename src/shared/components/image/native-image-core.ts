@@ -16,6 +16,9 @@ import {
  * - **`invalidated`**: the cover it shows was forgotten (`forgetItems`, review M2); the caller runs
  *   the effect again, which asks again while the old image stays on screen.
  * - **`unmount`**: aborts and lets go.
+ *
+ * Cover verify M1: a cover the failure memory holds (`cache.failures`: it failed for good lately)
+ * is `error` from the first render, with no request and no tint (`loading`/`idle` show the tint).
  */
 export type FetchPriority = 'auto' | 'high' | 'low';
 
@@ -67,11 +70,17 @@ export class NativeImageCore {
         this.load = load;
     }
 
-    /** The first render's state: from memory when this session has shown the cover (pinned). */
+    /**
+     * The first render's state: from memory when this session has shown the cover (pinned), the
+     * empty-art icon when it failed lately (M1).
+     */
     first(request?: NativeImageRequest | null): NativeImageState {
         this.pin?.unpin();
         this.pin = request ? (this.cache.pin(keyOf(request)) ?? null) : null;
-        return this.pin ? { displaySrc: this.pin.url, status: 'loaded' } : { status: 'idle' };
+        if (this.pin) return { displaySrc: this.pin.url, status: 'loaded' };
+        return request && this.cache.failures.failed(keyOf(request))
+            ? { status: 'error' }
+            : { status: 'idle' };
     }
 
     /** Review M2: whether the cover shown was among `ids` (now forgotten); if so, ask again. */
@@ -170,6 +179,16 @@ export class NativeImageCore {
             this.setState((current) =>
                 current.displaySrc ? { ...current, status: 'loaded' } : { status: 'idle' },
             );
+            return undefined;
+        }
+
+        // M1: failed lately (a 404, a page that is not an image, an exhausted schedule): the icon
+        // at once, no request, no tint.
+        if (this.cache.failures.failed(keyOf(request))) {
+            this.abortCurrentRequest();
+            this.releaseObjectUrl();
+            this.setState({ status: 'error' });
+            this.onFetchError?.();
             return undefined;
         }
 

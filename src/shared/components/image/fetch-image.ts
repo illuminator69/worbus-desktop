@@ -55,7 +55,31 @@ const isSubsonicCover = (url: string) => {
 const DEFINITIVE_5XX = new Set([501, 505]);
 const MAX_REASKS_IN_FLIGHT = 1;
 
-export class NotAnImage extends Error {}
+/**
+ * Cover verify M1: how final a failure is, for the failure memory. `definite`: the server's answer
+ * (a 4xx other than 408 and 429, a body that is not an image). `exhausted`: an empty-answer schedule
+ * ran out of asks. `transient`: anything else (a 5xx, a 429, a 408, a timeout), never remembered. A
+ * network error or an abort is not an `ImageFetchError` at all, and is not remembered either.
+ */
+export type FailureKind = 'definite' | 'exhausted' | 'transient';
+
+export class ImageFetchError extends Error {
+    readonly kind: FailureKind;
+    constructor(message: string, kind: FailureKind) {
+        super(message);
+        this.kind = kind;
+    }
+}
+
+export class NotAnImage extends ImageFetchError {
+    constructor(message: string) {
+        super(message, 'definite');
+    }
+}
+
+/** A 4xx the server means (not 408 Request Timeout, not 429 Too Many Requests). */
+const definiteStatus = (status: number) =>
+    status >= 400 && status < 500 && status !== 408 && status !== 429;
 
 const abortError = (signal: AbortSignal) =>
     signal.reason instanceof Error ? signal.reason : new DOMException('Aborted', 'AbortError');
@@ -126,6 +150,11 @@ type Answer = { blob: Blob | null; ok: boolean; status: number; timedOut?: boole
 const isImage = (answer: Answer) =>
     answer.ok && !!answer.blob && answer.blob.size > 0 && isImageBody(answer.type);
 
+/** The server's own "no": a 4xx it means, or a body that is not an image. */
+const isDefinite = (answer: Answer) =>
+    (!answer.ok && definiteStatus(answer.status)) ||
+    (answer.ok && !!answer.blob && answer.blob.size > 0 && !isImageBody(answer.type));
+
 /**
  * One request, sent in a slot and run to its end whatever the caller does; `timeoutMs` (a re-ask's,
  * or the budget for a first ask) is the one thing that cancels it.
@@ -137,6 +166,7 @@ const ask = async (
     signal: AbortSignal,
     timeoutMs: number,
     onLate?: (blob: Blob) => void,
+    onLateFailure?: () => void,
 ): Promise<Answer> => {
     const origin = new URL(request.url).origin;
     // A re-ask waits for the server's re-ask lane first, then for one of its slots.
@@ -182,11 +212,15 @@ const ask = async (
     })();
     // The caller may stop waiting; the request itself is not cancelled.
     sent.catch(() => {});
-    // Review L3: an image that arrives after the caller stopped waiting is handed on, not dropped.
-    if (onLate) {
+    // Review L3: an image that arrives after the caller stopped waiting is handed on, not dropped;
+    // cover verify M1: so is a definite failure (a tile that scrolled away within the ~1.6 s of a
+    // missing thumbnail's redirects would otherwise ask again on its next visit).
+    if (onLate || onLateFailure) {
         void sent.then(
             (answer) => {
-                if (signal.aborted && isImage(answer)) onLate(answer.blob!);
+                if (!signal.aborted) return;
+                if (isImage(answer)) onLate?.(answer.blob!);
+                else if (isDefinite(answer)) onLateFailure?.();
             },
             () => {},
         );
@@ -200,6 +234,8 @@ export const fetchImage = async (
     options: {
         budgetMs?: number;
         delaysMs?: number[];
+        /** Cover verify M1: a definite failure that arrived after the caller aborted. */
+        onLateFailure?: () => void;
         /** Review L3: an image that arrived after the caller aborted (the request ran on). */
         onLateImage?: (blob: Blob) => void;
         reaskTimeoutMs?: number;
@@ -217,6 +253,8 @@ export const fetchImage = async (
     );
     const signal = callerSignal ? AbortSignal.any([callerSignal, budget.signal]) : budget.signal;
     const coverEndpoint = isSubsonicCover(request.url);
+    // M1: whether the last answer was an empty 200 (the cover's budget ending then is `exhausted`).
+    let lastEmpty = false;
     try {
         for (let attempt = 0; ; attempt += 1) {
             const answer = await ask(
@@ -226,26 +264,43 @@ export const fetchImage = async (
                 signal,
                 attempt > 0 ? reaskTimeoutMs : budgetMs,
                 options.onLateImage,
+                options.onLateFailure,
             );
             const transient =
                 answer.status === 429 ||
                 (answer.status >= 500 && !DEFINITIVE_5XX.has(answer.status)) ||
                 !!answer.timedOut;
             if (!answer.ok && !transient) {
-                throw new Error(`Failed to load image: ${answer.status}`);
+                throw new ImageFetchError(
+                    `Failed to load image: ${answer.status}`,
+                    definiteStatus(answer.status) ? 'definite' : 'transient',
+                );
             }
             if (answer.blob && answer.blob.size > 0 && isImageBody(answer.type)) return answer.blob;
             // A document under 200 (a Subsonic error) is the server's answer, not a hiccup.
             if (answer.blob && answer.blob.size > 0)
                 throw new NotAnImage(`Not an image: ${answer.type}`);
+            lastEmpty = answer.ok;
             // Review L1: the whole schedule only for an empty (or unanswered) Subsonic cover.
             const burstEmptied = (answer.ok || answer.timedOut) && coverEndpoint;
             const asksAgain = burstEmptied ? delays.length : Math.min(SHORT_REASKS, delays.length);
             if (attempt >= asksAgain) {
-                throw new Error(`No image after ${attempt + 1} answers (${answer.status}, empty)`);
+                throw new ImageFetchError(
+                    `No image after ${attempt + 1} answers (${answer.status}, empty)`,
+                    answer.ok ? 'exhausted' : 'transient',
+                );
             }
             await sleep(delays[attempt], signal);
         }
+    } catch (error) {
+        // The cover's budget ran out (not its caller): exhausted if the server last answered empty.
+        if (budget.signal.aborted && !callerSignal?.aborted && error === budget.signal.reason) {
+            throw new ImageFetchError(
+                (error as Error).message,
+                lastEmpty ? 'exhausted' : 'transient',
+            );
+        }
+        throw error;
     } finally {
         clearTimeout(budgetTimer);
     }

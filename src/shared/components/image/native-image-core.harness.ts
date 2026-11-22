@@ -233,3 +233,279 @@ test('the_hook_is_the_core_in_react', () => {
     assert.match(hook, /\.unmount\(\)/);
     assert.match(hook, /onForget\(/, 'a changed cover reaches the element');
 });
+
+/**
+ * Cover verify M1-M3 (owner report 2026-11-22): a failed cover is remembered, a failed tile keeps
+ * its failure off screen, and a remount joins an empty-answer schedule. Driven on a fake clock
+ * (`mock.timers`: setTimeout and Date) with `fetch` stubbed, so 30 min and 150 s schedules run in
+ * milliseconds. Each test uses its own origin and ids (fetch-image's pools and schedules are per
+ * module).
+ */
+type Answer = 'empty' | 'html200' | 'image' | 'network' | 's404' | 's503';
+type Ask = { at: number; id: string };
+
+const fakeNet = (t: import('node:test').TestContext, answers: (id: string) => Answer) => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
+    const real = globalThis.fetch;
+    const asks: Ask[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const id = new URL(String(input)).searchParams.get('id')!;
+        asks.push({ at: Date.now(), id });
+        switch (answers(id)) {
+            case 'empty':
+                return new Response(null, { status: 200 });
+            case 'html200':
+                return new Response('<html>no</html>', {
+                    headers: { 'Content-Type': 'text/html' },
+                    status: 200,
+                });
+            case 'image':
+                return new Response(JPEG, { headers: { 'Content-Type': 'image/jpeg' } });
+            case 'network':
+                throw new TypeError('fetch failed');
+            case 's404':
+                return new Response('<html>Not Found</html>', {
+                    headers: { 'Content-Type': 'text/html' },
+                    status: 404,
+                });
+            case 's503':
+                return new Response(null, { status: 503 });
+        }
+    }) as typeof fetch;
+    t.after(() => {
+        globalThis.fetch = real;
+    });
+    const flush = async () => {
+        for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setImmediate(resolve));
+    };
+    /** Moves the fake clock on in steps, letting each step's promises settle. */
+    const advance = async (ms: number, step = 100) => {
+        for (let done = 0; done < ms; done += step) {
+            t.mock.timers.tick(Math.min(step, ms - done));
+            await flush();
+        }
+    };
+    return {
+        advance,
+        asked: (id: string) => asks.filter((ask) => ask.id === id),
+        flush,
+    };
+};
+
+/** One element, driven the way React drives it; `states` is every state it was given. */
+const element = (m: Modules, cache: Cache, request: Request, enabled = true) => {
+    const core = new m.core.NativeImageCore(cache);
+    const states: string[] = [];
+    let state: State = { status: 'idle' };
+    core.setState = (update) => {
+        state = typeof update === 'function' ? update(state) : update;
+        states.push(state.status);
+    };
+    state = core.first(request);
+    states.push(state.status);
+    let cleanup = core.update({ enabled, request });
+    return {
+        effect: (on: boolean) => {
+            cleanup?.();
+            cleanup = core.update({ enabled: on, request });
+        },
+        get state() {
+            return state;
+        },
+        states,
+        unmount: () => {
+            cleanup?.();
+            core.unmount();
+        },
+    };
+};
+
+const coverOf = (origin: string, id: string): Request => ({
+    cacheKey: ['subsonic', 'srv', '', id, 80].join(':'),
+    url: `${origin}/rest/getCoverArt.view?id=${id}&size=80`,
+});
+
+const MIN = 60_000;
+
+/** Mounts, lets the answer land, unmounts; returns the element's states. */
+const mountOnce = async (
+    m: Modules,
+    cache: Cache,
+    request: Request,
+    net: ReturnType<typeof fakeNet>,
+) => {
+    const e = element(m, cache, request);
+    await net.flush();
+    await net.advance(10_000, 500); // a short schedule (503) ends within 7 s
+    const states = [...e.states];
+    e.unmount();
+    return states;
+};
+
+for (const [mode, id] of [
+    ['s404', 'nf'],
+    ['html200', 'doc'],
+] as const) {
+    test(`a_${mode}_cover_is_asked_once_across_remounts_for_30_min_then_again`, async (t) => {
+        const m = (await load())!;
+        const net = fakeNet(t, () => mode);
+        const cache = new m.cache.ImageMemoryCache(
+            {},
+            {
+                create: (blob) => URL.createObjectURL(blob),
+                revoke: (url) => URL.revokeObjectURL(url),
+            },
+        );
+        const request = coverOf(`http://m1-${mode}.test`, id);
+        const first = await mountOnce(m, cache, request, net);
+        assert.equal(first.at(-1), 'error');
+        assert.equal(net.asked(id).length, 1);
+        for (let i = 0; i < 5; i += 1) {
+            const states = await mountOnce(m, cache, request, net);
+            assert.deepEqual(
+                [...new Set(states)],
+                ['error'],
+                `remount ${i}: ${states.join(' > ')} (the tint shows before the icon)`,
+            );
+        }
+        assert.equal(net.asked(id).length, 1, 'a remembered failure was asked again');
+        await net.advance(30 * MIN, 60_000);
+        await mountOnce(m, cache, request, net);
+        assert.equal(net.asked(id).length, 2, 'past 30 min the cover is asked again');
+    });
+}
+
+for (const [mode, id] of [
+    ['s503', 'busy'],
+    ['network', 'offline'],
+] as const) {
+    test(`a_${mode}_cover_is_asked_on_every_remount_as_before`, async (t) => {
+        const m = (await load())!;
+        const net = fakeNet(t, () => mode);
+        const cache = new m.cache.ImageMemoryCache(
+            {},
+            {
+                create: (blob) => URL.createObjectURL(blob),
+                revoke: (url) => URL.revokeObjectURL(url),
+            },
+        );
+        const request = coverOf(`http://m1-${mode}.test`, id);
+        const askedBefore: number[] = [];
+        for (let i = 0; i < 5; i += 1) {
+            askedBefore.push(net.asked(id).length);
+            const states = await mountOnce(m, cache, request, net);
+            assert.equal(states.at(-1), 'error');
+            assert.ok(
+                net.asked(id).length > askedBefore[i],
+                `remount ${i}: a transient failure was remembered`,
+            );
+        }
+    });
+}
+
+test('an_exhausted_empty_schedule_is_remembered_5_min', async (t) => {
+    const m = (await load())!;
+    const net = fakeNet(t, () => 'empty');
+    const cache = new m.cache.ImageMemoryCache(
+        {},
+        {
+            create: (blob) => URL.createObjectURL(blob),
+            revoke: (url) => URL.revokeObjectURL(url),
+        },
+    );
+    const request = coverOf('http://m1-exhausted.test', 'void');
+    const e = element(m, cache, request);
+    await net.advance(160_000, 500);
+    assert.equal(e.state.status, 'error', 'the schedule ran out');
+    e.unmount();
+    const spent = net.asked('void').length;
+    assert.equal(spent, 9, 'the whole schedule');
+    for (let i = 0; i < 5; i += 1) {
+        const states = await mountOnce(m, cache, request, net);
+        assert.deepEqual([...new Set(states)], ['error'], `remount ${i}: ${states.join(' > ')}`);
+    }
+    assert.equal(
+        net.asked('void').length,
+        spent,
+        'an exhausted cover was asked again within 5 min',
+    );
+    await net.advance(5 * MIN, 60_000);
+    const e2 = element(m, cache, request);
+    await net.flush();
+    assert.equal(net.asked('void').length, spent + 1, 'past 5 min the cover is asked again');
+    e2.unmount();
+});
+
+test('a_cover_changed_in_the_app_after_it_failed_is_asked_at_once', async (t) => {
+    const m = (await load())!;
+    let mode: Answer = 's404';
+    const net = fakeNet(t, () => mode);
+    const cache = new m.cache.ImageMemoryCache(
+        {},
+        {
+            create: (blob) => URL.createObjectURL(blob),
+            revoke: (url) => URL.revokeObjectURL(url),
+        },
+    );
+    const request = coverOf('http://m1-forget.test', 'changed');
+    await mountOnce(m, cache, request, net);
+    assert.equal(net.asked('changed').length, 1);
+    mode = 'image';
+    cache.forgetItems(['changed']);
+    const e = element(m, cache, request);
+    await net.flush();
+    assert.equal(net.asked('changed').length, 2, 'forgetItems left the failure remembered');
+    assert.equal(e.state.status, 'loaded');
+    e.unmount();
+});
+
+test('a_remembered_failure_skips_the_lists_debounce', () => {
+    // A debounced element (the table rows) renders its first frame with no request, so `first`
+    // cannot see the failure and the tint shows for the debounce: a remembered key is not debounced,
+    // like a cover the session has loaded.
+    const image = readFileSync(new URL('./image.tsx', import.meta.url), 'utf8');
+    assert.match(image, /failures\.failed\(/, 'image.tsx does not read the failure memory');
+});
+
+test('a_404_that_lands_after_its_tile_left_is_remembered', async (t) => {
+    // The Fresh shelf's missing thumbnail answers 404 after ~1.6 s of redirects; a tile scrolled
+    // away before that aborted its wait, and its next visit asked again.
+    const m = (await load())!;
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
+    const real = globalThis.fetch;
+    let asked = 0;
+    globalThis.fetch = (async () => {
+        asked += 1;
+        await new Promise((resolve) => setTimeout(resolve, 1600));
+        return new Response('<html>Not Found</html>', {
+            headers: { 'Content-Type': 'text/html' },
+            status: 404,
+        });
+    }) as typeof fetch;
+    t.after(() => {
+        globalThis.fetch = real;
+    });
+    const flush = async () => {
+        for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setImmediate(resolve));
+    };
+    const cache = new m.cache.ImageMemoryCache(
+        {},
+        {
+            create: (blob) => URL.createObjectURL(blob),
+            revoke: (url) => URL.revokeObjectURL(url),
+        },
+    );
+    const request = coverOf('http://m1-late.test', 'late');
+    const e = element(m, cache, request);
+    await flush();
+    t.mock.timers.tick(500);
+    await flush();
+    e.unmount(); // scrolled away mid-chain
+    t.mock.timers.tick(1500);
+    await flush();
+    const again = element(m, cache, request);
+    await flush();
+    assert.equal(asked, 1, 'the 404 that landed late was not remembered');
+    assert.deepEqual([...new Set(again.states)], ['error']);
+    again.unmount();
+});
