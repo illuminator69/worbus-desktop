@@ -173,12 +173,15 @@ const ask = async (
     timeoutMs: number,
     hooks: {
         onLate?: (blob: Blob) => void;
+        /** Review 2: an empty 200 that arrived after the caller aborted, and when it was sent. */
+        onLateEmpty?: (sentAt: number) => void;
         onLateFailure?: () => void;
         /** M3: the request is being sent now. */
         onSend?: () => void;
     } = {},
 ): Promise<Answer> => {
-    const { onLate, onLateFailure, onSend } = hooks;
+    const { onLate, onLateEmpty, onLateFailure, onSend } = hooks;
+    let sentAt = 0;
     const origin = new URL(request.url).origin;
     // A re-ask waits for the server's re-ask lane first, then for one of its slots.
     const releaseLane = reload ? await acquire(reasks, MAX_REASKS_IN_FLIGHT, origin, signal) : null;
@@ -202,6 +205,7 @@ const ask = async (
     const timer = setTimeout(() => timeout.abort(), timeoutMs);
     const sent = (async (): Promise<Answer> => {
         try {
+            sentAt = Date.now();
             onSend?.();
             const response = await fetch(request.url, {
                 ...init,
@@ -227,12 +231,13 @@ const ask = async (
     // Review L3: an image that arrives after the caller stopped waiting is handed on, not dropped;
     // cover verify M1: so is a definite failure (a tile that scrolled away within the ~1.6 s of a
     // missing thumbnail's redirects would otherwise ask again on its next visit).
-    if (onLate || onLateFailure) {
+    if (onLate || onLateEmpty || onLateFailure) {
         void sent.then(
             (answer) => {
                 if (!signal.aborted) return;
                 if (isImage(answer)) onLate?.(answer.blob!);
                 else if (isDefinite(answer)) onLateFailure?.();
+                else if (answer.ok && !answer.blob?.size) onLateEmpty?.(sentAt);
             },
             () => {},
         );
@@ -387,6 +392,7 @@ const runSchedule = async (
             if (wait > 0) await sleep(wait, signal);
         }
         for (; ; attempt += 1) {
+            const asked = attempt;
             const answer = await ask(
                 request,
                 rest,
@@ -395,6 +401,19 @@ const runSchedule = async (
                 attempt > 0 ? reaskTimeoutMs : budgetMs,
                 {
                     onLate: options.onLateImage,
+                    // Review 2: an empty first answer that lands after its row left still starts
+                    // the count, so the remount after it waits instead of asking afresh.
+                    onLateEmpty: key
+                        ? (at) => {
+                              if (progress || schedules.has(key) || forgets !== forgetsAtStart)
+                                  return;
+                              keepProgress(key, {
+                                  asks: asked + 1,
+                                  lastAskAt: at,
+                                  until: at + budgetMs,
+                              });
+                          }
+                        : undefined,
                     onLateFailure: options.onLateFailure,
                     onSend: () => {
                         sentAt = Date.now();

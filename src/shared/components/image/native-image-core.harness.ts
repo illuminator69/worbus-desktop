@@ -727,3 +727,27 @@ test('review_1c_a_forget_mid_schedule_asks_at_once', async (t) => {
     assert.equal(again.state.status, 'loaded', again.states.join(' > '));
     again.unmount();
 });
+
+test('review_2_a_late_empty_answer_starts_the_schedules_count', async (t) => {
+    // The empty answer takes longer (1.5 s) than the row stays (900 ms): the abort lost it, no
+    // progress was written, and every remount sent a fresh first ask (probe A: 60 asks in 60 s).
+    const m = (await load())!;
+    const delays = await delaysOf();
+    const net = fakeNet(t, () => ['empty', 1500]);
+    const cache = newCache(m);
+    const request = coverOf('http://r2.test', 'slow-empty');
+    for (let second = 0; second < 150; second += 1) {
+        const e = element(m, cache, request);
+        await net.advance(900);
+        e.unmount();
+        await net.advance(100);
+    }
+    const asks = net.asked('slow-empty');
+    // The bound: the schedule's 9 asks, plus one more first ask sent by the remount at 1 s, before
+    // the first (empty) answer landed at 1.5 s and started the count.
+    // Measured: 10 asks, at +0.1, 1.1, 2.1, 4.1, 8.1, 16.1, 32.1, 62.1, 92.1 and 122.1 s.
+    assert.equal(asks.length, delays.length + 2, `${asks.length} asks in 150 s`);
+    const schedule = [asks[0], ...asks.slice(2)];
+    assert.ok(asks[1].at - asks[0].at >= delays[0], 'the second first ask came sooner than 1 s');
+    assert.deepEqual(tooSoon(schedule, delays), [], 'asked twice within one delay step');
+});
