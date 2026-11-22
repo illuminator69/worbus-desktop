@@ -274,6 +274,23 @@ const running = new Map<
     { callers: number; result: Promise<Blob>; settled: boolean; stop: AbortController }
 >();
 
+/**
+ * Review 1: forgets seen so far. A run started before a forget writes no new progress (its answers
+ * are the old cover's); a forget is rare (a cover changed from inside the app), so the count is global.
+ */
+let forgets = 0;
+
+/**
+ * Review 1 (B-428): the covers of these keys changed. Their schedules' progress goes, and a running
+ * schedule is left to its current callers: a new caller starts its own (with its own `init`, so
+ * B-428's revalidating `no-cache`), asked at once.
+ */
+export const forgetSchedules = (match: (key: string) => boolean) => {
+    forgets += 1;
+    for (const key of [...schedules.keys()]) if (match(key)) schedules.delete(key);
+    for (const key of [...running.keys()]) if (match(key)) running.delete(key);
+};
+
 const keepProgress = (key: string, progress: Progress) => {
     schedules.set(key, progress);
     if (schedules.size <= MAX_SCHEDULES) return;
@@ -338,6 +355,7 @@ const runSchedule = async (
     const { signal: callerSignal, ...rest } = init;
     const coverEndpoint = isSubsonicCover(request.url);
     // M3: a schedule a caller left, resumed within its window.
+    const forgetsAtStart = forgets;
     let progress = key ? schedules.get(key) : undefined;
     if (progress && progress.until <= Date.now()) {
         schedules.delete(key!);
@@ -406,7 +424,7 @@ const runSchedule = async (
             lastEmpty = answer.ok;
             // M3: the first empty answer starts the schedule's progress (a 5xx alone does not, so
             // it is asked at once on the next mount, as before).
-            if (key && answer.ok && !progress) {
+            if (key && answer.ok && !progress && forgets === forgetsAtStart) {
                 progress = { asks: attempt + 1, lastAskAt: sentAt, until: sentAt + budgetMs };
                 keepProgress(key, progress);
             }

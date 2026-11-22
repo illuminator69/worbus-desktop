@@ -5,8 +5,10 @@ import { createServer, type ServerResponse } from 'node:http';
 import test from 'node:test';
 
 type Cache = {
+    forget: (keyOrUrl: string) => void;
     forgetItems: (ids: Iterable<string>) => void;
     holdCount: () => number;
+    mustRevalidate: (key: string) => number;
     onForget: (listener: (ids: ReadonlySet<string>) => void) => () => void;
     peek: (key: string) => string | undefined;
 };
@@ -241,17 +243,25 @@ test('the_hook_is_the_core_in_react', () => {
  * milliseconds. Each test uses its own origin and ids (fetch-image's pools and schedules are per
  * module).
  */
-type Answer = 'empty' | 'html200' | 'image' | 'network' | 's404' | 's503';
-type Ask = { at: number; id: string };
+type Answer = 'empty' | 'html200' | 'image2' | 'image' | 'network' | 's404' | 's501' | 's503';
+type Ask = { at: number; cache?: RequestCache; id: string };
+const JPEG2 = Buffer.from([0xff, 0xd8, 0xff, 0xdb, 0, 0x43, 0, 9, 9, 9, 0xff, 0xd9]);
 
-const fakeNet = (t: import('node:test').TestContext, answers: (id: string) => Answer) => {
+/** `answers` gives the answer, or the answer and how long it takes (on the fake clock). */
+const fakeNet = (
+    t: import('node:test').TestContext,
+    answers: (id: string, n: number) => [Answer, number] | Answer,
+) => {
     t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
     const real = globalThis.fetch;
     const asks: Ask[] = [];
-    globalThis.fetch = (async (input: RequestInfo | URL) => {
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
         const id = new URL(String(input)).searchParams.get('id')!;
-        asks.push({ at: Date.now(), id });
-        switch (answers(id)) {
+        asks.push({ at: Date.now(), cache: init?.cache, id });
+        const given = answers(id, asks.filter((ask) => ask.id === id).length);
+        const [answer, ms] = Array.isArray(given) ? given : [given, 0];
+        if (ms > 0) await new Promise((resolve) => setTimeout(resolve, ms));
+        switch (answer) {
             case 'empty':
                 return new Response(null, { status: 200 });
             case 'html200':
@@ -261,6 +271,8 @@ const fakeNet = (t: import('node:test').TestContext, answers: (id: string) => An
                 });
             case 'image':
                 return new Response(JPEG, { headers: { 'Content-Type': 'image/jpeg' } });
+            case 'image2':
+                return new Response(JPEG2, { headers: { 'Content-Type': 'image/jpeg' } });
             case 'network':
                 throw new TypeError('fetch failed');
             case 's404':
@@ -268,6 +280,8 @@ const fakeNet = (t: import('node:test').TestContext, answers: (id: string) => An
                     headers: { 'Content-Type': 'text/html' },
                     status: 404,
                 });
+            case 's501':
+                return new Response(null, { status: 501 });
             case 's503':
                 return new Response(null, { status: 503 });
         }
@@ -303,11 +317,22 @@ const element = (m: Modules, cache: Cache, request: Request, enabled = true) => 
     };
     state = core.first(request);
     states.push(state.status);
+    let current = request;
+    let on = enabled;
     let cleanup = core.update({ enabled, request });
+    const effect = () => {
+        cleanup?.();
+        cleanup = core.update({ enabled: on, request: current });
+    };
+    // As useNativeImage: a forgotten cover (B-428) re-runs the effect.
+    const stopListening = cache.onForget((ids) => {
+        if (core.invalidated(ids)) effect();
+    });
     return {
-        effect: (on: boolean) => {
-            cleanup?.();
-            cleanup = core.update({ enabled: on, request });
+        effect: (next: boolean, nextRequest: Request = current) => {
+            on = next;
+            current = nextRequest;
+            effect();
         },
         get state() {
             return state;
@@ -316,6 +341,7 @@ const element = (m: Modules, cache: Cache, request: Request, enabled = true) => 
         unmount: () => {
             cleanup?.();
             core.unmount();
+            stopListening();
         },
     };
 };
@@ -619,4 +645,85 @@ test('two_rows_of_one_empty_cover_share_its_schedule', async (t) => {
     assert.deepEqual(tooSoon(asks, delays), [], 'asked twice within one delay step');
     assert.equal(b.state.status, 'error', 'the row that stayed ends as the icon');
     b.unmount();
+});
+
+/** Fix round 1: a fresh cache with real object URLs. */
+const newCache = (m: Modules) =>
+    new m.cache.ImageMemoryCache(
+        {},
+        {
+            create: (blob) => URL.createObjectURL(blob),
+            revoke: (url) => URL.revokeObjectURL(url),
+        },
+    );
+
+/** The bytes of the cover kept for `key`, if any. */
+const keptBytes = async (cache: Cache, key: string) => {
+    const url = cache.peek(key);
+    const blob = url ? resolveObjectURL(url) : undefined;
+    return blob ? Buffer.from(await blob.arrayBuffer()) : undefined;
+};
+
+test('review_1a_a_forget_during_a_first_ask_asks_again_revalidating', async (t) => {
+    // B-428: a cover changed while its first ask is in flight. The re-run joined that ask (no
+    // `no-cache` request), kept the old bytes and marked the revalidation done.
+    const m = (await load())!;
+    const net = fakeNet(t, (_id, n) => (n === 1 ? ['image', 2000] : ['image2', 5000]));
+    const cache = newCache(m);
+    const request = coverOf('http://r1a.test', 'changed-a');
+    const e = element(m, cache, request);
+    await net.advance(1000);
+    cache.forgetItems(['changed-a']);
+    await net.flush();
+    const asks = net.asked('changed-a');
+    assert.equal(asks.length, 2, 'the re-run joined the fetch sent before the change');
+    assert.equal(asks[1].cache, 'no-cache', 'the ask after the change does not revalidate');
+    await net.advance(1500); // the old answer lands
+    assert.equal(await keptBytes(cache, request.cacheKey), undefined, 'the old bytes were kept');
+    assert.ok(cache.mustRevalidate(request.cacheKey) > 0, 'the old answer marked it revalidated');
+    await net.advance(5000); // the new one
+    assert.equal(e.state.status, 'loaded');
+    assert.deepEqual(await keptBytes(cache, request.cacheKey), JPEG2);
+    assert.equal(cache.mustRevalidate(request.cacheKey), 0);
+    e.unmount();
+});
+
+test('review_1b_a_forget_after_the_last_ask_left_asks_at_once', async (t) => {
+    // The row left while its 9th (last) ask was in flight; the cover then changed.
+    const m = (await load())!;
+    let changed = false;
+    const net = fakeNet(t, (_id, n) => (changed ? 'image' : n === 9 ? ['empty', 10_000] : 'empty'));
+    const cache = newCache(m);
+    const request = coverOf('http://r1b.test', 'changed-b');
+    const e = element(m, cache, request);
+    await net.advance(122_000, 500);
+    assert.equal(net.asked('changed-b').length, 9);
+    e.unmount();
+    changed = true;
+    cache.forgetItems(['changed-b']);
+    const again = element(m, cache, request);
+    await net.flush();
+    assert.equal(net.asked('changed-b').length, 10, 'the changed cover was not asked');
+    assert.equal(again.state.status, 'loaded', again.states.join(' > '));
+    again.unmount();
+});
+
+test('review_1c_a_forget_mid_schedule_asks_at_once', async (t) => {
+    // The row left after its 7th ask; the cover then changed: it waited up to 30 s (the tint).
+    const m = (await load())!;
+    let changed = false;
+    const net = fakeNet(t, () => (changed ? 'image' : 'empty'));
+    const cache = newCache(m);
+    const request = coverOf('http://r1c.test', 'changed-c');
+    const e = element(m, cache, request);
+    await net.advance(62_000, 500);
+    assert.equal(net.asked('changed-c').length, 7);
+    e.unmount();
+    changed = true;
+    cache.forgetItems(['changed-c']);
+    const again = element(m, cache, request);
+    await net.flush();
+    assert.equal(net.asked('changed-c').length, 8, 'the changed cover waited for the schedule');
+    assert.equal(again.state.status, 'loaded', again.states.join(' > '));
+    again.unmount();
 });

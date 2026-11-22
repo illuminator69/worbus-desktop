@@ -1,4 +1,4 @@
-import { fetchImage, ImageFetchError } from './fetch-image.ts';
+import { fetchImage, forgetSchedules, ImageFetchError } from './fetch-image.ts';
 import { ImageFailureMemory } from './image-failure-memory.ts';
 import { isImageBody } from './shown-stack.ts';
 
@@ -135,13 +135,15 @@ export class ImageMemoryCache {
     /**
      * Review M2: the covers of these items changed (an album's cover, its songs'). Every size of
      * each is dropped, a fetch in flight for one is not kept, a failure remembered for one is
-     * forgotten (cover verify M1), and `onForget` listeners (the elements showing one) are told, so
+     * forgotten (cover verify M1) and so is its re-ask schedule (M3), and `onForget` listeners (the elements showing one) are told, so
      * they ask again.
      */
     forgetItems(ids: Iterable<string>) {
         const wanted = new Set([...ids].filter(Boolean));
         if (wanted.size === 0) return;
         this.failures.forgetItems(wanted);
+        // Review 1: and their re-ask schedules (M3), so the changed cover is asked at once.
+        forgetSchedules((key) => wanted.has(itemIdOf(key)));
         this.version += 1;
         for (const id of wanted) this.forgottenAt.set(id, this.version);
         for (const entry of [...this.entries.values()]) {
