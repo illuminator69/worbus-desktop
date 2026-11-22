@@ -954,3 +954,66 @@ test('rereview_4_an_unrelated_forget_does_not_restart_another_covers_schedule', 
     const asks = net.asked('slow-empty-2');
     assert.equal(asks.length, delays.length + 2, `${asks.length} asks in 150 s`);
 });
+
+/** The walk's scrolling (B-547): each pass the row is on screen ~1 s, then away ~6 s. */
+const scrollPasses = async (
+    m: Modules,
+    cache: Cache,
+    request: Request,
+    net: ReturnType<typeof fakeNet>,
+    totalMs: number,
+) => {
+    const states: string[][] = [];
+    for (let at = 0; at < totalMs; at += 7000) {
+        const e = element(m, cache, request);
+        await net.advance(1000);
+        states.push([...e.states]);
+        e.unmount();
+        await net.advance(6000, 500);
+    }
+    return states;
+};
+
+test('b547_an_always_empty_cover_in_a_scrolled_list_runs_out_and_is_remembered', async (t) => {
+    // Walk W2 on 0279d052: 12 asks in 166 s with the tint every pass, never remembered. Each
+    // remount waited for the next ask, the 150 s window ended before the 9th, and a fresh
+    // schedule started. Ruling 13: the schedule ends on its asks, not its window.
+    const m = (await load())!;
+    const delays = await delaysOf();
+    const net = fakeNet(t, () => 'empty');
+    const cache = newCache(m);
+    const request = coverOf('http://b547.test', 'always-empty');
+    const passes = await scrollPasses(m, cache, request, net, 200_000);
+    const asks = net.asked('always-empty');
+    assert.equal(asks.length, delays.length + 1, `${asks.length} asks in 200 s`);
+    assert.deepEqual(tooSoon(asks, delays), [], 'asked twice within one delay step');
+    assert.deepEqual([...new Set(passes.at(-1))], ['error'], 'the last pass still shows the tint');
+    assert.ok(
+        (cache as unknown as { failures: { failed: (key: string) => boolean } }).failures.failed(
+            request.cacheKey,
+        ),
+        'not remembered as exhausted',
+    );
+    for (let i = 0; i < 3; i += 1) {
+        const states = await mountOnce(m, cache, request, net);
+        assert.deepEqual([...new Set(states)], ['error'], `return ${i}: ${states.join(' > ')}`);
+    }
+    assert.equal(net.asked('always-empty').length, delays.length + 1, 'asked again on a return');
+});
+
+test('b547_a_cover_empty_twice_then_an_image_loads_in_a_scrolled_list', async (t) => {
+    const m = (await load())!;
+    const net = fakeNet(t, (_id, n) => (n <= 2 ? 'empty' : 'image'));
+    const cache = newCache(m);
+    const request = coverOf('http://b547b.test', 'empty-twice');
+    const passes = await scrollPasses(m, cache, request, net, 30_000);
+    assert.equal(net.asked('empty-twice').length, 3);
+    assert.equal(passes.at(-1)!.at(-1), 'loaded', passes.map((p) => p.join('>')).join(' | '));
+    assert.ok(cache.peek(request.cacheKey), 'the image is kept');
+    assert.ok(
+        !(cache as unknown as { failures: { failed: (key: string) => boolean } }).failures.failed(
+            request.cacheKey,
+        ),
+        'remembered as failed',
+    );
+});

@@ -29,8 +29,10 @@ import { isImageBody } from './shown-stack.ts';
  *   re-ask used to hold the lane for good and leave every other emptied row on that server loading.
  * - **A remount joins the schedule** (cover verify M3, with `options.key`): a row that goes away
  *   stops its cover's schedule but keeps its progress, and the next mount (or a second row of the
- *   same cover) waits for the next ask instead of starting again from the first; within one
- *   schedule's window a cover is asked at most its schedule's count, however often its rows remount.
+ *   same cover) waits for the next ask instead of starting again from the first (or asks at once,
+ *   if that ask is due); a cover is asked at most its schedule's count, however often and however
+ *   far apart its rows remount (B-547: the count ends the schedule, not a window), then it is
+ *   `exhausted`.
  * - **How final a failure is** (cover verify M1, `ImageFetchError.kind`) tells the failure memory
  *   what to keep: `definite` 30 min, `exhausted` 5 min, `transient` (and an abort) nothing.
  */
@@ -282,9 +284,12 @@ type ImageRequestLike = { credentials?: RequestCredentials; headers?: HeadersIni
  * Cover verify M3: an empty-answer schedule's progress, per cover key. The row's abort used to end
  * the schedule and the next mount started it again from its first ask, so a row scrolled past every
  * second asked every second. Kept from the first empty answer until an image, a failure, the
- * schedule running out (`exhausted`, which the failure memory keeps) or the end of its window (the
- * cover's budget from its first ask). Bounded: an entry past its window is dropped when the map
- * grows past `MAX_SCHEDULES`.
+ * schedule running out (`exhausted`, which the failure memory keeps), a forget of the key, or
+ * `SCHEDULE_IDLE_MS` with no caller asking for it. B-547 (ruling 13): not its window. A row
+ * scrolled past now and then waits for the next ask each time, so the 9 asks took longer than the
+ * cover's budget; the window ended, the count started again, and `exhausted` was never written
+ * (12 asks in 166 s on the walk, the tint every pass). The count is bounded by asks, not time.
+ * Bounded in size: idle entries are dropped when the map grows past `MAX_SCHEDULES`.
  */
 type Landed = 'definite' | 'empty' | 'image' | 'transient';
 type Progress = {
@@ -292,11 +297,14 @@ type Progress = {
     /** Review 3: what an ask answered after its caller left (`wake` tells a run waiting for it). */
     landed?: Landed;
     lastAskAt: number;
-    until: number;
+    /** When a caller last asked for this cover (B-547: idle for `SCHEDULE_IDLE_MS`, it goes). */
+    usedAt: number;
     wake?: () => void;
 };
 const schedules = new Map<string, Progress>();
 const MAX_SCHEDULES = 500;
+/** B-547 (ruling 13): a schedule nothing has asked for in this long starts afresh. */
+export const SCHEDULE_IDLE_MS = 10 * 60_000;
 /** Per key, the schedule running now and how many callers wait on it. */
 const running = new Map<
     string,
@@ -317,7 +325,7 @@ const keepProgress = (key: string, progress: Progress) => {
     schedules.set(key, progress);
     if (schedules.size <= MAX_SCHEDULES) return;
     const now = Date.now();
-    for (const [k, p] of schedules) if (p.until <= now) schedules.delete(k);
+    for (const [k, p] of schedules) if (now - p.usedAt >= SCHEDULE_IDLE_MS) schedules.delete(k);
 };
 
 /**
@@ -378,10 +386,11 @@ const runSchedule = async (
     const coverEndpoint = isSubsonicCover(request.url);
     // M3: a schedule a caller left, resumed within its window.
     let progress = key ? schedules.get(key) : undefined;
-    if (progress && progress.until <= Date.now()) {
+    if (progress && Date.now() - progress.usedAt >= SCHEDULE_IDLE_MS) {
         schedules.delete(key!);
         progress = undefined;
     }
+    if (progress) progress.usedAt = Date.now();
     const end = () => {
         if (key && schedules.get(key) === progress) schedules.delete(key);
     };
@@ -399,7 +408,7 @@ const runSchedule = async (
     const budget = new AbortController();
     const budgetTimer = setTimeout(
         () => budget.abort(new Error(`No image within ${budgetMs} ms`)),
-        progress ? progress.until - Date.now() : budgetMs,
+        budgetMs,
     );
     const signal = callerSignal ? AbortSignal.any([callerSignal, budget.signal]) : budget.signal;
     /**
@@ -477,7 +486,7 @@ const runSchedule = async (
                               keepProgress(key, {
                                   asks: asked + 1,
                                   lastAskAt: at,
-                                  until: at + budgetMs,
+                                  usedAt: at,
                               });
                           }
                         : undefined,
@@ -491,6 +500,7 @@ const runSchedule = async (
                         if (!progress) return;
                         progress.asks = attempt + 1;
                         progress.lastAskAt = sentAt;
+                        progress.usedAt = sentAt;
                         progress.landed = undefined;
                     },
                 },
@@ -516,7 +526,7 @@ const runSchedule = async (
             // M3: the first empty answer starts the schedule's progress (a 5xx alone does not, so
             // it is asked at once on the next mount, as before).
             if (key && answer.ok && !progress && !options.stale?.()) {
-                progress = { asks: attempt + 1, lastAskAt: sentAt, until: sentAt + budgetMs };
+                progress = { asks: attempt + 1, lastAskAt: sentAt, usedAt: sentAt };
                 keepProgress(key, progress);
             }
             // Review L1: the whole schedule only for an empty (or unanswered) Subsonic cover.
