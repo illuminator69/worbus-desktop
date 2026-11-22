@@ -509,3 +509,53 @@ test('a_404_that_lands_after_its_tile_left_is_remembered', async (t) => {
     assert.deepEqual([...new Set(again.states)], ['error']);
     again.unmount();
 });
+
+test('a_failed_tile_keeps_its_failure_off_screen', async (t) => {
+    // M2: the Fresh tile stays mounted and is disabled when it leaves the viewport; its `error` went
+    // back to `idle` (the tint) there, and the tile asked again when it came back.
+    const m = (await load())!;
+    const net = fakeNet(t, (id) => (id === 'busy-tile' ? 's503' : 's404'));
+    const cache = new m.cache.ImageMemoryCache(
+        {},
+        {
+            create: (blob) => URL.createObjectURL(blob),
+            revoke: (url) => URL.revokeObjectURL(url),
+        },
+    );
+    const e = element(m, cache, coverOf('http://m2.test', 'tile'));
+    await net.flush();
+    assert.equal(e.state.status, 'error');
+    const from = e.states.length;
+    for (let i = 0; i < 5; i += 1) {
+        e.effect(false); // scrolled away
+        await net.advance(60_000, 10_000);
+        e.effect(true); // back
+        await net.flush();
+    }
+    const between = e.states.slice(from);
+    assert.deepEqual(
+        [...new Set(between)],
+        ['error'],
+        `off screen and back: ${between.join(' > ')} (the tint)`,
+    );
+    assert.equal(net.asked('tile').length, 1, 'asked again within 30 min');
+    e.unmount();
+
+    // A remount off screen of a remembered cover: the icon, not the tint.
+    const off = element(m, cache, coverOf('http://m2.test', 'tile'), false);
+    assert.deepEqual([...new Set(off.states)], ['error'], off.states.join(' > '));
+    off.unmount();
+
+    // A transient failure is not remembered: it keeps `error` off screen, and asks again when back.
+    const busy = element(m, cache, coverOf('http://m2.test', 'busy-tile'));
+    await net.advance(10_000, 500);
+    assert.equal(busy.state.status, 'error');
+    const asked = net.asked('busy-tile').length;
+    const at = busy.states.length;
+    busy.effect(false);
+    assert.deepEqual(busy.states.slice(at), ['error'], 'off screen: still the icon');
+    busy.effect(true);
+    await net.flush();
+    assert.ok(net.asked('busy-tile').length > asked, 'a transient failure is asked again');
+    busy.unmount();
+});

@@ -58,8 +58,10 @@ export class NativeImageCore {
     }
 
     private abortController: AbortController | null = null;
-
     private readonly cache: ImageMemoryCache;
+
+    /** M2: the request whose fetch failed (the `error` shown), kept off screen for that request. */
+    private failedSignature: null | string = null;
     private readonly load: typeof loadCachedImage;
     private loadedSignature: null | string = null;
     private objectUrl: null | string = null;
@@ -174,11 +176,20 @@ export class NativeImageCore {
             return undefined;
         }
 
+        // Off screen (not allowed to load yet). Cover verify M2: a failed tile keeps its failure
+        // (the icon) instead of going back to `idle` (the tint); when it is back it asks again only
+        // if the failure memory does not hold it (below).
         if (!enabled) {
             this.abortCurrentRequest();
-            this.setState((current) =>
-                current.displaySrc ? { ...current, status: 'loaded' } : { status: 'idle' },
-            );
+            const remembered = this.cache.failures.failed(keyOf(request));
+            this.setState((current) => {
+                if (current.displaySrc) return { ...current, status: 'loaded' };
+                const failed =
+                    remembered ||
+                    (current.status === 'error' && this.failedSignature === signature);
+                if (!failed) return { status: 'idle' };
+                return current.status === 'error' ? current : { status: 'error' };
+            });
             return undefined;
         }
 
@@ -187,6 +198,7 @@ export class NativeImageCore {
         if (this.cache.failures.failed(keyOf(request))) {
             this.abortCurrentRequest();
             this.releaseObjectUrl();
+            this.failedSignature = signature;
             this.setState({ status: 'error' });
             this.onFetchError?.();
             return undefined;
@@ -223,6 +235,7 @@ export class NativeImageCore {
             } catch {
                 if (abortController.signal.aborted) return;
                 this.releaseObjectUrl();
+                this.failedSignature = signature;
                 this.setState({ status: 'error' });
                 this.onFetchError?.();
             } finally {
