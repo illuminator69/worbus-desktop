@@ -27,6 +27,12 @@ import { isImageBody } from './shown-stack.ts';
  *   a row that goes away gives the lane back at once; and the whole cover, waiting for the lane
  *   included, has `GIVE_UP_AFTER_MS`, after which it is a failure (the empty-art icon). One stalled
  *   re-ask used to hold the lane for good and leave every other emptied row on that server loading.
+ * - **A remount joins the schedule** (cover verify M3, with `options.key`): a row that goes away
+ *   stops its cover's schedule but keeps its progress, and the next mount (or a second row of the
+ *   same cover) waits for the next ask instead of starting again from the first; within one
+ *   schedule's window a cover is asked at most its schedule's count, however often its rows remount.
+ * - **How final a failure is** (cover verify M1, `ImageFetchError.kind`) tells the failure memory
+ *   what to keep: `definite` 30 min, `exhausted` 5 min, `transient` (and an abort) nothing.
  */
 export const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 16000, 30000, 30000, 30000];
 /** A re-ask with no answer after this is cancelled and counts as empty (review M1). */
@@ -165,9 +171,14 @@ const ask = async (
     reload: boolean,
     signal: AbortSignal,
     timeoutMs: number,
-    onLate?: (blob: Blob) => void,
-    onLateFailure?: () => void,
+    hooks: {
+        onLate?: (blob: Blob) => void;
+        onLateFailure?: () => void;
+        /** M3: the request is being sent now. */
+        onSend?: () => void;
+    } = {},
 ): Promise<Answer> => {
+    const { onLate, onLateFailure, onSend } = hooks;
     const origin = new URL(request.url).origin;
     // A re-ask waits for the server's re-ask lane first, then for one of its slots.
     const releaseLane = reload ? await acquire(reasks, MAX_REASKS_IN_FLIGHT, origin, signal) : null;
@@ -191,6 +202,7 @@ const ask = async (
     const timer = setTimeout(() => timeout.abort(), timeoutMs);
     const sent = (async (): Promise<Answer> => {
         try {
+            onSend?.();
             const response = await fetch(request.url, {
                 ...init,
                 ...(reload ? { cache: 'reload' as RequestCache } : {}),
@@ -228,43 +240,151 @@ const ask = async (
     return Promise.race([sent, whenAborted(signal)]);
 };
 
+type FetchInit = RequestInit & { priority?: 'auto' | 'high' | 'low' };
+type FetchOptions = {
+    budgetMs?: number;
+    delaysMs?: number[];
+    /**
+     * Cover verify M3: the cover's identity (the memory cache's key). With it, the cover's
+     * empty-answer schedule outlives its caller: a caller that comes back joins it (below).
+     */
+    key?: string;
+    /** Cover verify M1: a definite failure that arrived after the caller aborted. */
+    onLateFailure?: () => void;
+    /** Review L3: an image that arrived after the caller aborted (the request ran on). */
+    onLateImage?: (blob: Blob) => void;
+    reaskTimeoutMs?: number;
+};
+type ImageRequestLike = { credentials?: RequestCredentials; headers?: HeadersInit; url: string };
+
+/**
+ * Cover verify M3: an empty-answer schedule's progress, per cover key. The row's abort used to end
+ * the schedule and the next mount started it again from its first ask, so a row scrolled past every
+ * second asked every second. Kept from the first empty answer until an image, a failure, the
+ * schedule running out (`exhausted`, which the failure memory keeps) or the end of its window (the
+ * cover's budget from its first ask). Bounded: an entry past its window is dropped when the map
+ * grows past `MAX_SCHEDULES`.
+ */
+type Progress = { asks: number; lastAskAt: number; until: number };
+const schedules = new Map<string, Progress>();
+const MAX_SCHEDULES = 500;
+/** Per key, the schedule running now and how many callers wait on it. */
+const running = new Map<
+    string,
+    { callers: number; result: Promise<Blob>; settled: boolean; stop: AbortController }
+>();
+
+const keepProgress = (key: string, progress: Progress) => {
+    schedules.set(key, progress);
+    if (schedules.size <= MAX_SCHEDULES) return;
+    const now = Date.now();
+    for (const [k, p] of schedules) if (p.until <= now) schedules.delete(k);
+};
+
+/**
+ * A cover's image. With `options.key` (M3), callers of one cover share one schedule: a second row
+ * of the same cover, or a remount while it runs, waits on it instead of starting another; the
+ * schedule stops (keeping its progress) only when its last caller goes, and the next caller resumes
+ * it at its next ask, never sooner than the schedule's delay after the last one.
+ */
 export const fetchImage = async (
-    request: { credentials?: RequestCredentials; headers?: HeadersInit; url: string },
-    init: RequestInit & { priority?: 'auto' | 'high' | 'low' },
-    options: {
-        budgetMs?: number;
-        delaysMs?: number[];
-        /** Cover verify M1: a definite failure that arrived after the caller aborted. */
-        onLateFailure?: () => void;
-        /** Review L3: an image that arrived after the caller aborted (the request ran on). */
-        onLateImage?: (blob: Blob) => void;
-        reaskTimeoutMs?: number;
-    } = {},
+    request: ImageRequestLike,
+    init: FetchInit,
+    options: FetchOptions = {},
+): Promise<Blob> => {
+    const { key } = options;
+    if (!key) return runSchedule(request, init, options);
+    const { signal: callerSignal, ...rest } = init;
+    if (callerSignal?.aborted) throw abortError(callerSignal);
+    let current = running.get(key);
+    if (!current) {
+        const stop = new AbortController();
+        const created = {
+            callers: 0,
+            result: runSchedule(request, { ...rest, signal: stop.signal }, options),
+            settled: false,
+            stop,
+        };
+        const done = () => {
+            created.settled = true;
+            if (running.get(key) === created) running.delete(key);
+        };
+        created.result.then(done, done);
+        running.set(key, created);
+        current = created;
+    }
+    const joined = current;
+    joined.callers += 1;
+    try {
+        return await Promise.race([joined.result, whenAborted(callerSignal)]);
+    } finally {
+        joined.callers -= 1;
+        if (joined.callers === 0 && !joined.settled) {
+            joined.stop.abort();
+            if (running.get(key) === joined) running.delete(key);
+        }
+    }
+};
+
+const runSchedule = async (
+    request: ImageRequestLike,
+    init: FetchInit,
+    options: FetchOptions,
 ): Promise<Blob> => {
     const delays = options.delaysMs ?? RETRY_DELAYS_MS;
     const budgetMs = options.budgetMs ?? GIVE_UP_AFTER_MS;
     const reaskTimeoutMs = options.reaskTimeoutMs ?? REASK_TIMEOUT_MS;
+    const { key } = options;
     const { signal: callerSignal, ...rest } = init;
+    const coverEndpoint = isSubsonicCover(request.url);
+    // M3: a schedule a caller left, resumed within its window.
+    let progress = key ? schedules.get(key) : undefined;
+    if (progress && progress.until <= Date.now()) {
+        schedules.delete(key!);
+        progress = undefined;
+    }
+    const end = () => {
+        if (key && schedules.get(key) === progress) schedules.delete(key);
+    };
     // Review M1: the cover's budget, from its first ask; lane and slot waiting count in it.
     const budget = new AbortController();
     const budgetTimer = setTimeout(
         () => budget.abort(new Error(`No image within ${budgetMs} ms`)),
-        budgetMs,
+        progress ? progress.until - Date.now() : budgetMs,
     );
     const signal = callerSignal ? AbortSignal.any([callerSignal, budget.signal]) : budget.signal;
-    const coverEndpoint = isSubsonicCover(request.url);
     // M1: whether the last answer was an empty 200 (the cover's budget ending then is `exhausted`).
-    let lastEmpty = false;
+    let lastEmpty = !!progress;
+    let attempt = progress?.asks ?? 0;
+    let sentAt = 0;
     try {
-        for (let attempt = 0; ; attempt += 1) {
+        if (progress) {
+            const asksAgain = coverEndpoint ? delays.length : Math.min(SHORT_REASKS, delays.length);
+            if (attempt > asksAgain) {
+                // Its last ask went out before its caller left: the schedule has run out.
+                end();
+                throw new ImageFetchError(`No image after ${attempt} asks (empty)`, 'exhausted');
+            }
+            const wait = progress.lastAskAt + delays[attempt - 1] - Date.now();
+            if (wait > 0) await sleep(wait, signal);
+        }
+        for (; ; attempt += 1) {
             const answer = await ask(
                 request,
                 rest,
                 attempt > 0,
                 signal,
                 attempt > 0 ? reaskTimeoutMs : budgetMs,
-                options.onLateImage,
-                options.onLateFailure,
+                {
+                    onLate: options.onLateImage,
+                    onLateFailure: options.onLateFailure,
+                    onSend: () => {
+                        sentAt = Date.now();
+                        if (!progress) return;
+                        progress.asks = attempt + 1;
+                        progress.lastAskAt = sentAt;
+                    },
+                },
             );
             const transient =
                 answer.status === 429 ||
@@ -276,11 +396,20 @@ export const fetchImage = async (
                     definiteStatus(answer.status) ? 'definite' : 'transient',
                 );
             }
-            if (answer.blob && answer.blob.size > 0 && isImageBody(answer.type)) return answer.blob;
+            if (answer.blob && answer.blob.size > 0 && isImageBody(answer.type)) {
+                end();
+                return answer.blob;
+            }
             // A document under 200 (a Subsonic error) is the server's answer, not a hiccup.
             if (answer.blob && answer.blob.size > 0)
                 throw new NotAnImage(`Not an image: ${answer.type}`);
             lastEmpty = answer.ok;
+            // M3: the first empty answer starts the schedule's progress (a 5xx alone does not, so
+            // it is asked at once on the next mount, as before).
+            if (key && answer.ok && !progress) {
+                progress = { asks: attempt + 1, lastAskAt: sentAt, until: sentAt + budgetMs };
+                keepProgress(key, progress);
+            }
             // Review L1: the whole schedule only for an empty (or unanswered) Subsonic cover.
             const burstEmptied = (answer.ok || answer.timedOut) && coverEndpoint;
             const asksAgain = burstEmptied ? delays.length : Math.min(SHORT_REASKS, delays.length);
@@ -293,6 +422,8 @@ export const fetchImage = async (
             await sleep(delays[attempt], signal);
         }
     } catch (error) {
+        // M3: only its caller leaving keeps the schedule (an image returned above ends it too).
+        if (!callerSignal?.aborted) end();
         // The cover's budget ran out (not its caller): exhausted if the server last answered empty.
         if (budget.signal.aborted && !callerSignal?.aborted && error === budget.signal.reason) {
             throw new ImageFetchError(

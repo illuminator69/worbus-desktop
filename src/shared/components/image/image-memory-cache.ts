@@ -360,6 +360,8 @@ export const loadCachedImage = async (
     try {
         blob = await fetchImage(request, revalidate ? { ...init, cache: 'no-cache' } : init, {
             ...options,
+            // M3: the cover's empty-answer schedule is per key, joined by a remount.
+            key,
             onLateFailure: () => remember('definite'),
             onLateImage: (late) => {
                 const url = cache.put(key, late, { since });

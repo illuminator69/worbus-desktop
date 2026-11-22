@@ -559,3 +559,64 @@ test('a_failed_tile_keeps_its_failure_off_screen', async (t) => {
     assert.ok(net.asked('busy-tile').length > asked, 'a transient failure is asked again');
     busy.unmount();
 });
+
+const delaysOf = async () =>
+    ((await import('./fetch-image.ts')) as unknown as { RETRY_DELAYS_MS: number[] })
+        .RETRY_DELAYS_MS;
+
+/** The asks' gaps against the schedule: the i-th re-ask comes at least `delays[i]` after the one before. */
+const tooSoon = (asks: Ask[], delays: number[]) =>
+    asks
+        .slice(1)
+        .map((ask, i) => ({ gap: ask.at - asks[i].at, i, min: delays[i] }))
+        .filter(({ gap, min }) => gap < min);
+
+test('a_remount_joins_an_empty_answer_schedule_instead_of_restarting_it', async (t) => {
+    // M3: B-415's empty cover gets the whole schedule (9 asks in about 2 min); the row's abort
+    // ended it and the next mount started again from the first ask, so a row scrolled past every
+    // second asked every second.
+    const m = (await load())!;
+    const delays = await delaysOf();
+    const net = fakeNet(t, () => 'empty');
+    const cache = new m.cache.ImageMemoryCache(
+        {},
+        {
+            create: (blob) => URL.createObjectURL(blob),
+            revoke: (url) => URL.revokeObjectURL(url),
+        },
+    );
+    const request = coverOf('http://m3.test', 'hollow');
+    for (let second = 0; second < 150; second += 1) {
+        const e = element(m, cache, request);
+        await net.advance(900);
+        e.unmount();
+        await net.advance(100);
+    }
+    const asks = net.asked('hollow');
+    assert.ok(asks.length <= delays.length + 1, `${asks.length} asks in 150 s`);
+    assert.deepEqual(tooSoon(asks, delays), [], 'asked twice within one delay step');
+});
+
+test('two_rows_of_one_empty_cover_share_its_schedule', async (t) => {
+    // The side queue holds a song twice: both rows mount together and each ran its own schedule.
+    const m = (await load())!;
+    const delays = await delaysOf();
+    const net = fakeNet(t, () => 'empty');
+    const cache = new m.cache.ImageMemoryCache(
+        {},
+        {
+            create: (blob) => URL.createObjectURL(blob),
+            revoke: (url) => URL.revokeObjectURL(url),
+        },
+    );
+    const a = element(m, cache, coverOf('http://m3-twice.test', 'twice'));
+    const b = element(m, cache, coverOf('http://m3-twice.test', 'twice'));
+    await net.advance(4_000);
+    a.unmount(); // one row leaves; the other keeps the schedule going
+    await net.advance(156_000, 500);
+    const asks = net.asked('twice');
+    assert.ok(asks.length <= delays.length + 1, `${asks.length} asks for one cover`);
+    assert.deepEqual(tooSoon(asks, delays), [], 'asked twice within one delay step');
+    assert.equal(b.state.status, 'error', 'the row that stayed ends as the icon');
+    b.unmount();
+});
