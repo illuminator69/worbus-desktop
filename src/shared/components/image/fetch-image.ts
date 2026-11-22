@@ -63,8 +63,9 @@ const MAX_REASKS_IN_FLIGHT = 1;
 
 /**
  * Cover verify M1: how final a failure is, for the failure memory. `definite`: the server's answer
- * (a 4xx other than 408 and 429, a body that is not an image). `exhausted`: an empty-answer schedule
- * ran out of asks. `transient`: anything else (a 5xx, a 429, a 408, a timeout), never remembered. A
+ * (a 4xx other than 408 and 429, a 501 or 505 (`DEFINITIVE_5XX`, review 4), a body that is not an
+ * image). `exhausted`: an empty-answer schedule ran out of asks. `transient`: anything else (another
+ * 5xx, a 429, a 408, a timeout), never remembered. A
  * network error or an abort is not an `ImageFetchError` at all, and is not remembered either.
  */
 export type FailureKind = 'definite' | 'exhausted' | 'transient';
@@ -83,9 +84,13 @@ export class NotAnImage extends ImageFetchError {
     }
 }
 
-/** A 4xx the server means (not 408 Request Timeout, not 429 Too Many Requests). */
+/**
+ * A 4xx the server means (not 408 Request Timeout, not 429 Too Many Requests), or a 5xx that says it
+ * will not do this at all (review 4: final for the re-asks, so final for the memory too).
+ */
 const definiteStatus = (status: number) =>
-    status >= 400 && status < 500 && status !== 408 && status !== 429;
+    (status >= 400 && status < 500 && status !== 408 && status !== 429) ||
+    DEFINITIVE_5XX.has(status);
 
 const abortError = (signal: AbortSignal) =>
     signal.reason instanceof Error ? signal.reason : new DOMException('Aborted', 'AbortError');
@@ -270,7 +275,14 @@ type ImageRequestLike = { credentials?: RequestCredentials; headers?: HeadersIni
  * cover's budget from its first ask). Bounded: an entry past its window is dropped when the map
  * grows past `MAX_SCHEDULES`.
  */
-type Progress = { asks: number; lastAskAt: number; until: number };
+type Progress = {
+    asks: number;
+    /** Review 3: what an ask answered after its caller left (`wake` tells a run waiting for it). */
+    landed?: 'definite' | 'empty' | 'image';
+    lastAskAt: number;
+    until: number;
+    wake?: () => void;
+};
 const schedules = new Map<string, Progress>();
 const MAX_SCHEDULES = 500;
 /** Per key, the schedule running now and how many callers wait on it. */
@@ -369,6 +381,14 @@ const runSchedule = async (
     const end = () => {
         if (key && schedules.get(key) === progress) schedules.delete(key);
     };
+    const landed = (what: 'definite' | 'empty' | 'image', asked: number) => {
+        if (!progress) return;
+        // An empty answer counts only for the latest ask (an image or a failure always does).
+        if (what === 'empty' && progress.asks !== asked + 1) return;
+        progress.landed = what;
+        if (what !== 'empty') end();
+        progress.wake?.();
+    };
     // Review M1: the cover's budget, from its first ask; lane and slot waiting count in it.
     const budget = new AbortController();
     const budgetTimer = setTimeout(
@@ -384,8 +404,22 @@ const runSchedule = async (
         if (progress) {
             const asksAgain = coverEndpoint ? delays.length : Math.min(SHORT_REASKS, delays.length);
             if (attempt > asksAgain) {
-                // Its last ask went out before its caller left: the schedule has run out.
+                // Its last ask went out before its caller left. Review 3: its answer may still be
+                // the image; wait for it (at most a re-ask's timeout from its send), never a 10th ask.
+                const spent = progress;
+                const wait = spent.lastAskAt + reaskTimeoutMs - Date.now();
+                if (wait > 0 && !spent.landed) {
+                    await Promise.race([
+                        sleep(wait, signal),
+                        new Promise<void>((resolve) => (spent.wake = resolve)),
+                    ]);
+                }
                 end();
+                // The image is in memory by now (`loadCachedImage` takes it): nothing to remember.
+                if (spent.landed === 'image')
+                    throw new ImageFetchError('The image arrived after its row left', 'transient');
+                if (spent.landed === 'definite')
+                    throw new ImageFetchError('The last ask failed after its row left', 'definite');
                 throw new ImageFetchError(`No image after ${attempt} asks (empty)`, 'exhausted');
             }
             const wait = progress.lastAskAt + delays[attempt - 1] - Date.now();
@@ -400,13 +434,18 @@ const runSchedule = async (
                 signal,
                 attempt > 0 ? reaskTimeoutMs : budgetMs,
                 {
-                    onLate: options.onLateImage,
+                    // Review 3: a late image or definite failure ends this run's schedule, so a
+                    // cover later evicted is asked afresh (not resumed as spent).
+                    onLate: (blob) => {
+                        landed('image', asked);
+                        options.onLateImage?.(blob);
+                    },
                     // Review 2: an empty first answer that lands after its row left still starts
                     // the count, so the remount after it waits instead of asking afresh.
                     onLateEmpty: key
                         ? (at) => {
-                              if (progress || schedules.has(key) || forgets !== forgetsAtStart)
-                                  return;
+                              if (progress) return landed('empty', asked);
+                              if (schedules.has(key) || forgets !== forgetsAtStart) return;
                               keepProgress(key, {
                                   asks: asked + 1,
                                   lastAskAt: at,
@@ -414,12 +453,16 @@ const runSchedule = async (
                               });
                           }
                         : undefined,
-                    onLateFailure: options.onLateFailure,
+                    onLateFailure: () => {
+                        landed('definite', asked);
+                        options.onLateFailure?.();
+                    },
                     onSend: () => {
                         sentAt = Date.now();
                         if (!progress) return;
                         progress.asks = attempt + 1;
                         progress.lastAskAt = sentAt;
+                        progress.landed = undefined;
                     },
                 },
             );

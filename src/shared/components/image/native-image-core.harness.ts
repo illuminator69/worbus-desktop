@@ -751,3 +751,91 @@ test('review_2_a_late_empty_answer_starts_the_schedules_count', async (t) => {
     assert.ok(asks[1].at - asks[0].at >= delays[0], 'the second first ask came sooner than 1 s');
     assert.deepEqual(tooSoon(schedule, delays), [], 'asked twice within one delay step');
 });
+
+test('review_3a_a_remount_during_the_last_ask_waits_for_its_answer', async (t) => {
+    // The 9th (last) ask is in flight when the row leaves and comes back. The remount ended at
+    // once as `exhausted` (5 min of icon), though that answer was the image.
+    const m = (await load())!;
+    const net = fakeNet(t, (_id, n) => (n === 9 ? ['image', 5000] : 'empty'));
+    const cache = newCache(m);
+    const request = coverOf('http://r3a.test', 'last-ask');
+    const e = element(m, cache, request);
+    await net.advance(122_000, 500);
+    assert.equal(net.asked('last-ask').length, 9);
+    e.unmount();
+    await net.advance(500); // gone for a moment: the schedule stops (a same-tick remount joins it)
+    const again = element(m, cache, request);
+    await net.advance(30_000, 500);
+    assert.equal(net.asked('last-ask').length, 9, 'a 10th ask');
+    assert.equal(again.state.status, 'loaded', again.states.join(' > '));
+    again.unmount();
+});
+
+test('review_3a_a_spent_schedule_never_asks_a_10th_time', async (t) => {
+    const m = (await load())!;
+    const net = fakeNet(t, (_id, n) => (n === 9 ? ['empty', 5000] : 'empty'));
+    const cache = newCache(m);
+    const request = coverOf('http://r3a2.test', 'spent');
+    const e = element(m, cache, request);
+    await net.advance(122_000, 500);
+    e.unmount();
+    await net.advance(500); // gone for a moment: the schedule stops (a same-tick remount joins it)
+    const again = element(m, cache, request);
+    await net.advance(30_000, 500);
+    assert.equal(net.asked('spent').length, 9, 'a 10th ask');
+    assert.equal(again.state.status, 'error');
+    again.unmount();
+});
+
+test('review_3b_a_late_cover_evicted_later_is_asked_again', async (t) => {
+    // The 9th ask's late image was kept; the entry then went (LRU or `forget`). The next mount
+    // resumed the spent schedule and remembered a cover that exists as `exhausted` for 5 min.
+    const m = (await load())!;
+    const net = fakeNet(t, (_id, n) => (n === 9 ? ['image', 5000] : 'empty'));
+    const cache = newCache(m);
+    const request = coverOf('http://r3b.test', 'evicted');
+    const e = element(m, cache, request);
+    await net.advance(122_000, 500);
+    e.unmount();
+    await net.advance(6000, 500); // the late image lands and is kept
+    assert.ok(cache.peek(request.cacheKey), 'the late image was kept');
+    cache.forget(request.cacheKey);
+    const again = element(m, cache, request);
+    await net.flush();
+    assert.equal(net.asked('evicted').length, 10, 'an evicted cover was not asked again');
+    again.unmount();
+});
+
+test('review_4_a_501_is_remembered_like_a_404', async (t) => {
+    // fetchImage fails 501/505 at once (DEFINITIVE_5XX): final there, so final here too.
+    const m = (await load())!;
+    const net = fakeNet(t, () => 's501');
+    const cache = newCache(m);
+    const request = coverOf('http://r4.test', 'not-implemented');
+    for (let i = 0; i < 5; i += 1) await mountOnce(m, cache, request, net);
+    assert.equal(net.asked('not-implemented').length, 1, 'a 501 was asked on every mount');
+    await net.advance(30 * MIN, 60_000);
+    await mountOnce(m, cache, request, net);
+    assert.equal(net.asked('not-implemented').length, 2, 'past 30 min it is asked again');
+});
+
+test('review_5_a_recycled_tile_off_screen_does_not_carry_the_old_covers_icon', async (t) => {
+    const m = (await load())!;
+    const net = fakeNet(t, (id) => (id === 'tile-a' ? 's404' : 'image'));
+    const cache = newCache(m);
+    const e = element(m, cache, coverOf('http://r5.test', 'tile-a'));
+    await net.flush();
+    assert.equal(e.state.status, 'error');
+    e.effect(false, coverOf('http://r5.test', 'tile-b')); // recycled while off screen
+    assert.equal(e.state.status, 'idle', "the new cover shows the old one's icon");
+    e.unmount();
+});
+
+test('review_5_the_debounce_skip_is_in_the_effective_request', () => {
+    const image = readFileSync(new URL('./image.tsx', import.meta.url), 'utf8');
+    assert.match(
+        image,
+        /effectiveImageRequest =\s*isInSessionCache \|\| failedLately \|\| !enableDebounce/,
+        'a remembered failure is not exempt from the debounce',
+    );
+});

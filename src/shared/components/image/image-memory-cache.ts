@@ -371,6 +371,9 @@ export const loadCachedImage = async (
             },
         });
     } catch (error) {
+        // Review 3: the image arrived meanwhile (a late answer of the schedule's last ask).
+        const arrived = cache.take(key);
+        if (arrived) return arrived;
         if (error instanceof ImageFetchError && error.kind !== 'transient') {
             remember(error.kind);
         }

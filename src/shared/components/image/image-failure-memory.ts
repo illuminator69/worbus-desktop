@@ -4,7 +4,7 @@
  *
  * B-412 chose "a failed cover is asked again on the next mount" so a passing error recovers; this
  * bounds it. Only what `fetchImage` calls final is kept: a `definite` failure (a 4xx other than 408
- * and 429, or a body that is not an image) for `FAILURE_MEMORY_MS`, an `exhausted` empty-answer
+ * and 429, a 501 or 505, or a body that is not an image) for `FAILURE_MEMORY_MS`, an `exhausted` empty-answer
  * schedule for `EXHAUSTED_MEMORY_MS`. A transient answer (a 5xx, a 429, a timeout, a network error)
  * or an abort is never kept: the next mount asks again, as before. Keyed like the memory cache
  * (`cacheKey || url`); a cover changed from inside the app is forgotten with it (`forgetItems`).
