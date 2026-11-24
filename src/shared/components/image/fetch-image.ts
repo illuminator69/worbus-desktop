@@ -11,8 +11,8 @@ import { isImageBody } from './shown-stack.ts';
  *   request runs to its end (and its bytes are dropped), so it cannot empty other songs' covers.
  *   A request still waiting for a slot is dropped without being sent.
  * - **At most `MAX_IN_FLIGHT` cover requests per server at once**, so one page does not open a
- *   burst of them (the waves above are what a burst makes). A freed slot goes to the newest
- *   waiter, the row that came on screen last (B-546).
+ *   burst of them (the waves above are what a burst makes). A freed slot goes to a re-ask, then
+ *   to a row that has waited a second, then to the rows that came on screen last (B-546).
  * - **An empty 200, a 429 or a 5xx is asked again** after `delaysMs`, past the HTTP cache
  *   (`cache: 'reload'`, so the empty answer Chromium stored is not handed back). A non-image
  *   document under 200 (a Subsonic error), a 501 or 505, and any other status fail at once. Only
@@ -141,15 +141,36 @@ const whenAborted = (signal: AbortSignal | null | undefined) =>
 const sleep = (ms: number, signal: AbortSignal | null | undefined) =>
     Promise.race([new Promise<void>((resolve) => setTimeout(resolve, ms)), whenAborted(signal)]);
 
-type Pool = Map<string, { active: number; waiting: (() => void)[] }>;
+type Pool = Map<string, { active: number; burst: { at: number; id: number }; waiting: Waiter[] }>;
+/** A waiter for a slot: when it was queued, its burst, and whether it is a re-ask. */
+type Waiter = { at: number; burst: number; reask: boolean; take: () => void };
 
 /**
- * Per server (URL origin): the requests in flight and the ones waiting for a slot. B-546: a freed
- * slot goes to the **newest** waiter. In a fast scroll the oldest waiters are the rows about to
- * leave (an abort takes a gone row out), and serving them first sent each row's ask ~260 ms after
- * it mounted, as it left (measured: rows mounted ~300 ms, an answer ~150 ms), so rows stayed tinted
- * while on screen; newest first asks ~50 ms after mount. While rows pass faster than 4 slots answer,
- * some are still passed unasked whatever the order, and load for the first time on the way back.
+ * B-546 review: waiters queued within this span of a burst's first one are one burst (the rows
+ * one scroll step or one page render mounts).
+ */
+export const BURST_MS = 50;
+/**
+ * B-546 review: a first ask that has waited this long goes before newer ones. A fast scroll's rows
+ * leave at ~300 ms, so they never reach it; a row that stays (a player bar cover, the side queue
+ * while the page scrolls) waits at most this plus one answer.
+ */
+export const LONG_WAIT_MS = 1000;
+
+/**
+ * Per server (URL origin): the requests in flight and the ones waiting for a slot. A freed slot
+ * goes, in this order, to (`nextWaiter`):
+ * 1. a re-ask, first come first served (it holds the server's one re-ask lane while it waits; a
+ *    cover in its empty-answer schedule otherwise ran out its budget behind a fast scroll and was
+ *    remembered `exhausted`);
+ * 2. a first ask that has waited `LONG_WAIT_MS`, oldest first;
+ * 3. otherwise the newest burst, oldest first within it. B-546: in a fast scroll the oldest
+ *    waiters are the rows about to leave (an abort takes a gone row out), and serving them first
+ *    sent each row's ask ~260 ms after it mounted, as it left (measured: rows mounted ~300 ms, an
+ *    answer ~150 ms), so rows stayed tinted while on screen; the newest burst first asks ~50 ms
+ *    after mount, and a page that opens many covers at once still fills top-down. While rows pass
+ *    faster than 4 slots answer, some are still passed unasked whatever the order, and load for
+ *    the first time on the way back.
  */
 const servers: Pool = new Map();
 /**
@@ -162,22 +183,31 @@ const reasks: Pool = new Map();
 const slotFor = (pool: Pool, origin: string) => {
     let server = pool.get(origin);
     if (!server) {
-        server = { active: 0, waiting: [] };
+        server = { active: 0, burst: { at: -Infinity, id: 0 }, waiting: [] };
         pool.set(origin, server);
     }
     return server;
 };
 
+/** The index of the waiter a freed server slot goes to (`servers`' order); `waiting` is in queue order. */
+const nextWaiter = (waiting: Waiter[], now: number) => {
+    const reask = waiting.findIndex((w) => w.reask);
+    if (reask >= 0) return reask;
+    if (now - waiting[0].at >= LONG_WAIT_MS) return 0;
+    const newest = waiting[waiting.length - 1].burst;
+    return waiting.findIndex((w) => w.burst === newest);
+};
+
 /**
  * A slot to send in; rejects (and gives up its place) if the caller aborts while it waits. A freed
- * slot goes to the oldest waiter, or with `newestFirst` to the newest (B-546).
+ * slot goes to the oldest waiter, or with `turn` by `servers`' order (`nextWaiter`, B-546).
  */
 const acquire = (
     pool: Pool,
     limit: number,
     origin: string,
     signal: AbortSignal | null | undefined,
-    newestFirst = false,
+    turn?: { reask: boolean },
 ) =>
     new Promise<() => void>((resolve, reject) => {
         const server = slotFor(pool, origin);
@@ -186,7 +216,9 @@ const acquire = (
             if (released) return;
             released = true;
             server.active -= 1;
-            (newestFirst ? server.waiting.pop() : server.waiting.shift())?.();
+            if (server.waiting.length === 0) return;
+            const i = turn ? nextWaiter(server.waiting, Date.now()) : 0;
+            server.waiting.splice(i, 1)[0].take();
         };
         const take = () => {
             server.active += 1;
@@ -194,9 +226,16 @@ const acquire = (
         };
         if (signal?.aborted) return reject(abortError(signal));
         if (server.active < limit) return take();
-        const waiter = () => {
-            signal?.removeEventListener('abort', onAbort);
-            take();
+        const now = Date.now();
+        if (now - server.burst.at > BURST_MS) server.burst = { at: now, id: server.burst.id + 1 };
+        const waiter: Waiter = {
+            at: now,
+            burst: server.burst.id,
+            reask: turn?.reask ?? false,
+            take: () => {
+                signal?.removeEventListener('abort', onAbort);
+                take();
+            },
         };
         const onAbort = () => {
             server.waiting = server.waiting.filter((w) => w !== waiter);
@@ -256,7 +295,7 @@ const ask = async (
     const releaseLane = reload ? await acquire(reasks, MAX_REASKS_IN_FLIGHT, origin, signal) : null;
     let releaseSlot: () => void;
     try {
-        releaseSlot = await acquire(servers, MAX_IN_FLIGHT, origin, signal, true);
+        releaseSlot = await acquire(servers, MAX_IN_FLIGHT, origin, signal, { reask: reload });
     } catch (error) {
         releaseLane?.();
         throw error;

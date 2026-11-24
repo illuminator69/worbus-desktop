@@ -581,14 +581,24 @@ test('a_definitive_answer_fails_at_the_first', async () => {
  * reads as a reload. A freed slot goes to the newest waiter: the rows now on screen are served
  * first, and a row that has scrolled away is dropped unsent, as before.
  */
-const orderStandIn = async () => {
+const orderStandIn = async (emptyFirst: ReadonlySet<string> = new Set()) => {
     const order: string[] = [];
-    const held: (() => void)[] = [];
+    const held: { id: string; send: () => void }[] = [];
     const server = createServer((req, res) => {
-        order.push(new URL(req.url ?? '', 'http://x').searchParams.get('id') ?? '');
-        held.push(() => {
-            res.setHeader('Content-Type', 'image/jpeg');
-            res.end(JPEG);
+        const id = new URL(req.url ?? '', 'http://x').searchParams.get('id') ?? '';
+        const first = !order.includes(id);
+        order.push(id);
+        held.push({
+            id,
+            send: () => {
+                if (first && emptyFirst.has(id)) {
+                    res.setHeader('Content-Length', '0');
+                    res.end();
+                    return;
+                }
+                res.setHeader('Content-Type', 'image/jpeg');
+                res.end(JPEG);
+            },
         });
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -597,12 +607,21 @@ const orderStandIn = async () => {
         for (let i = 0; i < 200 && order.length < asked; i += 1) await wait(5);
         assert.equal(order.length, asked, `asked ${order.join(' ')}`);
     };
+    const answerAll = () => held.splice(0).forEach((h) => h.send());
     return {
-        /** Answer every request held so far. */
-        answer: () => held.splice(0).forEach((send) => send()),
+        /** Answer every request held so far, or those of `ids`. */
+        answer: (ids?: string[]) => {
+            if (!ids) return answerAll();
+            for (const h of held.filter((x) => ids.includes(x.id))) {
+                held.splice(held.indexOf(h), 1);
+                h.send();
+            }
+        },
+        /** Answer the request held longest. */
+        answerOldest: () => held.shift()?.send(),
         base: `http://127.0.0.1:${port}`,
         close: () => {
-            held.splice(0).forEach((send) => send());
+            answerAll();
             server.closeAllConnections();
             server.close();
         },
@@ -627,7 +646,8 @@ test('after_a_fast_scroll_the_rows_on_screen_get_the_slots_first', async () => {
         await s.until(4);
         const passed = ['p1', 'p2', 'p3', 'p4'].map(() => new AbortController());
         const passedAsks = passed.map((c, i) => settle(ask(`p${i + 1}`, c.signal)));
-        await wait(10);
+        // A later scroll step (one is 120 ms), so another burst (`BURST_MS`).
+        await wait(70);
         const onScreen = ['n1', 'n2', 'n3', 'n4'].map((id) =>
             ask(id, new AbortController().signal),
         );
@@ -651,6 +671,144 @@ test('after_a_fast_scroll_the_rows_on_screen_get_the_slots_first', async () => {
             'a row that scrolled away gets nothing',
         );
         assert.equal(s.order.length, 8, `a row that scrolled away was asked: ${s.order.join(' ')}`);
+    } finally {
+        s.close();
+    }
+});
+
+/**
+ * B-546 review, finding 1: newest-first alone is a stack. While other rows arrive faster than the
+ * 4 slots answer (a fast scroll in another list on the same server), a cover that stays mounted
+ * waited until the arrivals stopped, and a re-ask after an empty 200 ran out its budget and was
+ * remembered `exhausted` 5 min (the reviewer's probe: 3/3). A re-ask is served first, and a first
+ * ask that has waited `LONG_WAIT_MS` (1 s; a fast scroll's rows leave at ~300 ms) before newer ones.
+ * Finding 2: a page that opens many covers at once filled bottom-up after the first four; waiters
+ * queued within `BURST_MS` of each other are one burst, served oldest first.
+ */
+test('a_re_ask_of_a_mounted_cover_is_not_held_off_by_rows_scrolling_past', async () => {
+    const s = await orderStandIn(new Set(['stays']));
+    try {
+        const fetchImage = (await load())!;
+        const ask = (id: string) =>
+            fetchImage(
+                { url: `${s.base}/rest/getCoverArt.view?id=${id}&size=80` },
+                { signal: new AbortController().signal },
+                { budgetMs: 3000, delaysMs: [1, 1, 1] },
+            );
+        // The cover that stays, and three rows, hold the four slots; four rows wait behind them.
+        const stays = settle(ask('stays'));
+        const rows = ['r1', 'r2', 'r3'].map(ask);
+        await s.until(4);
+        rows.push(...['q1', 'q2', 'q3', 'q4'].map(ask));
+        await wait(10);
+        // Its first answer is B-415's empty 200: its slot goes to a waiting row, and its re-ask is
+        // due 1 ms later and waits for a slot.
+        s.answer(['stays']);
+        await s.until(5);
+        await wait(20);
+        // Rows keep scrolling in (a later step); then the four slots free at once.
+        rows.push(...['z1', 'z2', 'z3', 'z4'].map(ask));
+        await wait(70);
+        s.answer();
+        await s.until(9);
+        assert.ok(
+            s.order.slice(5).includes('stays'),
+            `the newer rows took every freed slot while the re-ask waited: ${s.order.join(' ')}`,
+        );
+        const all = [stays, ...rows.map(settle)];
+        for (let i = 0; i < 400 && all.some((x) => x.value === 'pending'); i += 1) {
+            s.answer();
+            await wait(5);
+        }
+        assert.equal(stays.value, 'image');
+        assert.ok(
+            all.every((x) => x.value === 'image'),
+            'every row got its cover',
+        );
+    } finally {
+        s.close();
+    }
+});
+
+test('a_first_ask_that_has_waited_a_second_goes_before_newer_rows', async () => {
+    const s = await orderStandIn();
+    try {
+        const fetchImage = (await load())!;
+        const ask = (id: string, signal: AbortSignal) =>
+            settle(
+                fetchImage(
+                    { url: `${s.base}/rest/getCoverArt.view?id=${id}&size=80` },
+                    { signal },
+                    { budgetMs: 5000, delaysMs: [1] },
+                ),
+            );
+        const mounted = () => new AbortController().signal;
+        ['r1', 'r2', 'r3', 'r4'].forEach((id) => ask(id, mounted()));
+        await s.until(4);
+        const askedAt = Date.now();
+        const stays = ask('stays', mounted());
+        // A fast scroll: every 100 ms four rows mount (and leave 300 ms later) and one slot frees.
+        let sentAfter = -1;
+        for (let step = 0; step < 14 && sentAfter < 0; step += 1) {
+            await wait(90);
+            const leave = new AbortController();
+            for (let j = 0; j < 4; j += 1) ask(`s${step}-${j}`, leave.signal);
+            setTimeout(() => leave.abort(), 300);
+            await wait(10);
+            const before = s.order.length;
+            s.answerOldest();
+            await s.until(before + 1);
+            if (s.order.at(-1) === 'stays') sentAfter = Date.now() - askedAt;
+        }
+        assert.ok(
+            sentAfter >= 0 && sentAfter <= 1000 + 150,
+            `held off by the rows scrolling past (${sentAfter < 0 ? 'never sent' : `sent after ${sentAfter} ms`})`,
+        );
+        for (let i = 0; i < 200 && stays.value === 'pending'; i += 1) {
+            s.answer();
+            await wait(5);
+        }
+        assert.equal(stays.value, 'image');
+    } finally {
+        s.close();
+    }
+});
+
+/** Every cover answered after `holdMs`; when each answer was sent, in ms from the start. */
+const timedStandIn = async (holdMs: number) => {
+    const done = new Map<string, number>();
+    const t0 = Date.now();
+    const server = createServer((req, res) => {
+        const id = new URL(req.url ?? '', 'http://x').searchParams.get('id') ?? '';
+        setTimeout(() => {
+            done.set(id, Date.now() - t0);
+            res.setHeader('Content-Type', 'image/jpeg');
+            res.end(JPEG);
+        }, holdMs);
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as { port: number };
+    return { base: `http://127.0.0.1:${port}`, close: () => server.close(), done };
+};
+
+test('a_page_that_opens_many_covers_at_once_fills_top_down', async () => {
+    const s = await timedStandIn(10);
+    try {
+        const fetchImage = (await load())!;
+        const ids = Array.from({ length: 50 }, (_, i) => `t${String(i + 1).padStart(2, '0')}`);
+        await Promise.all(
+            ids.map((id) =>
+                fetchImage(
+                    { url: `${s.base}/rest/getCoverArt.view?id=${id}&size=80` },
+                    { signal: new AbortController().signal },
+                    { delaysMs: [1] },
+                ),
+            ),
+        );
+        assert.ok(
+            s.done.get('t05')! < s.done.get('t50')!,
+            `the 5th tile done at ${s.done.get('t05')} ms, the 50th at ${s.done.get('t50')} ms`,
+        );
     } finally {
         s.close();
     }
