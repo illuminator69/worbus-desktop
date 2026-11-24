@@ -705,8 +705,10 @@ test('a_re_ask_of_a_mounted_cover_is_not_held_off_by_rows_scrolling_past', async
         // due 1 ms later and waits for a slot.
         s.answer(['stays']);
         await s.until(5);
-        await wait(20);
-        // Rows keep scrolling in (a later step); then the four slots free at once.
+        // A later scroll step (`BURST_MS` past the re-ask's burst), so only the re-ask rule can
+        // serve it before the newer rows.
+        await wait(70);
+        // Rows keep scrolling in; then the four slots free at once.
         rows.push(...['z1', 'z2', 'z3', 'z4'].map(ask));
         await wait(70);
         s.answer();

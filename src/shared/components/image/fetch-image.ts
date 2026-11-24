@@ -189,6 +189,12 @@ const slotFor = (pool: Pool, origin: string) => {
     return server;
 };
 
+/**
+ * The slot order's clock (re-review N2): monotonic, so a wall-clock jump (NTP, a resume from
+ * suspend) cannot regroup the bursts or age every waiter at once.
+ */
+const slotClock = () => performance.now();
+
 /** The index of the waiter a freed server slot goes to (`servers`' order); `waiting` is in queue order. */
 const nextWaiter = (waiting: Waiter[], now: number) => {
     const reask = waiting.findIndex((w) => w.reask);
@@ -217,7 +223,7 @@ const acquire = (
             released = true;
             server.active -= 1;
             if (server.waiting.length === 0) return;
-            const i = turn ? nextWaiter(server.waiting, Date.now()) : 0;
+            const i = turn ? nextWaiter(server.waiting, slotClock()) : 0;
             server.waiting.splice(i, 1)[0].take();
         };
         const take = () => {
@@ -226,7 +232,7 @@ const acquire = (
         };
         if (signal?.aborted) return reject(abortError(signal));
         if (server.active < limit) return take();
-        const now = Date.now();
+        const now = slotClock();
         if (now - server.burst.at > BURST_MS) server.burst = { at: now, id: server.burst.id + 1 };
         const waiter: Waiter = {
             at: now,
