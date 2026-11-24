@@ -527,7 +527,7 @@ test('busy_says_so_in_a_dialog', () => {
 });
 
 /** Two copies in two processes, started together on a big old folder; their results. */
-const race = async (files: number, staleMs?: number, kb = 100) => {
+const race = async (files: number, staleMs?: number, kb = 100, perFileMs?: number) => {
     const { old, root } = rootWithOld();
     const scripts = mkdtempSync(path.join(tmpdir(), 'worbus-race-'));
     try {
@@ -544,7 +544,10 @@ const go = Number(process.argv[2]);
 while (Date.now() < go);
 try {
     const staleMs = process.argv[4] ? Number(process.argv[4]) : undefined;
-    const out = migrateFromFeishin({ configRoot: process.argv[3], dev: false, isOldAppLive: () => false, staleMs });
+    const perFileMs = process.argv[5] ? Number(process.argv[5]) : 0;
+    const pause = new Int32Array(new SharedArrayBuffer(4));
+    const afterFile = perFileMs ? () => Atomics.wait(pause, 0, 0, perFileMs) : undefined;
+    const out = migrateFromFeishin({ afterFile, configRoot: process.argv[3], dev: false, isOldAppLive: () => false, staleMs });
     process.stdout.write(out.result);
 } catch (error) {
     process.stdout.write('ERROR ' + error);
@@ -554,8 +557,8 @@ try {
         const go = Date.now() + 1500;
         const run = () =>
             new Promise<string>((resolve) => {
-                const args = [script, String(go), root];
-                if (staleMs) args.push(String(staleMs));
+                const args = [script, String(go), root, String(staleMs ?? '')];
+                if (perFileMs) args.push(String(perFileMs));
                 const child = spawn(process.execPath, args);
                 let out = '';
                 child.stdout.on('data', (data) => (out += data));
@@ -586,12 +589,14 @@ test('two_concurrent_copies_copy_once', async () => {
 
 test('heartbeat_keeps_a_long_copy_held', async () => {
     // A copy far longer than the stale bound (here 250 ms): only the holder's heartbeat keeps the
-    // waiting launch from taking its lock over.
-    const out = await race(6000, 250, 4);
-    assert.ok(out.ms > 500, `the copy outlasts the bound twice or more (${out.ms} ms)`);
+    // waiting launch from taking its lock over. B-551: the copy's length is the test's own, 400
+    // files with a 3 ms pause after each (1.2 s or more on any disk), not the disk's speed: 6,000
+    // real files took 429 ms on the workstation and 214 ms on a tmpfs, under the bound itself.
+    const out = await race(400, 250, 4, 3);
+    assert.ok(out.ms >= 1200, `the copy outlasts the bound four times or more (${out.ms} ms)`);
     assert.deepEqual(out.results, ['already', 'copied'], 'one copies, the other waits for it');
     assert.deepEqual(out.entries, ['Worbus', 'feishin'], 'nothing moved aside');
-    assert.equal(out.arrived, 6000);
+    assert.equal(out.arrived, 400);
 });
 
 test('copy_counts_only_what_it_wrote', async () => {

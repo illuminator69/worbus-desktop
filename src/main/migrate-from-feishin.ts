@@ -193,6 +193,7 @@ const copyTree = (
     top: boolean,
     count: { bytes: number; files: number },
     beat: () => void,
+    afterFile?: () => void,
 ) => {
     mkdirSync(to);
     for (const name of readdirSync(from)) {
@@ -204,7 +205,7 @@ const copyTree = (
         if (st.isSymbolicLink()) {
             symlinkSync(readlinkSync(src), dest);
         } else if (st.isDirectory()) {
-            copyTree(src, dest, false, count, beat);
+            copyTree(src, dest, false, count, beat, afterFile);
         } else if (st.isFile()) {
             let size = st.size;
             if (top && name === SETTINGS_FILE) {
@@ -216,6 +217,7 @@ const copyTree = (
             }
             count.files += 1;
             count.bytes += size;
+            afterFile?.();
         }
     }
 };
@@ -358,6 +360,8 @@ const acquireCopyLock = (
 };
 
 export const migrateFromFeishin = (opts: {
+    /** Called after each file is copied: a test's way to set the copy's length (B-551). */
+    afterFile?: () => void;
     configRoot: string;
     dev: boolean;
     isOldAppLive: (oldDir: string) => boolean;
@@ -404,7 +408,14 @@ export const migrateFromFeishin = (opts: {
         rmSync(temp, { force: true, recursive: true });
 
         const count = { bytes: 0, files: 0 };
-        copyTree(oldDir, temp, true, count, heartbeat(lock, Math.min(1000, staleMs / 5)));
+        copyTree(
+            oldDir,
+            temp,
+            true,
+            count,
+            heartbeat(lock, Math.min(1000, staleMs / 5)),
+            opts.afterFile,
+        );
 
         // R3 (a): a Worbus folder without the marker (a crashed first start, or one Electron made)
         // is moved aside, never deleted.
