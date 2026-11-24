@@ -33,8 +33,10 @@ interface FreshOrderRow {
     artistPlays?: number;
     /** Absent: lb-bot did not say (an older lb-bot or a cached body). False: no art. */
     hasCover?: boolean;
+    /** The library album, when the release is owned: the shelf's key for a row with no group. */
+    releaseAlbumId?: string;
     releaseDate: string;
-    /** Absent or empty: lb-bot named no release group (an older body); the shelf keeps the row. */
+    /** Absent or empty: lb-bot named no release group (an older body); see `freshShelf`. */
     releaseGroupMbid?: string;
     releaseName: string;
     type?: string;
@@ -199,10 +201,11 @@ export const freshCoverUrl = (row: { coverUrl: string; hasCover?: boolean }): nu
 
 /**
  * The Fresh shelf: the page's rows in the page's order, one per release group (B-542: the first
- * row of each group in that order, as Android's `freshShelfReleases`; a row naming no group is
- * kept as it is), then the first `size` of them that have art (`hasCover !== false`). When no row
- * has art the shelf is the first `size` of those rows, so the Home row never vanishes because
- * nothing has art. The page itself still lists every release, every edition included.
+ * row of each group in that order, as Android's `freshShelfReleases`; a row naming no group is one
+ * per library album, and a row with neither is kept as it is), then the first `size` of them that
+ * have art (`hasCover !== false`). When no row has art the shelf is the first `size` of those rows,
+ * so the Home row never vanishes because nothing has art. The page itself still lists every
+ * release, every edition included.
  */
 export const freshShelf = <T extends FreshOrderRow>(
     rows: readonly T[] | undefined,
@@ -214,10 +217,12 @@ export const freshShelf = <T extends FreshOrderRow>(
     const ordered = freshBuckets(rows, filters, now)
         .flatMap((bucket) => bucket.releases)
         .filter((release) => {
-            const group = release.releaseGroupMbid;
-            if (!group) return true;
-            if (seenGroups.has(group)) return false;
-            seenGroups.add(group);
+            const key = release.releaseGroupMbid
+                ? `rg:${release.releaseGroupMbid}`
+                : release.releaseAlbumId && `al:${release.releaseAlbumId}`;
+            if (!key) return true;
+            if (seenGroups.has(key)) return false;
+            seenGroups.add(key);
             return true;
         });
     const withArt = ordered.filter((release) => release.hasCover !== false);

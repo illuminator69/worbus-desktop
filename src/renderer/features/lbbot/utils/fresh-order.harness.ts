@@ -35,6 +35,7 @@ interface Row {
     artistOwned: boolean;
     artistPlays?: number;
     hasCover?: boolean;
+    releaseAlbumId?: string;
     releaseDate: string;
     releaseGroupMbid?: string;
     releaseName: string;
@@ -492,5 +493,25 @@ test('freshShelf: rows without a release group are all kept (an older lb-bot bod
     assert.deepEqual(
         freshShelf(rows, { scope: 'all', sort: 'newest', type: 'all' }, NOW).map((r) => r.artist),
         ['Aa', 'Bb', 'Cc', 'Dd'],
+    );
+});
+
+test('freshShelf: a row with no release group is one per library album, as on Android', () => {
+    // Review (B-542, Info 4): Android keys a row `releaseGroupMbid.ifBlank { releaseAlbumId }`. A row
+    // with neither is kept (the plan: rows without a group keep their place).
+    const rows = [
+        row('Aa', '2026-10-28', { releaseAlbumId: 'al-1', releaseName: 'Edition' }),
+        row('Bb', '2026-10-27', { releaseAlbumId: 'al-2', releaseGroupMbid: '' }),
+        row('Aa', '2026-10-26', { releaseAlbumId: 'al-1', releaseName: 'Other edition' }),
+        row('Cc', '2026-10-25'),
+        row('Dd', '2026-10-24', { releaseAlbumId: '', releaseGroupMbid: '' }),
+        row('Ee', '2026-10-23', { releaseAlbumId: 'al-1', releaseGroupMbid: 'rg-1' }),
+        row('Ff', '2026-10-22', { releaseAlbumId: 'al-9', releaseGroupMbid: 'rg-1' }),
+    ];
+    assert.deepEqual(
+        freshShelf(rows, { scope: 'all', sort: 'newest', type: 'all' }, NOW).map(
+            (r) => `${r.artist} ${r.releaseName}`,
+        ),
+        ['Aa Edition', 'Bb Bb LP', 'Cc Cc LP', 'Dd Dd LP', 'Ee Ee LP'],
     );
 });
