@@ -243,7 +243,28 @@ test('the_hook_is_the_core_in_react', () => {
  * milliseconds. Each test uses its own origin and ids (fetch-image's pools and schedules are per
  * module).
  */
-type Answer = 'empty' | 'html200' | 'image2' | 'image' | 'network' | 's404' | 's501' | 's503';
+type Answer =
+    | 'empty'
+    | 'html200'
+    | 'image2'
+    | 'image'
+    | 'missingParam'
+    | 'network'
+    | 'notFoundXml'
+    | 'refusedJson'
+    | 'refusedXml'
+    | 's401'
+    | 's403'
+    | 's404'
+    | 's501'
+    | 's503';
+
+const subsonicXml = (code: number, message: string) =>
+    new Response(
+        `<subsonic-response xmlns="http://subsonic.org/restapi" status="failed" version="1.16.1">` +
+            `<error code="${code}" message="${message}"></error></subsonic-response>`,
+        { headers: { 'Content-Type': 'application/xml' }, status: 200 },
+    );
 type Ask = { at: number; cache?: RequestCache; id: string };
 const JPEG2 = Buffer.from([0xff, 0xd8, 0xff, 0xdb, 0, 0x43, 0, 9, 9, 9, 0xff, 0xd9]);
 
@@ -273,8 +294,29 @@ const fakeNet = (
                 return new Response(JPEG, { headers: { 'Content-Type': 'image/jpeg' } });
             case 'image2':
                 return new Response(JPEG2, { headers: { 'Content-Type': 'image/jpeg' } });
+            case 'missingParam':
+                return subsonicXml(10, "missing parameter: 'u'");
             case 'network':
                 throw new TypeError('fetch failed');
+            case 'notFoundXml':
+                return subsonicXml(70, 'Artwork not found');
+            case 'refusedJson':
+                return new Response(
+                    JSON.stringify({
+                        'subsonic-response': {
+                            error: { code: 40, message: 'Wrong username or password' },
+                            status: 'failed',
+                            version: '1.16.1',
+                        },
+                    }),
+                    { headers: { 'Content-Type': 'application/json' }, status: 200 },
+                );
+            case 'refusedXml':
+                return subsonicXml(40, 'Wrong username or password');
+            case 's401':
+                return new Response(null, { status: 401 });
+            case 's403':
+                return new Response(null, { status: 403 });
             case 's404':
                 return new Response('<html>Not Found</html>', {
                     headers: { 'Content-Type': 'text/html' },
@@ -817,6 +859,57 @@ test('review_4_a_501_is_remembered_like_a_404', async (t) => {
     await net.advance(30 * MIN, 60_000);
     await mountOnce(m, cache, request, net);
     assert.equal(net.asked('not-implemented').length, 2, 'past 30 min it is asked again');
+});
+
+// B-550: a refused sign-in says nothing about the cover. Navidrome answers it 200 with a Subsonic
+// error, and the failure key holds no credentials, so remembering it kept every cover seen during
+// the refusal blank for 30 min after the login was fixed.
+for (const [mode, id] of [
+    ['refusedXml', 'xml'],
+    ['refusedJson', 'json'],
+    ['missingParam', 'param'],
+    ['s401', 'u401'],
+    ['s403', 'u403'],
+] as const) {
+    test(`b550_${mode}_is_not_remembered_and_the_cover_returns_after_sign_in`, async (t) => {
+        const m = (await load())!;
+        let signedIn = false;
+        const net = fakeNet(t, () => (signedIn ? 'image' : mode));
+        const cache = newCache(m);
+        const request = coverOf(`http://b550-${id}.test`, id);
+        const first = await mountOnce(m, cache, request, net);
+        assert.equal(first.at(-1), 'error');
+        assert.equal(net.asked(id).length, 1, 'a refusal is final for this mount: no re-asks');
+        signedIn = true;
+        const after = await mountOnce(m, cache, request, net);
+        assert.equal(net.asked(id).length, 2, 'the cover was not asked again after the sign-in');
+        assert.equal(after.at(-1), 'loaded');
+    });
+}
+
+test('b550_a_refusal_that_lands_after_its_tile_left_is_not_remembered', async (t) => {
+    const m = (await load())!;
+    const net = fakeNet(t, (_id, n) => (n === 1 ? ['refusedXml', 1600] : 'image'));
+    const cache = newCache(m);
+    const request = coverOf('http://b550-late.test', 'late-refusal');
+    const e = element(m, cache, request);
+    await net.flush();
+    await net.advance(500);
+    e.unmount(); // scrolled away while the refusal was on its way
+    await net.advance(1500);
+    const after = await mountOnce(m, cache, request, net);
+    assert.equal(net.asked('late-refusal').length, 2, 'a late refusal was remembered');
+    assert.equal(after.at(-1), 'loaded');
+});
+
+test('b550_subsonics_data_not_found_is_still_remembered', async (t) => {
+    // Code 70 is the one Subsonic failure about the cover itself.
+    const m = (await load())!;
+    const net = fakeNet(t, () => 'notFoundXml');
+    const cache = newCache(m);
+    const request = coverOf('http://b550-nf.test', 'gone');
+    for (let i = 0; i < 4; i += 1) await mountOnce(m, cache, request, net);
+    assert.equal(net.asked('gone').length, 1, 'a cover the server says is gone was asked again');
 });
 
 test('review_5_a_recycled_tile_off_screen_does_not_carry_the_old_covers_icon', async (t) => {

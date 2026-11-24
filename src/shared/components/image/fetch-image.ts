@@ -65,10 +65,12 @@ const MAX_REASKS_IN_FLIGHT = 1;
 
 /**
  * Cover verify M1: how final a failure is, for the failure memory. `definite`: the server's answer
- * (a 4xx other than 408 and 429, a 501 or 505 (`DEFINITIVE_5XX`, review 4), a body that is not an
- * image). `exhausted`: an empty-answer schedule ran out of asks. `transient`: anything else (another
- * 5xx, a 429, a 408, a timeout), never remembered. A
- * network error or an abort is not an `ImageFetchError` at all, and is not remembered either.
+ * about this cover (a 4xx other than 401, 403, 408 and 429, a 501 or 505 (`DEFINITIVE_5XX`, review
+ * 4), a body that is not an image, unless it is a Subsonic refusal). `exhausted`: an empty-answer
+ * schedule ran out of asks. `transient`: anything else (another 5xx, a 429, a 408, a timeout, and
+ * B-550's refused sign-in: a 401, a 403 or a Subsonic error other than "not found"), never
+ * remembered. A network error or an abort is not an `ImageFetchError` at all, and is not remembered
+ * either.
  */
 export type FailureKind = 'definite' | 'exhausted' | 'transient';
 
@@ -81,18 +83,48 @@ export class ImageFetchError extends Error {
 }
 
 export class NotAnImage extends ImageFetchError {
-    constructor(message: string) {
-        super(message, 'definite');
+    constructor(message: string, kind: FailureKind = 'definite') {
+        super(message, kind);
     }
 }
 
 /**
- * A 4xx the server means (not 408 Request Timeout, not 429 Too Many Requests), or a 5xx that says it
- * will not do this at all (review 4: final for the re-asks, so final for the memory too).
+ * A 4xx the server means about this cover (not 401 or 403, which are about the sign-in (B-550), not
+ * 408 Request Timeout, not 429 Too Many Requests), or a 5xx that says it will not do this at all
+ * (review 4: final for the re-asks, so final for the memory too).
  */
 const definiteStatus = (status: number) =>
-    (status >= 400 && status < 500 && status !== 408 && status !== 429) ||
+    (status >= 400 &&
+        status < 500 &&
+        status !== 401 &&
+        status !== 403 &&
+        status !== 408 &&
+        status !== 429) ||
     DEFINITIVE_5XX.has(status);
+
+/** Subsonic's "data not found": the one failed answer that is about the cover itself. */
+const SUBSONIC_NOT_FOUND = 70;
+/** A Subsonic error is a few hundred bytes; a larger document is not read. */
+const MAX_SUBSONIC_ERROR_BYTES = 4096;
+
+/**
+ * B-550: whether a 200 that is not an image is a Subsonic error about something other than the
+ * cover (a refused or missing login, a server error). Navidrome answers a refused `getCoverArt`
+ * this way, and the failure key holds no credentials, so remembering it would keep the cover blank
+ * after the login is fixed.
+ */
+const isSubsonicRefusal = async (blob: Blob, type: string) => {
+    if (blob.size > MAX_SUBSONIC_ERROR_BYTES || !/xml|json/i.test(type)) return false;
+    try {
+        const text = await blob.text();
+        if (!text.includes('subsonic-response')) return false;
+        if (!/\bstatus["']?\s*[=:]\s*["']failed["']/.test(text)) return false;
+        const code = text.match(/\bcode["']?\s*[=:]\s*["']?(\d+)/)?.[1];
+        return Number(code) !== SUBSONIC_NOT_FOUND;
+    } catch {
+        return false;
+    }
+};
 
 const abortError = (signal: AbortSignal) =>
     signal.reason instanceof Error ? signal.reason : new DOMException('Aborted', 'AbortError');
@@ -158,15 +190,27 @@ const acquire = (
         server.waiting.push(waiter);
     });
 
-type Answer = { blob: Blob | null; ok: boolean; status: number; timedOut?: boolean; type: string };
+type Answer = {
+    blob: Blob | null;
+    ok: boolean;
+    /** B-550: a Subsonic error that is not about this cover (`isSubsonicRefusal`). */
+    refused?: boolean;
+    status: number;
+    timedOut?: boolean;
+    type: string;
+};
 
 const isImage = (answer: Answer) =>
     answer.ok && !!answer.blob && answer.blob.size > 0 && isImageBody(answer.type);
 
-/** The server's own "no": a 4xx it means, or a body that is not an image. */
+/** The server's own "no" about this cover: a 4xx it means, or a body that is not an image. */
 const isDefinite = (answer: Answer) =>
     (!answer.ok && definiteStatus(answer.status)) ||
-    (answer.ok && !!answer.blob && answer.blob.size > 0 && !isImageBody(answer.type));
+    (answer.ok &&
+        !answer.refused &&
+        !!answer.blob &&
+        answer.blob.size > 0 &&
+        !isImageBody(answer.type));
 
 /**
  * One request, sent in a slot and run to its end whatever the caller does; `timeoutMs` (a re-ask's,
@@ -225,7 +269,12 @@ const ask = async (
             });
             const blob = response.ok ? await response.blob() : null;
             const type = blob?.type || response.headers.get('content-type') || '';
-            return { blob, ok: response.ok, status: response.status, type };
+            const refused =
+                !!blob &&
+                blob.size > 0 &&
+                !isImageBody(type) &&
+                (await isSubsonicRefusal(blob, type));
+            return { blob, ok: response.ok, refused, status: response.status, type };
         } catch (error) {
             if (timeout.signal.aborted)
                 return { blob: null, ok: false, status: 0, timedOut: true, type: '' };
@@ -519,9 +568,13 @@ const runSchedule = async (
                 end();
                 return answer.blob;
             }
-            // A document under 200 (a Subsonic error) is the server's answer, not a hiccup.
+            // A document under 200 (a Subsonic error) is the server's answer, not a hiccup: it is
+            // not asked again now. B-550: a refusal is not about the cover, so it is not remembered.
             if (answer.blob && answer.blob.size > 0)
-                throw new NotAnImage(`Not an image: ${answer.type}`);
+                throw new NotAnImage(
+                    `Not an image: ${answer.type}`,
+                    answer.refused ? 'transient' : 'definite',
+                );
             lastEmpty = answer.ok;
             // M3: the first empty answer starts the schedule's progress (a 5xx alone does not, so
             // it is asked at once on the next mount, as before).
