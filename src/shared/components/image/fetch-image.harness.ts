@@ -571,3 +571,87 @@ test('a_definitive_answer_fails_at_the_first', async () => {
     });
     assert.equal(document, 1, 'a Subsonic error document');
 });
+
+/**
+ * B-546 (measured 2026-11-24, lane D, the side queue scrolled 300 px every 120 ms against a stand-in
+ * answering in 130-270 ms): 55 of 206 rows were mounted 283-318 ms on the way down, more than one
+ * answer's time, and never asked: the 4 slots went to the waiters that had waited longest, the rows
+ * about to leave, while the rows that had just come on screen waited behind them and were dropped
+ * unsent when they left in turn. A row passed so loads for the first time on the way back, which
+ * reads as a reload. A freed slot goes to the newest waiter: the rows now on screen are served
+ * first, and a row that has scrolled away is dropped unsent, as before.
+ */
+const orderStandIn = async () => {
+    const order: string[] = [];
+    const held: (() => void)[] = [];
+    const server = createServer((req, res) => {
+        order.push(new URL(req.url ?? '', 'http://x').searchParams.get('id') ?? '');
+        held.push(() => {
+            res.setHeader('Content-Type', 'image/jpeg');
+            res.end(JPEG);
+        });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as { port: number };
+    const until = async (asked: number) => {
+        for (let i = 0; i < 200 && order.length < asked; i += 1) await wait(5);
+        assert.equal(order.length, asked, `asked ${order.join(' ')}`);
+    };
+    return {
+        /** Answer every request held so far. */
+        answer: () => held.splice(0).forEach((send) => send()),
+        base: `http://127.0.0.1:${port}`,
+        close: () => {
+            held.splice(0).forEach((send) => send());
+            server.closeAllConnections();
+            server.close();
+        },
+        order,
+        until,
+    };
+};
+
+test('after_a_fast_scroll_the_rows_on_screen_get_the_slots_first', async () => {
+    const s = await orderStandIn();
+    try {
+        const fetchImage = (await load())!;
+        const ask = (id: string, signal: AbortSignal) =>
+            fetchImage(
+                { url: `${s.base}/rest/getCoverArt.view?id=${id}&size=80` },
+                { signal },
+                { budgetMs: 3000, delaysMs: [1] },
+            );
+        // Four rows hold the four slots; four rows mount behind them (they will scroll away), then,
+        // a moment later, the four rows that end up on screen.
+        const first = ['a1', 'a2', 'a3', 'a4'].map((id) => ask(id, new AbortController().signal));
+        await s.until(4);
+        const passed = ['p1', 'p2', 'p3', 'p4'].map(() => new AbortController());
+        const passedAsks = passed.map((c, i) => settle(ask(`p${i + 1}`, c.signal)));
+        await wait(10);
+        const onScreen = ['n1', 'n2', 'n3', 'n4'].map((id) =>
+            ask(id, new AbortController().signal),
+        );
+        await wait(10);
+        // The first answers free the four slots.
+        s.answer();
+        await s.until(8);
+        assert.deepEqual(
+            s.order.slice(4).sort(),
+            ['n1', 'n2', 'n3', 'n4'],
+            `the freed slots went to the rows that had scrolled away: ${s.order.join(' ')}`,
+        );
+        // The passed rows leave; whatever was sent is answered.
+        for (const c of passed) c.abort();
+        s.answer();
+        await Promise.all([...first, ...onScreen]);
+        await wait(20);
+        s.answer();
+        assert.ok(
+            passedAsks.every((p) => p.value === 'error'),
+            'a row that scrolled away gets nothing',
+        );
+        assert.equal(s.order.length, 8, `a row that scrolled away was asked: ${s.order.join(' ')}`);
+    } finally {
+        s.close();
+    }
+});

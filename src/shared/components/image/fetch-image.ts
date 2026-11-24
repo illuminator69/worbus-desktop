@@ -11,7 +11,8 @@ import { isImageBody } from './shown-stack.ts';
  *   request runs to its end (and its bytes are dropped), so it cannot empty other songs' covers.
  *   A request still waiting for a slot is dropped without being sent.
  * - **At most `MAX_IN_FLIGHT` cover requests per server at once**, so one page does not open a
- *   burst of them (the waves above are what a burst makes).
+ *   burst of them (the waves above are what a burst makes). A freed slot goes to the newest
+ *   waiter, the row that came on screen last (B-546).
  * - **An empty 200, a 429 or a 5xx is asked again** after `delaysMs`, past the HTTP cache
  *   (`cache: 'reload'`, so the empty answer Chromium stored is not handed back). A non-image
  *   document under 200 (a Subsonic error), a 501 or 505, and any other status fail at once. Only
@@ -142,9 +143,20 @@ const sleep = (ms: number, signal: AbortSignal | null | undefined) =>
 
 type Pool = Map<string, { active: number; waiting: (() => void)[] }>;
 
-/** Per server (URL origin): the requests in flight and the ones waiting for a slot. */
+/**
+ * Per server (URL origin): the requests in flight and the ones waiting for a slot. B-546: a freed
+ * slot goes to the **newest** waiter. In a fast scroll the oldest waiters are the rows about to
+ * leave (an abort takes a gone row out), and serving them first sent each row's ask ~260 ms after
+ * it mounted, as it left (measured: rows mounted ~300 ms, an answer ~150 ms), so rows stayed tinted
+ * while on screen; newest first asks ~50 ms after mount. While rows pass faster than 4 slots answer,
+ * some are still passed unasked whatever the order, and load for the first time on the way back.
+ */
 const servers: Pool = new Map();
-/** Per server: the re-asks in flight (each also holds one of the server's slots). */
+/**
+ * Per server: the re-asks in flight (each also holds one of the server's slots). First come, first
+ * served: a re-ask goes back in at its every turn, so newest-first would let the covers re-asking
+ * often hold off one that waits, past its budget.
+ */
 const reasks: Pool = new Map();
 
 const slotFor = (pool: Pool, origin: string) => {
@@ -156,12 +168,16 @@ const slotFor = (pool: Pool, origin: string) => {
     return server;
 };
 
-/** A slot to send in; rejects (and gives up its place) if the caller aborts while it waits. */
+/**
+ * A slot to send in; rejects (and gives up its place) if the caller aborts while it waits. A freed
+ * slot goes to the oldest waiter, or with `newestFirst` to the newest (B-546).
+ */
 const acquire = (
     pool: Pool,
     limit: number,
     origin: string,
     signal: AbortSignal | null | undefined,
+    newestFirst = false,
 ) =>
     new Promise<() => void>((resolve, reject) => {
         const server = slotFor(pool, origin);
@@ -170,7 +186,7 @@ const acquire = (
             if (released) return;
             released = true;
             server.active -= 1;
-            server.waiting.shift()?.();
+            (newestFirst ? server.waiting.pop() : server.waiting.shift())?.();
         };
         const take = () => {
             server.active += 1;
@@ -240,7 +256,7 @@ const ask = async (
     const releaseLane = reload ? await acquire(reasks, MAX_REASKS_IN_FLIGHT, origin, signal) : null;
     let releaseSlot: () => void;
     try {
-        releaseSlot = await acquire(servers, MAX_IN_FLIGHT, origin, signal);
+        releaseSlot = await acquire(servers, MAX_IN_FLIGHT, origin, signal, true);
     } catch (error) {
         releaseLane?.();
         throw error;
