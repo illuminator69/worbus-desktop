@@ -10,7 +10,8 @@ import {
 /**
  * B-286: the Fresh page's order, as one pure function the page and the Fresh shelf (Home,
  * Discover) both read. The shelf is the first {@link FRESH_SHELF_SIZE} rows of the page's answer
- * for the same persisted filters, so the two can never disagree about which releases are fresh.
+ * for the same persisted filters (one per release group, skipping rows without art), so the two can
+ * never disagree about which releases are fresh.
  */
 
 export interface FreshBucket<T> {
@@ -33,6 +34,8 @@ interface FreshOrderRow {
     /** Absent: lb-bot did not say (an older lb-bot or a cached body). False: no art. */
     hasCover?: boolean;
     releaseDate: string;
+    /** Absent or empty: lb-bot named no release group (an older body); the shelf keeps the row. */
+    releaseGroupMbid?: string;
     releaseName: string;
     type?: string;
 }
@@ -195,9 +198,11 @@ export const freshCoverUrl = (row: { coverUrl: string; hasCover?: boolean }): nu
     row.hasCover === false || !row.coverUrl ? null : row.coverUrl;
 
 /**
- * The Fresh shelf: the page's rows in the page's order, the first `size` of them that have art
- * (`hasCover !== false`). When no row has art the shelf is the page's first `size` rows, so the
- * Home row never vanishes because nothing has art. The page itself still lists every release.
+ * The Fresh shelf: the page's rows in the page's order, one per release group (B-542: the first
+ * row of each group in that order, as Android's `freshShelfReleases`; a row naming no group is
+ * kept as it is), then the first `size` of them that have art (`hasCover !== false`). When no row
+ * has art the shelf is the first `size` of those rows, so the Home row never vanishes because
+ * nothing has art. The page itself still lists every release, every edition included.
  */
 export const freshShelf = <T extends FreshOrderRow>(
     rows: readonly T[] | undefined,
@@ -205,7 +210,16 @@ export const freshShelf = <T extends FreshOrderRow>(
     now: number,
     size: number = FRESH_SHELF_SIZE,
 ): T[] => {
-    const ordered = freshBuckets(rows, filters, now).flatMap((bucket) => bucket.releases);
+    const seenGroups = new Set<string>();
+    const ordered = freshBuckets(rows, filters, now)
+        .flatMap((bucket) => bucket.releases)
+        .filter((release) => {
+            const group = release.releaseGroupMbid;
+            if (!group) return true;
+            if (seenGroups.has(group)) return false;
+            seenGroups.add(group);
+            return true;
+        });
     const withArt = ordered.filter((release) => release.hasCover !== false);
     return (withArt.length > 0 ? withArt : ordered).slice(0, size);
 };

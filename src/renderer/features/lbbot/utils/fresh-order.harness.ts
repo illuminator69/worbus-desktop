@@ -36,6 +36,7 @@ interface Row {
     artistPlays?: number;
     hasCover?: boolean;
     releaseDate: string;
+    releaseGroupMbid?: string;
     releaseName: string;
     type: string;
 }
@@ -426,4 +427,70 @@ test('the Fresh page, the Fresh shelf and the chart tile ask freshCoverUrl for t
             assert.doesNotMatch(src, /imageUrl=\{(release|album)\.coverUrl/, path);
         }
     }
+});
+
+// B-542: two releases of one release group (an edition and its reissue) each took a shelf tile on
+// Home and Discover; Android's `freshShelfReleases` keeps one per group. The shelf keeps the first
+// row of each group in the page's order, before the art filter and the size cut. The page is
+// unchanged: it lists every row.
+test('freshShelf: two rows of one release group are one tile, the first in page order', () => {
+    // Feed order puts the older edition first; the page (newest first) puts the reissue first.
+    const rows = [
+        row('Aa', '2026-10-20', { releaseGroupMbid: 'rg-1', releaseName: 'Walk Fresh 08' }),
+        row('Bb', '2026-10-27', { releaseGroupMbid: 'rg-2' }),
+        row('Aa', '2026-10-28', {
+            releaseGroupMbid: 'rg-1',
+            releaseName: 'Walk Fresh 08 (Deluxe)',
+        }),
+    ];
+    const filters = { scope: 'all', sort: 'newest', type: 'all' } as const;
+    assert.deepEqual(
+        freshShelf(rows, filters, NOW).map((r) => r.releaseName),
+        ['Walk Fresh 08 (Deluxe)', 'Bb LP'],
+    );
+    // The page still lists both editions.
+    assert.equal(freshBuckets(rows, filters, NOW).flatMap((b) => b.releases).length, 3);
+});
+
+test('freshShelf: after the group rule the art filter still fills the shelf to its size', () => {
+    // 30 rows A-Z (N00..N29): N00..N09 come in pairs of one group, N13 and N16 have no art. The
+    // shelf is the first 20 rows that open a new group and have art, written out by hand.
+    const rows = Array.from({ length: 30 }, (_, i) => {
+        const name = `N${String(i).padStart(2, '0')}`;
+        return row(name, '2026-10-20', {
+            hasCover: name === 'N13' || name === 'N16' ? false : undefined,
+            releaseGroupMbid: i < 10 ? `rg-pair-${Math.floor(i / 2)}` : `rg-${name}`,
+        });
+    });
+    const shelf = freshShelf(rows, { scope: 'all', sort: 'artist', type: 'all' }, NOW);
+    assert.equal(FRESH_SHELF_SIZE, 20);
+    assert.deepEqual(
+        shelf.map((r) => r.artist),
+        ['N00', 'N02', 'N04', 'N06', 'N08', 'N10', 'N11', 'N12', 'N14', 'N15'].concat([
+            'N17',
+            'N18',
+            'N19',
+            'N20',
+            'N21',
+            'N22',
+            'N23',
+            'N24',
+            'N25',
+            'N26',
+        ]),
+    );
+});
+
+test('freshShelf: rows without a release group are all kept (an older lb-bot body)', () => {
+    const rows = [
+        row('Aa', '2026-10-28', { releaseName: 'Same' }),
+        row('Bb', '2026-10-27', { releaseGroupMbid: '', releaseName: 'Same' }),
+        row('Cc', '2026-10-26', { releaseGroupMbid: 'rg-1' }),
+        row('Dd', '2026-10-25', { releaseGroupMbid: '' }),
+        row('Ee', '2026-10-24', { releaseGroupMbid: 'rg-1' }),
+    ];
+    assert.deepEqual(
+        freshShelf(rows, { scope: 'all', sort: 'newest', type: 'all' }, NOW).map((r) => r.artist),
+        ['Aa', 'Bb', 'Cc', 'Dd'],
+    );
 });
