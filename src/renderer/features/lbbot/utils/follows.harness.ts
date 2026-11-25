@@ -2,7 +2,17 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { followedMbids, followsAfterWrite, followsQueryKey, isFollowed } from './follows.ts';
+import {
+    followedMbids,
+    followLastLine,
+    followReleaseWords,
+    followsAfterWrite,
+    followsQueryKey,
+    followsShown,
+    followsStatusLine,
+    followTypesWords,
+    isFollowed,
+} from './follows.ts';
 
 /**
  * Follow an artist (I-007), Task D1:
@@ -92,4 +102,100 @@ test('each_write_settles_the_cache_from_its_answer_and_rereads_fresh', () => {
     for (const name of ['follow', 'update', 'unfollow']) {
         assert.match(body, new RegExp(`const ${name} = useCallback`), name);
     }
+});
+
+// Task D2: the follows page's words, pure.
+test('followTypesWords: the follow types as a phrase', () => {
+    assert.equal(followTypesWords(['Album', 'EP']), 'Albums and EPs');
+    assert.equal(followTypesWords(['Album', 'EP', 'Single']), 'Albums, EPs and Singles');
+    assert.equal(followTypesWords(['Single']), 'Singles');
+    assert.equal(followTypesWords(['EP', 'Album']), 'Albums and EPs');
+});
+
+test('followLastLine: coming, out, or nothing seen yet', () => {
+    assert.equal(followLastLine(null), 'Nothing seen yet');
+    const last = { releaseDate: '2026-12-01', rgid: 'r', title: 'Soon', type: 'Album' };
+    assert.equal(followLastLine({ ...last, state: 'upcoming' }), 'Coming 2026-12-01: Soon');
+    assert.equal(followLastLine({ ...last, state: 'added' }), 'Out 2026-12-01: Soon');
+    assert.equal(followLastLine({ ...last, state: 'out' }), 'Out 2026-12-01: Soon');
+});
+
+test('followReleaseWords: each state in words; the note only for waiting and owned', () => {
+    const r = (state: string, note = '') => ({ note, state }) as never;
+    assert.deepEqual(followReleaseWords(r('upcoming')), { note: '', words: 'Coming' });
+    assert.deepEqual(followReleaseWords(r('out')), { note: '', words: 'Out' });
+    // An added release's note is a code (`already_on_list`), never shown.
+    assert.deepEqual(followReleaseWords(r('added', 'already_on_list')), {
+        note: '',
+        words: 'On the wishlist',
+    });
+    // A non-admin's automatic add is an ask (Ruling 1): the wishlist row says which.
+    assert.deepEqual(followReleaseWords(r('added'), 'asked'), { note: '', words: 'Asked for' });
+    assert.deepEqual(followReleaseWords(r('added'), 'wanted'), {
+        note: '',
+        words: 'On the wishlist',
+    });
+    assert.deepEqual(followReleaseWords(r('removed', 'x')), {
+        note: '',
+        words: 'Removed from the wishlist',
+    });
+    assert.deepEqual(followReleaseWords(r('owned', 'Part of it is in the library.')), {
+        note: 'Part of it is in the library.',
+        words: 'In your library',
+    });
+    assert.deepEqual(followReleaseWords(r('waiting', 'Waiting for the next check.')), {
+        note: '',
+        words: 'Waiting: Waiting for the next check.',
+    });
+    assert.deepEqual(followReleaseWords(r('waiting')), { note: '', words: 'Waiting' });
+});
+
+test('followsStatusLine: a failure says so and that nothing was added; else when it checked', () => {
+    const fmt = {
+        clock: (s: number) => `clock(${s})`,
+        relative: (s: number) => `rel(${s})`,
+    };
+    const base = { checkedAt: 100, lastError: '', lastErrorAt: null };
+    assert.equal(followsStatusLine(base, fmt), 'Checked rel(100).');
+    assert.equal(
+        followsStatusLine({ ...base, lastError: 'timeout', lastErrorAt: 200 }, fmt),
+        'ListenBrainz did not answer at clock(200). Nothing was added.',
+    );
+    // A cleared error (no time) is not a failure line.
+    assert.equal(
+        followsStatusLine({ ...base, lastError: '', lastErrorAt: 200 }, fmt),
+        'Checked rel(100).',
+    );
+    // Before the first check since lb-bot started: nothing is claimed.
+    assert.equal(followsStatusLine({ ...base, checkedAt: null }, fmt), '');
+});
+
+test('followsShown: an unfollowed row keeps its place, dimmed, until the page is left', () => {
+    const f = (mbid: string) => ({ mbid });
+    const before = [f('a'), f('b'), f('c')];
+    // b unfollowed: the answer no longer has it; the page keeps it where it was.
+    const gone = new Map([['b', { follow: f('b'), index: 1 }]]);
+    assert.deepEqual(followsShown([f('a'), f('c')], gone), [
+        { follow: f('a'), gone: false },
+        { follow: f('b'), gone: true },
+        { follow: f('c'), gone: false },
+    ]);
+    // Followed again: the answer has it, so it is an ordinary row (not twice).
+    assert.deepEqual(
+        followsShown(before, gone).map((r) => [r.follow.mbid, r.gone]),
+        [
+            ['a', false],
+            ['b', false],
+            ['c', false],
+        ],
+    );
+    // Every row unfollowed: all still shown, in their order.
+    const all = new Map([
+        ['a', { follow: f('a'), index: 0 }],
+        ['c', { follow: f('c'), index: 2 }],
+    ]);
+    assert.deepEqual(
+        followsShown([], all).map((r) => r.follow.mbid),
+        ['a', 'c'],
+    );
 });

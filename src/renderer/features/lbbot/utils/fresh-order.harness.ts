@@ -32,6 +32,7 @@ const NOW = Date.parse('2026-10-30T12:00:00Z');
 
 interface Row {
     artist: string;
+    artistMbids?: string[];
     artistOwned: boolean;
     artistPlays?: number;
     hasCover?: boolean;
@@ -334,7 +335,7 @@ test('theReasonFollowsTheScopeAndNamesAWindowThatIsNot30Days', () => {
         Object.values(FRESH_SCOPE_WORDS)
             .map((w) => w.label)
             .sort(),
-        ['All', 'Artists you play', 'Your artists'],
+        ['All', 'Artists you follow', 'Artists you play', 'Your artists'],
     );
 });
 
@@ -344,7 +345,7 @@ test('thePageAndTheShelfReadTheSameFunctionsAndTheSameQuery', () => {
     assert.match(page, /FRESH_SCOPE_WORDS/);
     assert.match(page, /FRESH_TYPE_WORDS/);
     // One spelling of the scope rule: the page asks freshScopeInEffect, as the shelf does (M-11).
-    assert.match(page, /freshScopeInEffect\(data\?\.releases, storedScope\)/);
+    assert.match(page, /freshScopeInEffect\(data\?\.releases, storedScope, followed\)/);
     assert.doesNotMatch(page, /scopeInEffect\(storedScope/);
     // The ordering lives in one place now.
     assert.doesNotMatch(page, /const weekBucketFor|const WEEK_BUCKETS|const typeBucket/);
@@ -354,6 +355,9 @@ test('thePageAndTheShelfReadTheSameFunctionsAndTheSameQuery', () => {
     assert.match(shelf, /freshShelf\(/);
     assert.match(shelf, /freshScopeInEffect\(/);
     assert.match(shelf, /freshShelfReason\(scope, days, type\)/);
+    // Follow an artist (I-007): the shelf reads the same follows set as the page.
+    assert.match(shelf, /freshScopeInEffect\(data\?\.releases, storedScope, followed\)/);
+    assert.match(shelf, /\{ followed, scope, sort, type \}/);
     for (const hook of ['useFreshDays', 'useFreshScope', 'useFreshSort', 'useFreshType']) {
         assert.match(shelf, new RegExp(`${hook}\\(\\)`), hook);
     }
@@ -513,5 +517,77 @@ test('freshShelf: a row with no release group is one per library album, as on An
             (r) => `${r.artist} ${r.releaseName}`,
         ),
         ['Aa Edition', 'Bb Bb LP', 'Cc Cc LP', 'Dd Dd LP', 'Ee Ee LP'],
+    );
+});
+
+// Follow an artist (I-007), Task D2: the fourth scope, "Artists you follow".
+const FOLLOWED = 'a74b1b7f-71a5-4011-9441-d0b5e4122711';
+const OTHER = '8bfac288-ccc5-448d-9573-c33ea2aa5c30';
+const FOLLOW_FEED: Row[] = [
+    row('Solo', '2026-10-28', { artistMbids: [FOLLOWED], artistOwned: false }),
+    // A co-credit: the followed artist second. Shown under Following (added only by hand).
+    row('Duet', '2026-10-27', { artistMbids: [OTHER, FOLLOWED] }),
+    row('Else', '2026-10-29', { artistMbids: [OTHER] }),
+    row('Nomb', '2026-10-26'),
+];
+
+test('following: keeps rows with any followed credited artist, a co-credit included', () => {
+    const followed = new Set([FOLLOWED]);
+    const buckets = freshBuckets(
+        FOLLOW_FEED,
+        { followed, scope: 'following', sort: 'newest', type: 'all' },
+        NOW,
+    );
+    assert.deepEqual(names(flat(buckets)), ['Solo', 'Duet']);
+    assert.deepEqual(
+        names(
+            freshShelf(
+                FOLLOW_FEED,
+                { followed, scope: 'following', sort: 'artist', type: 'all' },
+                NOW,
+            ),
+        ),
+        ['Duet', 'Solo'],
+    );
+});
+
+test('following without follows (absent, older or empty) reads as mine, on the shelf as on the page', () => {
+    for (const followed of [undefined, new Set<string>()]) {
+        assert.equal(freshScopeInEffect(FOLLOW_FEED, 'following', followed), 'mine');
+        assert.deepEqual(
+            freshBuckets(
+                FOLLOW_FEED,
+                { followed, scope: 'following', sort: 'newest', type: 'all' },
+                NOW,
+            ),
+            freshBuckets(
+                FOLLOW_FEED,
+                { followed, scope: 'mine', sort: 'newest', type: 'all' },
+                NOW,
+            ),
+        );
+        assert.deepEqual(
+            freshShelf(
+                FOLLOW_FEED,
+                { followed, scope: 'following', sort: 'newest', type: 'all' },
+                NOW,
+            ),
+            freshShelf(FOLLOW_FEED, { followed, scope: 'mine', sort: 'newest', type: 'all' }, NOW),
+        );
+    }
+    assert.equal(freshScopeInEffect(FOLLOW_FEED, 'following', new Set([FOLLOWED])), 'following');
+    // The other scopes do not care about follows.
+    assert.equal(freshScopeInEffect(FOLLOW_FEED, 'all', undefined), 'all');
+});
+
+test('following: the shelf reason and the chip label are the contract copy', () => {
+    assert.deepEqual(FRESH_SCOPE_WORDS.following, {
+        label: 'Artists you follow',
+        reason: 'New from artists you follow',
+    });
+    assert.equal(freshShelfReason('following', 30), 'New from artists you follow');
+    assert.equal(
+        freshShelfReason('following', 7, 'album'),
+        'New from artists you follow in the last 7 days · Albums',
     );
 });

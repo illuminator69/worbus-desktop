@@ -11,8 +11,10 @@ import { persist } from 'zustand/middleware';
  * choice — the page says "nothing matches" rather than silently resetting.
  */
 
-/** `plays` (I-006): rows whose artists you have listened to, most played first. */
-export type FreshScope = 'all' | 'mine' | 'plays';
+/** `plays` (I-006): rows whose artists you have listened to, most played first. `following`
+ *  (I-007): rows by artists you follow. The store's `version` stays 1: a stored scope the page
+ *  cannot answer already reads as the default (`scopeInEffect`). */
+export type FreshScope = 'all' | 'following' | 'mine' | 'plays';
 
 export type FreshSort = 'artist' | 'newest';
 

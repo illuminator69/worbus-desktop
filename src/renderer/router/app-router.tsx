@@ -108,6 +108,10 @@ const DiscoverRoute = lazy(() => import('/@/renderer/features/discover/routes/di
 
 const LbBotFreshRoute = lazy(() => import('/@/renderer/features/lbbot/routes/lbbot-fresh-route'));
 
+const LbBotFollowsRoute = lazy(
+    () => import('/@/renderer/features/lbbot/routes/lbbot-follows-route'),
+);
+
 const LibraryMatchesRoute = lazy(
     () => import('/@/renderer/features/library-matches/routes/library-matches-route'),
 );
@@ -378,6 +382,10 @@ export const AppRouter = () => {
                                         <Route
                                             element={<LbBotFreshRoute />}
                                             path={AppRoute.FRESH}
+                                        />
+                                        <Route
+                                            element={<LbBotFollowsRoute />}
+                                            path={AppRoute.FRESH_FOLLOWING}
                                         />
                                         <Route
                                             element={<LibraryMatchesRoute />}

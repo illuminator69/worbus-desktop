@@ -60,3 +60,25 @@ test('scopeInEffect: a stored "plays" falls back to "mine" when no row can suppo
     assert.equal(scopeInEffect('all', false), 'all');
     assert.equal(scopeInEffect('mine', false), 'mine');
 });
+
+// Follow an artist (I-007): the fourth scope.
+test('following keeps a row whose credited artists meet the followed set, and none without one', () => {
+    const followed = new Set(['m1']);
+    const scoped = [
+        { ...row('F', false), artistMbids: ['m1'] },
+        { ...row('G', true), artistMbids: ['m2', 'm1'] },
+        { ...row('H', true), artistMbids: ['m2'] },
+        row('I', true),
+    ];
+    assert.deepEqual(
+        applyFreshScope(scoped, 'following', followed).map((r) => r.artist),
+        ['F', 'G'],
+    );
+    assert.deepEqual(applyFreshScope(scoped, 'following', new Set()), []);
+});
+
+test('scopeInEffect: a stored "following" reads as "mine" while nobody is followed', () => {
+    assert.equal(scopeInEffect('following', false, false), 'mine');
+    assert.equal(scopeInEffect('following', false, true), 'following');
+    assert.equal(scopeInEffect('following', true), 'mine');
+});

@@ -10,6 +10,7 @@ import { DiscoverTile } from './discover-tile';
 import { AcquireButton } from '/@/renderer/features/lbbot/components/acquire-button';
 import {
     useLbBotAvailable,
+    useLbBotFollows,
     useLbBotFreshReleases,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import {
@@ -19,6 +20,7 @@ import {
     useFreshType,
 } from '/@/renderer/features/lbbot/stores/fresh-filters.store';
 import { externalAlbumPath } from '/@/renderer/features/lbbot/utils/external-paths';
+import { followedMbids } from '/@/renderer/features/lbbot/utils/follows';
 import {
     freshCoverUrl,
     freshScopeInEffect,
@@ -57,18 +59,21 @@ export const FreshRow = ({ title }: { title: string }) => {
     const switching = query.isPlaceholderData;
     const data = switching && !available ? undefined : query.data;
     const loading = available && (query.isLoading || switching);
-    const scope = freshScopeInEffect(data?.releases, storedScope);
+    // Follow an artist (I-007): the page's follows set, so a stored `following` reads the same here.
+    const follows = useLbBotFollows();
+    const followed = useMemo(() => followedMbids(follows.data), [follows.data]);
+    const scope = freshScopeInEffect(data?.releases, storedScope, followed);
 
     const releases = useMemo(
         () =>
             freshShelf(
                 data?.releases,
-                { scope, sort, type },
+                { followed, scope, sort, type },
                 // The page's clock rule: read when the rows or the filters change.
                 // eslint-disable-next-line react-hooks/purity
                 Date.now(),
             ),
-        [data, scope, sort, type],
+        [data, followed, scope, sort, type],
     );
 
     const cards = useMemo(

@@ -21,6 +21,8 @@ export interface FreshBucket<T> {
 }
 
 export interface FreshFilters {
+    /** The caller's followed artists (`followedMbids`); absent or empty, `following` reads `mine`. */
+    followed?: ReadonlySet<string>;
     /** The stored scope: a `plays` with no plays data reads as `mine` here. */
     scope: FreshScopeValue;
     sort: FreshSort;
@@ -29,6 +31,7 @@ export interface FreshFilters {
 
 interface FreshOrderRow {
     artist: string;
+    artistMbids?: readonly string[];
     artistOwned: boolean;
     artistPlays?: number;
     /** Absent: lb-bot did not say (an older lb-bot or a cached body). False: no art. */
@@ -52,6 +55,7 @@ export const FRESH_SHELF_SIZE = 20;
  */
 export const FRESH_SCOPE_WORDS: Record<FreshScopeValue, { label: string; reason: string }> = {
     all: { label: 'All', reason: 'New releases across ListenBrainz, from any artist' },
+    following: { label: 'Artists you follow', reason: 'New from artists you follow' },
     mine: { label: 'Your artists', reason: 'New releases from artists already in your library' },
     plays: { label: 'Artists you play', reason: 'New releases from the artists you play most' },
 };
@@ -139,11 +143,13 @@ export const weekBucketFor = (releaseDate: string, now: number): string => {
     return 'Earlier';
 };
 
-/** The scope in effect for these rows: a stored `plays` reads as `mine` when no row has plays. */
+/** The scope in effect for these rows: a stored `plays` reads as `mine` when no row has plays, a
+ *  stored `following` when the caller follows nobody (or the follows read is absent or older). */
 export const freshScopeInEffect = (
     rows: readonly Pick<FreshOrderRow, 'artistPlays'>[] | undefined,
     stored: FreshScopeValue,
-): FreshScopeValue => scopeInEffect(stored, hasArtistPlays(rows));
+    followed?: ReadonlySet<string>,
+): FreshScopeValue => scopeInEffect(stored, hasArtistPlays(rows), (followed?.size ?? 0) > 0);
 
 /**
  * The page's sections for these rows and filters. `now` is the wall clock "This week" is relative
@@ -154,8 +160,8 @@ export const freshBuckets = <T extends FreshOrderRow>(
     filters: FreshFilters,
     now: number,
 ): FreshBucket<T>[] => {
-    const scope = freshScopeInEffect(rows, filters.scope);
-    const kept = applyFreshScope(rows ?? [], scope).filter(
+    const scope = freshScopeInEffect(rows, filters.scope, filters.followed);
+    const kept = applyFreshScope(rows ?? [], scope, filters.followed).filter(
         (release) => filters.type === 'all' || freshTypeBucket(release.type) === filters.type,
     );
     if (kept.length === 0) return [];

@@ -36,3 +36,91 @@ export const followsAfterWrite = <T>(
     previous: T | undefined,
     result: { data: null | T; ok: boolean },
 ): T | undefined => (result.ok && result.data ? result.data : previous);
+
+// ---------------------------------------------------------------------------
+// The follows page's words (Task D2). Types are structural so this file stays importable from
+// a node harness without the shared types' path aliases.
+// ---------------------------------------------------------------------------
+
+const TYPE_WORDS: [string, string][] = [
+    ['Album', 'Albums'],
+    ['EP', 'EPs'],
+    ['Single', 'Singles'],
+];
+
+/** A follow's types as a phrase: "Albums and EPs", "Albums, EPs and Singles". */
+export const followTypesWords = (types: readonly string[]): string => {
+    const words = TYPE_WORDS.filter(([type]) => types.includes(type)).map(([, word]) => word);
+    if (words.length <= 1) return words[0] ?? '';
+    return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+};
+
+/** A follow's newest recorded release: "Coming <date>: <title>", "Out <date>: <title>". */
+export const followLastLine = (
+    last: null | { releaseDate: string; state: string; title: string },
+): string => {
+    if (!last) return 'Nothing seen yet';
+    return `${last.state === 'upcoming' ? 'Coming' : 'Out'} ${last.releaseDate}: ${last.title}`;
+};
+
+/**
+ * A recorded release's state in words, and the note to show under it. lb-bot's note is shown for
+ * `waiting` (in the words) and `owned` (as its own line) only: an `added` release's note is a code
+ * (`already_on_list`, contract change). An `added` release whose wishlist row is `asked` was a
+ * non-admin's automatic ask (Ruling 1): "Asked for".
+ */
+export const followReleaseWords = (
+    release: { note: string; state: string },
+    wishlistState?: string,
+): { note: string; words: string } => {
+    switch (release.state) {
+        case 'added':
+            return { note: '', words: wishlistState === 'asked' ? 'Asked for' : 'On the wishlist' };
+        case 'owned':
+            return { note: release.note, words: 'In your library' };
+        case 'removed':
+            return { note: '', words: 'Removed from the wishlist' };
+        case 'upcoming':
+            return { note: '', words: 'Coming' };
+        case 'waiting':
+            return { note: '', words: release.note ? `Waiting: ${release.note}` : 'Waiting' };
+        default:
+            return { note: '', words: 'Out' };
+    }
+};
+
+/**
+ * The follows page's status line (contract copy): a failed pass says when and that nothing was
+ * added; otherwise when the watcher last checked. '' before the first check since lb-bot started.
+ * `clock` and `relative` take unix seconds.
+ */
+export const followsStatusLine = (
+    answer: { checkedAt: null | number; lastError: string; lastErrorAt: null | number },
+    format: { clock: (seconds: number) => string; relative: (seconds: number) => string },
+): string => {
+    if (answer.lastError && answer.lastErrorAt !== null) {
+        return `ListenBrainz did not answer at ${format.clock(answer.lastErrorAt)}. Nothing was added.`;
+    }
+    if (answer.checkedAt !== null) return `Checked ${format.relative(answer.checkedAt)}.`;
+    return '';
+};
+
+/**
+ * The follows page's rows: the answer's, plus each row unfollowed on this visit kept where it was
+ * (`index`, its place when it was unfollowed), marked `gone` (keep your place: the row the user
+ * acted on does not move, and offers "Follow again"). A row followed again is the answer's.
+ */
+export const followsShown = <T extends { mbid: string }>(
+    current: readonly T[],
+    gone: ReadonlyMap<string, { follow: T; index: number }>,
+): { follow: T; gone: boolean }[] => {
+    const here = new Set(current.map((f) => f.mbid));
+    const rows = current.map((follow) => ({ follow, gone: false }));
+    const kept = [...gone.values()]
+        .filter((g) => !here.has(g.follow.mbid))
+        .sort((a, b) => a.index - b.index);
+    for (const g of kept) {
+        rows.splice(Math.min(g.index, rows.length), 0, { follow: g.follow, gone: true });
+    }
+    return rows;
+};

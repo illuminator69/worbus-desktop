@@ -5,7 +5,9 @@ import styles from './lbbot-fresh-route.module.css';
 
 import { DiscoverTile } from '/@/renderer/features/discover/components/discover-tile';
 import {
+    useFollowsSupported,
     useLbBotAvailable,
+    useLbBotFollows,
     useLbBotFreshReleases,
     useOpenLbBotArtist,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
@@ -20,6 +22,7 @@ import {
     useFreshType,
 } from '/@/renderer/features/lbbot/stores/fresh-filters.store';
 import { artistLinkPath, externalAlbumPath } from '/@/renderer/features/lbbot/utils/external-paths';
+import { followedMbids } from '/@/renderer/features/lbbot/utils/follows';
 import {
     FRESH_SCOPE_WORDS,
     FRESH_TYPE_WORDS,
@@ -163,6 +166,7 @@ const LbBotFreshRoute = () => {
     const sort = useFreshSort();
     const type = useFreshType();
     const { set } = useFreshFiltersActions();
+    const navigate = useNavigate();
 
     const available = useLbBotAvailable();
     const query = useLbBotFreshReleases(days);
@@ -180,10 +184,23 @@ const LbBotFreshRoute = () => {
     // I-006: "Artists you play" exists only while some row carries `artistPlays`
     // (an older lb-bot sends none); a stored `plays` then reads as `mine`.
     const playsAvailable = hasArtistPlays(data?.releases);
-    const scope = freshScopeInEffect(data?.releases, storedScope);
-    const scopeData = playsAvailable
-        ? [...SCOPE_DATA, { label: FRESH_SCOPE_WORDS.plays.label, value: 'plays' as FreshScope }]
-        : SCOPE_DATA;
+    // Follow an artist (I-007): "Artists you follow" exists while the caller follows someone (the
+    // app's own mark, Ruling 2); a stored `following` reads as `mine` while the follows read is
+    // absent, older or empty.
+    const followsSupported = useFollowsSupported();
+    const follows = useLbBotFollows();
+    const followed = useMemo(() => followedMbids(follows.data), [follows.data]);
+    const scope = freshScopeInEffect(data?.releases, storedScope, followed);
+    const scopeData = [
+        ...SCOPE_DATA,
+        ...(playsAvailable
+            ? [{ label: FRESH_SCOPE_WORDS.plays.label, value: 'plays' as FreshScope }]
+            : []),
+        ...(followed.size > 0
+            ? [{ label: FRESH_SCOPE_WORDS.following.label, value: 'following' as FreshScope }]
+            : []),
+    ];
+    const followCount = follows.data?.follows.length;
 
     // The order lives in `fresh-order.ts`, which the Fresh shelf (Home, Discover) reads too, so
     // the shelf is always this page's first rows (B-286).
@@ -191,7 +208,7 @@ const LbBotFreshRoute = () => {
         () =>
             freshBuckets(
                 data?.releases,
-                { scope, sort, type },
+                { followed, scope, sort, type },
                 // "This week" is relative to the wall clock and to nothing else. The memo re-runs
                 // only when the rows or the filters change, so this reads the clock about as often
                 // as the page changes, and a bucket boundary crossed while the page sits open is
@@ -199,7 +216,7 @@ const LbBotFreshRoute = () => {
                 // eslint-disable-next-line react-hooks/purity
                 Date.now(),
             ),
-        [data, scope, sort, type],
+        [data, followed, scope, sort, type],
     );
 
     const total = buckets.reduce((sum, bucket) => sum + bucket.releases.length, 0);
@@ -255,6 +272,14 @@ const LbBotFreshRoute = () => {
 
     return (
         <ForkListPage
+            actions={
+                // Shown with 0 follows too: the follows page says how to follow.
+                followsSupported ? (
+                    <Button onClick={() => navigate(AppRoute.FRESH_FOLLOWING)} variant="subtle">
+                        {followCount === undefined ? 'Following' : `Following (${followCount})`}
+                    </Button>
+                ) : undefined
+            }
             count={loading && total === 0 ? null : total}
             countLoading={loading && total === 0}
             filters={filters}
@@ -288,9 +313,11 @@ const LbBotFreshRoute = () => {
                 <Text isMuted>
                     {scope === 'mine'
                         ? 'Nothing new from artists in your library in this window. Try All, or a longer window.'
-                        : scope === 'plays'
-                          ? 'No release in this window matches that type from artists you play.'
-                          : 'Nothing in this window.'}
+                        : scope === 'following'
+                          ? `None of the artists you follow has a release in these ${days} days.`
+                          : scope === 'plays'
+                            ? 'No release in this window matches that type from artists you play.'
+                            : 'Nothing in this window.'}
                 </Text>
             )}
 

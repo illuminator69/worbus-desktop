@@ -1,0 +1,246 @@
+import { Suspense, useCallback, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router';
+
+import styles from './lbbot-downloads-route.module.css';
+
+import { ItemImage } from '/@/renderer/components/item-image/item-image';
+import {
+    useFollowActions,
+    useFollowsSupported,
+    useLbBotFollows,
+    useLbBotWishlist,
+    useOpenLbBotArtist,
+} from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { externalAlbumPathFor } from '/@/renderer/features/lbbot/utils/external-paths';
+import {
+    followLastLine,
+    followReleaseWords,
+    followsShown,
+    followsStatusLine,
+    followTypesWords,
+} from '/@/renderer/features/lbbot/utils/follows';
+import { ForkListPage } from '/@/renderer/features/shared/components/fork-list-page';
+import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
+import { formatDateRelative } from '/@/renderer/utils/format';
+import { Button } from '/@/shared/components/button/button';
+import { Spinner } from '/@/shared/components/spinner/spinner';
+import { Stack } from '/@/shared/components/stack/stack';
+import { TextTitle } from '/@/shared/components/text-title/text-title';
+import { Text } from '/@/shared/components/text/text';
+import { LibraryItem } from '/@/shared/types/domain-types';
+import { LbBotFollow } from '/@/shared/types/lbbot-types';
+
+/**
+ * Follow an artist (I-007): the artists you follow and what lb-bot's watcher recorded for them
+ * (`GET /lb/follows`, the caller's own). Reached from Fresh's "Following (N)" link.
+ *
+ * An unfollowed row stays where it was, dimmed, with "Follow again", until the page is left
+ * (keep your place); "Follow again" restores its types and its switch.
+ */
+
+const STOP = 'Adding by itself is turned off on this server.';
+
+const relative = (seconds: number) => formatDateRelative(new Date(seconds * 1000).toISOString());
+const clock = (seconds: number) =>
+    new Date(seconds * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+const LbBotFollowsPage = () => {
+    const navigate = useNavigate();
+    const supported = useFollowsSupported();
+    const follows = useLbBotFollows();
+    const wishlist = useLbBotWishlist();
+    const { unfollow, update } = useFollowActions();
+    const artistLink = useOpenLbBotArtist();
+    const [gone, setGone] = useState<Map<string, { follow: LbBotFollow; index: number }>>(
+        () => new Map(),
+    );
+    const [busy, setBusy] = useState<null | string>(null);
+
+    const data = follows.data;
+    const rows = useMemo(() => followsShown(data?.follows ?? [], gone), [data, gone]);
+    // A non-admin's automatic add is an ask (Ruling 1): the wishlist row says which.
+    const wishlistStates = useMemo(
+        () => new Map((wishlist.data?.entries ?? []).map((e) => [e.rgid, e.state])),
+        [wishlist.data],
+    );
+
+    const onUnfollow = useCallback(
+        async (follow: LbBotFollow, index: number) => {
+            setBusy(follow.mbid);
+            const ok = await unfollow(follow.mbid);
+            setBusy(null);
+            if (ok) setGone((map) => new Map(map).set(follow.mbid, { follow, index }));
+        },
+        [unfollow],
+    );
+
+    const onFollowAgain = useCallback(
+        async (follow: LbBotFollow) => {
+            setBusy(follow.mbid);
+            await update(follow.mbid, {
+                auto: follow.auto,
+                name: follow.name,
+                types: follow.types,
+            });
+            setBusy(null);
+        },
+        [update],
+    );
+
+    const status = data ? followsStatusLine(data, { clock, relative }) : '';
+
+    return (
+        <ForkListPage
+            count={data ? data.follows.length : follows.isLoading ? null : undefined}
+            countLoading={follows.isLoading}
+            title="Following"
+        >
+            {!supported && <Text isMuted>This Worbus Server cannot follow artists yet.</Text>}
+            {supported && follows.isLoading && <Spinner container />}
+            {status && (
+                <Text isMuted size="sm">
+                    {status}
+                </Text>
+            )}
+            {data && !data.autoAddOn && (
+                <Text isMuted size="sm">
+                    {STOP}
+                </Text>
+            )}
+            {data && rows.length === 0 && (
+                <Text isMuted>Follow an artist from its page to see their new releases here.</Text>
+            )}
+
+            {rows.length > 0 && (
+                <Stack gap="xs">
+                    {rows.map(({ follow, gone: isGone }, index) => {
+                        const artistRow = {
+                            artistId: follow.artistId,
+                            mbid: follow.mbid,
+                            name: follow.name,
+                            owned: !!follow.artistId,
+                        };
+                        return (
+                            <div
+                                aria-disabled={isGone || undefined}
+                                className={styles.row}
+                                data-follow={isGone ? 'gone' : 'following'}
+                                key={follow.mbid}
+                                style={isGone ? { opacity: 0.5 } : undefined}
+                            >
+                                <div
+                                    className={styles.cover}
+                                    onClick={() => artistLink.open(artistRow)}
+                                    style={{ borderRadius: '50%', cursor: 'pointer' }}
+                                >
+                                    <ItemImage
+                                        className={styles.image}
+                                        id={follow.artistId || undefined}
+                                        itemType={LibraryItem.ALBUM_ARTIST}
+                                        type="table"
+                                    />
+                                </div>
+                                <Stack
+                                    className={styles.body}
+                                    gap="0.15rem"
+                                    onClick={() => artistLink.open(artistRow)}
+                                    style={{ cursor: 'pointer' }}
+                                >
+                                    <Text isNoSelect lineClamp={1}>
+                                        {follow.name || follow.mbid}
+                                    </Text>
+                                    <Text isMuted size="sm">
+                                        {followTypesWords(follow.types)}
+                                        {follow.auto ? ' · Adds by itself' : ''}
+                                    </Text>
+                                    <Text isMuted lineClamp={1} size="sm">
+                                        {followLastLine(follow.last)}
+                                    </Text>
+                                </Stack>
+                                <Button
+                                    disabled={busy === follow.mbid}
+                                    onClick={() =>
+                                        void (isGone
+                                            ? onFollowAgain(follow)
+                                            : onUnfollow(follow, index))
+                                    }
+                                    variant="subtle"
+                                >
+                                    {isGone ? 'Follow again' : 'Unfollow'}
+                                </Button>
+                            </div>
+                        );
+                    })}
+                </Stack>
+            )}
+
+            {data && data.releases.length > 0 && (
+                <Stack gap="xs">
+                    <TextTitle fw={700} order={3}>
+                        Recent releases
+                    </TextTitle>
+                    {data.releases.map((release) => {
+                        const { note, words } = followReleaseWords(
+                            release,
+                            wishlistStates.get(release.rgid),
+                        );
+                        return (
+                            <div
+                                className={styles.row}
+                                data-follow-release={release.state}
+                                key={`${release.artistMbid}-${release.rgid}`}
+                                onClick={() =>
+                                    navigate(
+                                        externalAlbumPathFor({
+                                            artist: release.artist,
+                                            artistMbid: release.artistMbid,
+                                            rgid: release.rgid,
+                                            title: release.title,
+                                            type: release.type,
+                                            year: release.releaseDate.slice(0, 4),
+                                        }),
+                                    )
+                                }
+                                style={{ cursor: 'pointer' }}
+                            >
+                                <ItemImage
+                                    className={styles.image}
+                                    containerClassName={styles.cover}
+                                    itemType={LibraryItem.ALBUM}
+                                    src={release.coverUrl || undefined}
+                                    type="table"
+                                />
+                                <Stack className={styles.body} gap="0.15rem">
+                                    <Text isNoSelect lineClamp={1}>
+                                        {release.title}
+                                    </Text>
+                                    <Text isMuted size="sm">
+                                        {[release.artist, release.releaseDate, release.type]
+                                            .filter(Boolean)
+                                            .join(' · ')}
+                                    </Text>
+                                    <Text size="sm">{words}</Text>
+                                    {note && (
+                                        <Text isMuted size="sm">
+                                            {note}
+                                        </Text>
+                                    )}
+                                </Stack>
+                            </div>
+                        );
+                    })}
+                </Stack>
+            )}
+        </ForkListPage>
+    );
+};
+
+const LbBotFollowsRoute = () => (
+    <PageErrorBoundary>
+        <Suspense fallback={<Spinner container />}>
+            <LbBotFollowsPage />
+        </Suspense>
+    </PageErrorBoundary>
+);
+
+export default LbBotFollowsRoute;

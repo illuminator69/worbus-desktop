@@ -18,6 +18,8 @@ export enum AppRoute {
     FAVORITES = '/favorites',
     /** navi-connect: site-wide new and upcoming releases, from lb-bot. */
     FRESH = '/fresh',
+    /** Follow an artist (I-007): the artists you follow and their recent releases. */
+    FRESH_FOLLOWING = '/fresh/following',
     HOME = '/',
     /** F6: Library as one place, its Artists page. The frame's chips lead to the other list pages. */
     LIBRARY = '/library',
