@@ -71,6 +71,8 @@ export const wishlistEntry = (row: unknown): LbBotWishlistEntry[] => {
             rgid,
             state: stateOf(r.state),
             title: str(r.title),
+            // Follow an artist (I-007): the follows watcher made this row; only a true `true`.
+            viaFollow: r.viaFollow === true,
         },
     ];
 };

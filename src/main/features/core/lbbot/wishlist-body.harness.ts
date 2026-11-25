@@ -45,6 +45,8 @@ test('an_old_lbbot_row_reads_wanted_and_not_mine', () => {
             rgid: 'rg-old',
             state: 'wanted',
             title: 'Metals',
+            // An lb-bot before follows (I-007): no row was made by the follows watcher.
+            viaFollow: false,
         },
     ]);
 });
@@ -214,4 +216,12 @@ test('a_row_carries_its_kind_album_unless_lbbot_says_gaps', () => {
         wishlistBody({ wishlist: [{ ...OLD_ROW, kind: 'gaps' }] }).entries[0].kind,
         'gaps',
     );
+});
+
+// Follow an artist (I-007): a row the follows watcher made for its `addedBy` says so.
+test('a_row_keeps_viaFollow_only_when_lbbot_says_true', () => {
+    assert.equal(wishlistEntry({ ...OLD_ROW, viaFollow: true })[0].viaFollow, true);
+    assert.equal(wishlistEntry({ ...OLD_ROW, viaFollow: 'yes' })[0].viaFollow, false);
+    assert.equal(wishlistEntry({ ...OLD_ROW, viaFollow: false })[0].viaFollow, false);
+    assert.equal(wishlistEntry(OLD_ROW)[0].viaFollow, false);
 });

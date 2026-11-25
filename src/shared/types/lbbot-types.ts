@@ -656,6 +656,86 @@ export interface LbBotFirstHeard {
     count: number;
 }
 
+export interface LbBotFollow {
+    /** Navidrome artist id for the MBID, '' when the library has none. */
+    artistId: string;
+    /** The follow's own switch: add new albums by itself. */
+    auto: boolean;
+    /** Unix seconds. */
+    followedAt: number;
+    /** The newest recorded release, any state; null before one is seen. */
+    last: LbBotFollowLast | null;
+    /** MusicBrainz artist id, lower case. */
+    mbid: string;
+    name: string;
+    types: LbBotFollowType[];
+}
+
+/** `add` (an admin, or approval off), `ask` (a non-admin with approval on), `list` (downloading
+ *  off: the album waits on the wishlist). */
+export type LbBotFollowAutoMeans = 'add' | 'ask' | 'list';
+
+export interface LbBotFollowLast {
+    releaseDate: string;
+    rgid: string;
+    state: LbBotFollowState;
+    title: string;
+    type: string;
+}
+
+export interface LbBotFollowRelease {
+    artist: string;
+    artistMbid: string;
+    coverUrl: string;
+    /** One fixed sentence; shown for `waiting` and `owned` only (an `added` note is a code). */
+    note: string;
+    releaseDate: string;
+    rgid: string;
+    state: LbBotFollowState;
+    title: string;
+    type: string;
+}
+
+/**
+ * Discovery stage 3, follow an artist (I-007): `GET /lb/follows` for the caller only (never
+ * cached by the hub). Each write (`POST /lb/follows`, `/remove`) answers the same body. Read with
+ * defaults in `follows-body.ts`: an absent `autoMeans` reads `add`, an absent `autoAddOn` reads on.
+ */
+export interface LbBotFollows {
+    /** The server stop (`followsAutoAdd`): false, nothing is added by itself for anyone. */
+    autoAddOn: boolean;
+    /** What turning a follow's adding on would do for this caller now. */
+    autoMeans: LbBotFollowAutoMeans;
+    /** Unix seconds: the end of the last pass that read a fresh feed; null before the first. */
+    checkedAt: null | number;
+    /** Newest first. */
+    follows: LbBotFollow[];
+    /** The longest gap between checks, seconds (86400). */
+    intervalSeconds: number;
+    /** '' or the last failed pass's reason, redacted. */
+    lastError: string;
+    /** Unix seconds of the last failed pass; null when `lastError` is ''. */
+    lastErrorAt: null | number;
+    /** How many artists one person may follow (500). */
+    max: number;
+    /** Recorded releases dated in the last 45 days or later, newest date first. */
+    releases: LbBotFollowRelease[];
+}
+
+/** A recorded release's state; one this app does not know reads `out`. */
+export type LbBotFollowState = 'added' | 'out' | 'owned' | 'removed' | 'upcoming' | 'waiting';
+
+/** The release types a follow can take. */
+export type LbBotFollowType = 'Album' | 'EP' | 'Single';
+
+/** A follow write: `mbid` and only the keys to change. */
+export interface LbBotFollowWrite {
+    auto?: boolean;
+    mbid: string;
+    name?: string;
+    types?: LbBotFollowType[];
+}
+
 /**
  * One album the library holds only part of, as lb-bot's Fill-gaps workspace sees
  * it. Ported field-for-field from Worbus for Android's `LbBotManager.kt`, which mirrors
@@ -1672,6 +1752,9 @@ export interface LbBotWishlistEntry {
     /** `wanted` from an lb-bot before asks, and for a state this app does not know. */
     state: LbBotWishlistState;
     title: string;
+    /** Follow an artist (I-007): the follows watcher made this row for `addedBy`'s follow. False
+     *  from an lb-bot before follows. */
+    viaFollow: boolean;
 }
 
 /** A wishlist row's ask: the whole album, or (an owned album with gaps) its missing tracks. */

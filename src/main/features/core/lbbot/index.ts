@@ -24,6 +24,8 @@ import type {
     LbBotFills,
     LbBotFillState,
     LbBotFillStatus,
+    LbBotFollows,
+    LbBotFollowWrite,
     LbBotFreshFeed,
     LbBotGap,
     LbBotGapAction,
@@ -89,6 +91,7 @@ import { BrowserWindow, ipcMain, Notification } from 'electron';
 import { getHubConfig, hubAuth } from '../hub';
 import { albumSourcesParams } from './album-sources-params';
 import { clipFindParams } from './clip-find-params';
+import { followsBody, followsSetBody } from './follows-body';
 import { toFreshFeed } from './fresh-releases-body';
 import { indexArtistBody } from './index-artist-body';
 import {
@@ -2879,5 +2882,42 @@ ipcMain.handle(
             body: { decision: args.decision, rgid: args.rgid, ...(note ? { note } : {}) },
         });
         return { ...result, data: result.ok ? wishlistWrite(result.data) : null };
+    },
+);
+
+// ---------------------------------------------------------------------------
+// Follows (I-007, discovery stage 3)
+// ---------------------------------------------------------------------------
+
+// The caller's own follows and what lb-bot's watcher recorded for them (`/lb/follows`, never cached
+// by the hub). Through `screenRead`: null only when the route is not there (an older hub or lb-bot,
+// which hides the Follow control and the Following scope); any other failure rejects, so the
+// renderer keeps its last good answer.
+ipcMain.handle(
+    'lbbot-follows',
+    singleFlight(
+        async (): Promise<LbBotFollows | null> =>
+            screenRead(await request('GET', '/lb/follows'), followsBody),
+    ),
+);
+
+// Follow, or change only the keys given. A refusal keeps its `code` and lb-bot's sentence
+// (`follows_limit`: "You follow 500 artists. Unfollow one first.").
+ipcMain.handle(
+    'lbbot-follows-set',
+    async (_event, args: LbBotFollowWrite): Promise<LbBotResult<LbBotFollows>> => {
+        if (!args?.mbid) return failed(0, 'That artist has no MusicBrainz id.');
+        const result = await request('POST', '/lb/follows', { body: followsSetBody(args) });
+        return { ...result, data: result.ok ? followsBody(result.data) : null };
+    },
+);
+
+// Unfollow: the recorded releases stay on lb-bot's side; the answer is the follows body after it.
+ipcMain.handle(
+    'lbbot-follows-remove',
+    async (_event, args: { mbid: string }): Promise<LbBotResult<LbBotFollows>> => {
+        if (!args?.mbid) return failed(0, 'No artist to unfollow.');
+        const result = await request('POST', '/lb/follows/remove', { body: { mbid: args.mbid } });
+        return { ...result, data: result.ok ? followsBody(result.data) : null };
     },
 );

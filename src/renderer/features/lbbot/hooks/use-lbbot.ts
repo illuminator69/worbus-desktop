@@ -14,6 +14,8 @@ import type {
     LbBotFillFrame,
     LbBotFillState,
     LbBotFillStatus,
+    LbBotFollows,
+    LbBotFollowWrite,
     LbBotGap,
     LbBotGapAction,
     LbBotGapSource,
@@ -156,6 +158,7 @@ import {
 } from '/@/renderer/features/lbbot/utils/artist-override';
 import { artistTapKey, createTapGuard } from '/@/renderer/features/lbbot/utils/artist-tap';
 import { artistLinkPath } from '/@/renderer/features/lbbot/utils/external-paths';
+import { followsAfterWrite, followsQueryKey } from '/@/renderer/features/lbbot/utils/follows';
 import { forgetAlbumCovers } from '/@/renderer/features/lbbot/utils/forget-album-covers';
 import {
     classifyRefresh,
@@ -287,7 +290,13 @@ export const adoptLbBotWelcome = (lb: unknown): void => {
     // "This lb-bot is older" was learned from the lb-bot of the last connection; an
     // upgraded one must be asked again. The album and merge flags have no successful
     // read to clear them (unlike the override list's), so a welcome does.
-    for (const key of [ALBUM_OVERRIDE_OLDER_KEY, MERGE_OLDER_KEY, SCAN_NEEDS_MBID_KEY]) {
+    // Follows (I-007): an lb-bot whose `/lb/follows` was not there may have been upgraded.
+    for (const key of [
+        ALBUM_OVERRIDE_OLDER_KEY,
+        FOLLOWS_OLDER_KEY,
+        MERGE_OLDER_KEY,
+        SCAN_NEEDS_MBID_KEY,
+    ]) {
         if (queryClient.getQueryData(key)) queryClient.setQueryData(key, false);
     }
 };
@@ -4049,4 +4058,117 @@ export const useWishlistActions = () => {
     );
 
     return { add, addMany, decide, remove };
+};
+
+// ---------------------------------------------------------------------------
+// Follows (I-007, discovery stage 3)
+// ---------------------------------------------------------------------------
+
+/** "This lb-bot has no follows" (an answer said the route is not there): the Follow control and
+ *  the Following scope go until the next welcome asks again (`adoptLbBotWelcome`). Not persisted. */
+const FOLLOWS_OLDER_KEY = ['lbbot', 'follows-older'] as const;
+export const markFollowsOlder = (): void => {
+    queryClient.setQueryData(FOLLOWS_OLDER_KEY, true);
+};
+const useFollowsOlder = (): boolean =>
+    useQuery<boolean>({
+        enabled: false,
+        gcTime: Infinity,
+        initialData: false,
+        queryFn: () => false,
+        queryKey: FOLLOWS_OLDER_KEY,
+        staleTime: Infinity,
+    }).data;
+
+/**
+ * Whether this app can follow here: the hub names `GET /lb/follows` (strictly: a hub that
+ * advertises nothing predates follows) and no answer has said lb-bot is older. False: no Follow
+ * control, no Following scope, no header link (review focus 5).
+ */
+export const useFollowsSupported = (): boolean => {
+    const announced = useHubAnnounces('GET /lb/follows');
+    const older = useFollowsOlder();
+    const setUp = useMirrorShown();
+    return !!lbBot && announced && !older && setUp;
+};
+
+/** The follows read's key for the signed-in user (`followsQueryKey`: role and account). */
+const useFollowsQueryKey = (): string[] => {
+    const admin = allows(useHubRoles(), 'downloads');
+    const account = useHubStore((state) => state.user?.name ?? '');
+    return useMemo(() => followsQueryKey(admin, account), [admin, account]);
+};
+
+/**
+ * The caller's own follows and what lb-bot's watcher recorded for them (`GET /lb/follows`, never
+ * cached by the hub). Read on Fresh, on the follows page and on each artist page, which is also how
+ * lb-bot learns the follower is still around (contract Ruling 4). A null answer (the route is not
+ * there) marks lb-bot older; a failed read keeps the last good answer (main's `screenRead`).
+ * `data` undefined: not read yet, or not supported here.
+ */
+export const useLbBotFollows = () => {
+    const available = useLbBotAvailable();
+    const supported = useFollowsSupported();
+    const key = useFollowsQueryKey();
+    const query = useQuery<LbBotFollows | null>({
+        enabled: supported && available,
+        gcTime: 5 * 60 * 1000,
+        queryFn: async () => {
+            const answer = await lbBot!.follows();
+            if (answer === null) markFollowsOlder();
+            return answer;
+        },
+        queryKey: key,
+        refetchOnWindowFocus: true,
+        staleTime: 60 * 1000,
+    });
+    const shown = useShownWithHub(query);
+    return supported ? shown : ({ ...shown, data: undefined } as typeof shown);
+};
+
+/**
+ * Follow, change a follow, unfollow. Each write answers the follows body after it, which is put in
+ * place at once; Fresh is read again (its cut keeps every followed artist's rows, Ruling 3, and the
+ * hub drops its copy on a follow write). Only a refusal says anything: lb-bot's sentence
+ * (`follows_limit`: "You follow 500 artists. Unfollow one first.").
+ */
+export const useFollowActions = () => {
+    const queryClient = useQueryClient();
+    const key = useFollowsQueryKey();
+
+    const settle = useCallback(
+        (result: LbBotResult<LbBotFollows>): boolean => {
+            queryClient.setQueryData<LbBotFollows | null>(key, (previous) =>
+                followsAfterWrite(previous ?? undefined, result),
+            );
+            if (!result.ok) {
+                if (isOlderLbBot(result.status, result.code)) markFollowsOlder();
+                toast.error({ message: result.error || 'lb-bot would not take that.' });
+                return false;
+            }
+            void queryClient.invalidateQueries({ queryKey: ['lbbot', 'fresh-releases'] });
+            return true;
+        },
+        [key, queryClient],
+    );
+
+    const follow = useCallback(
+        async (mbid: string, name: string): Promise<boolean> =>
+            lbBot ? settle(await lbBot.followsSet({ mbid, name })) : false,
+        [settle],
+    );
+
+    const update = useCallback(
+        async (mbid: string, patch: Omit<LbBotFollowWrite, 'mbid'>): Promise<boolean> =>
+            lbBot ? settle(await lbBot.followsSet({ ...patch, mbid })) : false,
+        [settle],
+    );
+
+    const unfollow = useCallback(
+        async (mbid: string): Promise<boolean> =>
+            lbBot ? settle(await lbBot.followsRemove(mbid)) : false,
+        [settle],
+    );
+
+    return { follow, unfollow, update };
 };

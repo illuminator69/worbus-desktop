@@ -16,6 +16,8 @@ import type {
     LbBotDownloadResult,
     LbBotFills,
     LbBotFillStatus,
+    LbBotFollows,
+    LbBotFollowWrite,
     LbBotFreshFeed,
     LbBotGap,
     LbBotGapAction,
@@ -453,6 +455,18 @@ const attentionCounts = (): Promise<null | {
  *  route is not there; rejects on a failed read (review L2). */
 const activity = (): Promise<LbBotActivityRequest[] | null> => ipcRenderer.invoke('lbbot-activity');
 
+/** Follow an artist (I-007): the caller's own follows; null when the route is not there (an
+ *  older hub or lb-bot); rejects on a failed read. */
+const follows = (): Promise<LbBotFollows | null> => ipcRenderer.invoke('lbbot-follows');
+
+/** Follow, or change only the keys given; the answer is the follows body after the write. */
+const followsSet = (args: LbBotFollowWrite): Promise<LbBotResult<LbBotFollows>> =>
+    ipcRenderer.invoke('lbbot-follows-set', args);
+
+/** Unfollow; the answer is the follows body after the write. */
+const followsRemove = (mbid: string): Promise<LbBotResult<LbBotFollows>> =>
+    ipcRenderer.invoke('lbbot-follows-remove', { mbid });
+
 export const lbBot = {
     activity,
     albumCovers,
@@ -484,6 +498,9 @@ export const lbBot = {
     discography,
     downloadAlbum,
     fills,
+    follows,
+    followsRemove,
+    followsSet,
     freshReleases,
     gap,
     gapAuto,
