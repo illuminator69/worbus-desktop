@@ -39,7 +39,10 @@ export interface HeroAction {
     label: string;
     /**
      * A menu the button opens instead of `onClick` (Follow an artist: "Following" opens the types,
-     * the switch and Unfollow). Such a button has no Tooltip: folded, its label is its name.
+     * the switch and Unfollow). Set (null while there is no menu to open, when the click is
+     * `onClick`), the button always sits under the one menu wrapper, so changing between the two
+     * never remounts it and focus stays on it (review M1). Such a button has no Tooltip: folded,
+     * its label is its name.
      */
     menu?: ReactNode;
     onClick?: () => void;
@@ -64,6 +67,47 @@ interface HeroActionsProps {
     onRating?: (n: number) => void;
     rating?: number;
 }
+
+/**
+ * A hero button under a menu wrapper (`HeroAction.menu` set): the menu opens only while there is one
+ * to open; without one the click is `onClick`. One element in both states, so focus stays.
+ */
+const MenuAction = ({
+    action,
+    content,
+    folded,
+}: {
+    action: HeroAction;
+    content: ReactNode;
+    folded: boolean;
+}) => {
+    const [opened, setOpened] = useState(false);
+    return (
+        <DropdownMenu
+            onChange={(open) => setOpened(open && !!action.menu)}
+            opened={opened && !!action.menu}
+            position="bottom-start"
+        >
+            <DropdownMenu.Target>
+                <button
+                    aria-hidden={action.reserved || undefined}
+                    aria-label={folded ? action.label : undefined}
+                    className={styles.button}
+                    data-variant={action.variant}
+                    disabled={action.busy || action.reserved}
+                    onClick={action.menu ? undefined : action.onClick}
+                    style={action.reserved ? { visibility: 'hidden' } : undefined}
+                    tabIndex={action.reserved ? -1 : undefined}
+                    title={folded ? action.label : undefined}
+                    type="button"
+                >
+                    {content}
+                </button>
+            </DropdownMenu.Target>
+            <DropdownMenu.Dropdown>{action.menu}</DropdownMenu.Dropdown>
+        </DropdownMenu>
+    );
+};
 
 /**
  * The board's action row under a hero header (`.cta`): the round Play on the accent, the labelled
@@ -181,24 +225,14 @@ export const HeroActions = ({
                         </span>
                     </>
                 );
-                if (action.menu) {
+                if (action.menu !== undefined) {
                     return (
-                        <DropdownMenu key={action.key} position="bottom-start">
-                            <DropdownMenu.Target>
-                                <button
-                                    aria-hidden={action.reserved || undefined}
-                                    aria-label={folded ? action.label : undefined}
-                                    className={styles.button}
-                                    data-variant={action.variant}
-                                    disabled={action.busy || action.reserved}
-                                    style={action.reserved ? { visibility: 'hidden' } : undefined}
-                                    type="button"
-                                >
-                                    {content}
-                                </button>
-                            </DropdownMenu.Target>
-                            <DropdownMenu.Dropdown>{action.menu}</DropdownMenu.Dropdown>
-                        </DropdownMenu>
+                        <MenuAction
+                            action={action}
+                            content={content}
+                            folded={folded}
+                            key={action.key}
+                        />
                     );
                 }
                 return (

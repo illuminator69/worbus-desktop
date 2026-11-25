@@ -1,7 +1,8 @@
 import { Suspense, useCallback, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link } from 'react-router';
 
 import styles from './lbbot-downloads-route.module.css';
+import own from './lbbot-follows-route.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import {
@@ -16,6 +17,7 @@ import {
     FOLLOW_STOP,
     followLastLine,
     followReleaseWords,
+    followRowAutoLine,
     followsShown,
     followsStatusLine,
     followTypesWords,
@@ -44,19 +46,20 @@ const clock = (seconds: number) =>
     new Date(seconds * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 const LbBotFollowsPage = () => {
-    const navigate = useNavigate();
     const supported = useFollowsSupported();
     const follows = useLbBotFollows();
     const wishlist = useLbBotWishlist();
     const { unfollow, update } = useFollowActions();
     const artistLink = useOpenLbBotArtist();
-    const [gone, setGone] = useState<Map<string, { follow: LbBotFollow; index: number }>>(
+    // Every artist acted on during this visit, at its place then (review I2, Ruling 14): a row
+    // unfollowed, or followed again, keeps that place until the page is left.
+    const [acted, setActed] = useState<Map<string, { follow: LbBotFollow; index: number }>>(
         () => new Map(),
     );
     const [busy, setBusy] = useState<null | string>(null);
 
     const data = follows.data;
-    const rows = useMemo(() => followsShown(data?.follows ?? [], gone), [data, gone]);
+    const rows = useMemo(() => followsShown(data?.follows ?? [], acted), [data, acted]);
     // A non-admin's automatic add is an ask (Ruling 1): the wishlist row says which.
     const wishlistStates = useMemo(
         () => new Map((wishlist.data?.entries ?? []).map((e) => [e.rgid, e.state])),
@@ -68,7 +71,11 @@ const LbBotFollowsPage = () => {
             setBusy(follow.mbid);
             const ok = await unfollow(follow.mbid);
             setBusy(null);
-            if (ok) setGone((map) => new Map(map).set(follow.mbid, { follow, index }));
+            if (ok) {
+                setActed((map) =>
+                    map.has(follow.mbid) ? map : new Map(map).set(follow.mbid, { follow, index }),
+                );
+            }
         },
         [unfollow],
     );
@@ -94,6 +101,7 @@ const LbBotFollowsPage = () => {
             countLoading={follows.isLoading}
             title="Following"
         >
+            {/* Ruling 12: reached on a server without follows (a deep link, Back); both apps. */}
             {!supported && <Text isMuted>This Worbus Server cannot follow artists yet.</Text>}
             {supported && follows.isLoading && <Spinner container />}
             {status && (
@@ -127,35 +135,39 @@ const LbBotFollowsPage = () => {
                                 key={follow.mbid}
                                 style={isGone ? { opacity: 0.5 } : undefined}
                             >
-                                <div
-                                    className={styles.cover}
+                                {/* Review M10: one button, so the row opens from the keyboard too. */}
+                                <button
+                                    className={own.open}
                                     onClick={() => artistLink.open(artistRow)}
-                                    style={{ borderRadius: '50%', cursor: 'pointer' }}
+                                    type="button"
                                 >
                                     <ItemImage
                                         className={styles.image}
+                                        containerClassName={`${styles.cover} ${own.avatar}`}
                                         id={follow.artistId || undefined}
                                         itemType={LibraryItem.ALBUM_ARTIST}
                                         type="table"
                                     />
-                                </div>
-                                <Stack
-                                    className={styles.body}
-                                    gap="0.15rem"
-                                    onClick={() => artistLink.open(artistRow)}
-                                    style={{ cursor: 'pointer' }}
-                                >
-                                    <Text isNoSelect lineClamp={1}>
-                                        {follow.name || follow.mbid}
-                                    </Text>
-                                    <Text isMuted size="sm">
-                                        {followTypesWords(follow.types)}
-                                        {follow.auto ? ' · Adds by itself' : ''}
-                                    </Text>
-                                    <Text isMuted lineClamp={1} size="sm">
-                                        {followLastLine(follow.last)}
-                                    </Text>
-                                </Stack>
+                                    <Stack className={styles.body} gap="0.15rem">
+                                        <Text isNoSelect lineClamp={1}>
+                                            {follow.name || follow.mbid}
+                                        </Text>
+                                        <Text isMuted size="sm">
+                                            {[
+                                                followTypesWords(follow.types),
+                                                followRowAutoLine(
+                                                    follow.auto,
+                                                    data?.autoAddOn !== false,
+                                                ),
+                                            ]
+                                                .filter(Boolean)
+                                                .join(' · ')}
+                                        </Text>
+                                        <Text isMuted lineClamp={1} size="sm">
+                                            {followLastLine(follow.last)}
+                                        </Text>
+                                    </Stack>
+                                </button>
                                 <Button
                                     disabled={busy === follow.mbid}
                                     onClick={() =>
@@ -184,23 +196,18 @@ const LbBotFollowsPage = () => {
                             wishlistStates.get(release.rgid),
                         );
                         return (
-                            <div
-                                className={styles.row}
+                            <Link
+                                className={`${styles.row} ${own.link}`}
                                 data-follow-release={release.state}
                                 key={`${release.artistMbid}-${release.rgid}`}
-                                onClick={() =>
-                                    navigate(
-                                        externalAlbumPathFor({
-                                            artist: release.artist,
-                                            artistMbid: release.artistMbid,
-                                            rgid: release.rgid,
-                                            title: release.title,
-                                            type: release.type,
-                                            year: release.releaseDate.slice(0, 4),
-                                        }),
-                                    )
-                                }
-                                style={{ cursor: 'pointer' }}
+                                to={externalAlbumPathFor({
+                                    artist: release.artist,
+                                    artistMbid: release.artistMbid,
+                                    rgid: release.rgid,
+                                    title: release.title,
+                                    type: release.type,
+                                    year: release.releaseDate.slice(0, 4),
+                                })}
                             >
                                 <ItemImage
                                     className={styles.image}
@@ -225,7 +232,7 @@ const LbBotFollowsPage = () => {
                                         </Text>
                                     )}
                                 </Stack>
-                            </div>
+                            </Link>
                         );
                     })}
                 </Stack>

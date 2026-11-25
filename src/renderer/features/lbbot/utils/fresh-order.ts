@@ -23,6 +23,9 @@ export interface FreshBucket<T> {
 export interface FreshFilters {
     /** The caller's followed artists (`followedMbids`); absent or empty, `following` reads `mine`. */
     followed?: ReadonlySet<string>;
+    /** The follows read is in flight with no answer (`followsReadPending`): a stored `following`
+     *  waits, listing nothing, instead of reading `mine`. */
+    followsPending?: boolean;
     /** The stored scope: a `plays` with no plays data reads as `mine` here. */
     scope: FreshScopeValue;
     sort: FreshSort;
@@ -149,7 +152,9 @@ export const freshScopeInEffect = (
     rows: readonly Pick<FreshOrderRow, 'artistPlays'>[] | undefined,
     stored: FreshScopeValue,
     followed?: ReadonlySet<string>,
-): FreshScopeValue => scopeInEffect(stored, hasArtistPlays(rows), (followed?.size ?? 0) > 0);
+    followsPending = false,
+): FreshScopeValue =>
+    scopeInEffect(stored, hasArtistPlays(rows), (followed?.size ?? 0) > 0, followsPending);
 
 /**
  * The page's sections for these rows and filters. `now` is the wall clock "This week" is relative
@@ -160,7 +165,7 @@ export const freshBuckets = <T extends FreshOrderRow>(
     filters: FreshFilters,
     now: number,
 ): FreshBucket<T>[] => {
-    const scope = freshScopeInEffect(rows, filters.scope, filters.followed);
+    const scope = freshScopeInEffect(rows, filters.scope, filters.followed, filters.followsPending);
     const kept = applyFreshScope(rows ?? [], scope, filters.followed).filter(
         (release) => filters.type === 'all' || freshTypeBucket(release.type) === filters.type,
     );

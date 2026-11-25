@@ -9,8 +9,10 @@ import {
     followedMbids,
     followLastLine,
     followReleaseWords,
+    followRowAutoLine,
     followsAfterWrite,
     followsQueryKey,
+    followsReadPending,
     followsShown,
     followsStatusLine,
     followSwitchLine,
@@ -178,7 +180,6 @@ test('followsStatusLine: a failure says so and that nothing was added; else when
 
 test('followsShown: an unfollowed row keeps its place, dimmed, until the page is left', () => {
     const f = (mbid: string) => ({ mbid });
-    const before = [f('a'), f('b'), f('c')];
     // b unfollowed: the answer no longer has it; the page keeps it where it was.
     const gone = new Map([['b', { follow: f('b'), index: 1 }]]);
     assert.deepEqual(followsShown([f('a'), f('c')], gone), [
@@ -186,9 +187,10 @@ test('followsShown: an unfollowed row keeps its place, dimmed, until the page is
         { follow: f('b'), gone: true },
         { follow: f('c'), gone: false },
     ]);
-    // Followed again: the answer has it, so it is an ordinary row (not twice).
+    // Followed again: lb-bot answers it FIRST (`followed_at` is now); it keeps its place, not
+    // gone, and is shown once (review I2, Ruling 14).
     assert.deepEqual(
-        followsShown(before, gone).map((r) => [r.follow.mbid, r.gone]),
+        followsShown([f('b'), f('a'), f('c')], gone).map((r) => [r.follow.mbid, r.gone]),
         [
             ['a', false],
             ['b', false],
@@ -207,15 +209,42 @@ test('followsShown: an unfollowed row keeps its place, dimmed, until the page is
 });
 
 // Task D3: the Follow control and the wishlist line, pure.
-test('followControlSlot: absent without support or an MBID, reserved while the read is out', () => {
+test('followControlSlot: absent without support, an MBID or an answer; reserved only while a read runs', () => {
     const data = { follows: [] };
-    assert.equal(followControlSlot({ data, mbid: A, supported: false }), 'absent');
-    assert.equal(followControlSlot({ data, mbid: '', supported: true }), 'absent');
-    assert.equal(followControlSlot({ data, mbid: null, supported: true }), 'absent');
-    // Its place kept, unseen, so the answer landing moves nothing.
-    assert.equal(followControlSlot({ data: undefined, mbid: A, supported: true }), 'reserved');
-    assert.equal(followControlSlot({ data: null, mbid: A, supported: true }), 'absent');
-    assert.equal(followControlSlot({ data, mbid: A, supported: true }), 'shown');
+    const base = { available: true, data, fetching: false, mbid: A, supported: true };
+    assert.equal(followControlSlot({ ...base, supported: false }), 'absent');
+    assert.equal(followControlSlot({ ...base, mbid: '' }), 'absent');
+    assert.equal(followControlSlot({ ...base, mbid: null }), 'absent');
+    // An older lb-bot (the route is not there).
+    assert.equal(followControlSlot({ ...base, data: null }), 'absent');
+    assert.equal(followControlSlot(base), 'shown');
+    // Its place kept, unseen, while the read is in flight, so the answer landing moves nothing.
+    assert.equal(followControlSlot({ ...base, data: undefined, fetching: true }), 'reserved');
+    // Review I1: lb-bot unavailable (the read is disabled), or a read that failed with no earlier
+    // answer: no control and no blank place (as `getArtistSlot`).
+    assert.equal(followControlSlot({ ...base, available: false, data: undefined }), 'absent');
+    assert.equal(
+        followControlSlot({ ...base, available: false, data: undefined, fetching: true }),
+        'absent',
+    );
+    assert.equal(followControlSlot({ ...base, data: undefined, fetching: false }), 'absent');
+    // An earlier answer stays shown while lb-bot is down.
+    assert.equal(followControlSlot({ ...base, available: false }), 'shown');
+});
+
+test('followsReadPending: a read in flight with no answer yet', () => {
+    assert.equal(followsReadPending({ data: undefined, fetchStatus: 'fetching' }), true);
+    assert.equal(followsReadPending({ data: undefined, fetchStatus: 'idle' }), false);
+    assert.equal(followsReadPending({ data: undefined, fetchStatus: 'paused' }), false);
+    assert.equal(followsReadPending({ data: { follows: [] }, fetchStatus: 'fetching' }), false);
+    assert.equal(followsReadPending({ data: null, fetchStatus: 'fetching' }), false);
+});
+
+test('followRowAutoLine: adds by itself, or the server stop while it is on (Ruling 13)', () => {
+    assert.equal(followRowAutoLine(true, true), 'Adds by itself');
+    assert.equal(followRowAutoLine(true, false), 'Adding by itself is turned off on this server.');
+    assert.equal(followRowAutoLine(false, true), null);
+    assert.equal(followRowAutoLine(false, false), null);
 });
 
 test('the control words and the switch line are the contract copy', () => {
@@ -279,4 +308,51 @@ test('the_artist_pages_carry_the_follow_control_and_the_wishlist_says_why (grep-
     assert.match(hero, /action\.sizer/);
     // Both places a wishlist row's words are drawn say why a follow added it.
     assert.match(read('../components/wishlist-list.tsx'), /followWishlistLine\(/);
+});
+
+// Fix round 1: wiring pins (grep-only).
+test('the_control_reads_the_slot_from_the_read_state_and_both_buttons_honour_it', () => {
+    const control = read('../components/follow-control.tsx');
+    assert.match(control, /fetching: follows\.fetchStatus === 'fetching'/);
+    assert.match(control, /available,/);
+    // The unowned button: nothing when absent, unseen only when reserved (review mutation M17).
+    const button = /export const FollowButton = [\s\S]*?\n};/.exec(control)?.[0] ?? '';
+    assert.match(button, /if \(slot === 'absent'\) return null;/);
+    assert.match(button, /const reserved = slot === 'reserved';/);
+});
+
+test('one_wrapper_holds_the_button_in_both_states_so_focus_stays (M1)', () => {
+    const control = read('../components/follow-control.tsx');
+    const button = /export const FollowButton = [\s\S]*?\n};/.exec(control)?.[0] ?? '';
+    // Always under the menu, which opens only while there is a menu to open.
+    assert.doesNotMatch(button, /return button;/);
+    assert.match(button, /<DropdownMenu/);
+    assert.match(control, /menu: following && menu \? menu : null/);
+    const hero = read('../../shared/components/hero-actions.tsx');
+    assert.match(hero, /action\.menu !== undefined/);
+    assert.match(hero, /onChange=\{\(open\) => setOpened\(open && !!action\.menu\)\}/);
+});
+
+test('the_header_link_keeps_its_counted_width (M3)', () => {
+    const page = read('../routes/lbbot-fresh-route.tsx');
+    assert.match(page, /<SizedLabel[\s\S]*?sizer="Following \(000\)"/);
+});
+
+test('the_follows_page_rows_are_reachable_by_keyboard (M10)', () => {
+    const page = read('../routes/lbbot-follows-route.tsx');
+    // The artist row opens from a button, a release from a link: both take focus and Enter.
+    assert.match(page, /<button[\s\S]*?onClick=\{\(\) => artistLink\.open\(artistRow\)\}/);
+    assert.match(page, /<Link[\s\S]*?data-follow-release/);
+    assert.doesNotMatch(page, /<div[^>]*onClick=/);
+    assert.match(page, /followRowAutoLine\(\s*follow\.auto,\s*data\?\.autoAddOn !== false,?\s*\)/);
+});
+
+test('the_follows_read_is_keyed_per_account_at_the_hook_and_never_persisted (M7)', () => {
+    const src = read('../hooks/use-lbbot.ts');
+    const keyHook = /const useFollowsQueryKey = [\s\S]*?\n};/.exec(src)?.[0] ?? '';
+    assert.match(keyHook, /followsQueryKey\(admin, account\)/);
+    const persisted = read('./persisted-queries.ts');
+    const table = /const PERSIST_FOR_MS[\s\S]*?\n};/.exec(persisted)?.[0] ?? '';
+    assert.ok(table.length > 0);
+    assert.doesNotMatch(table, /follows/);
 });

@@ -123,7 +123,11 @@ test('collapsedButtonsKeepTheirNames', () => {
     assert.match(source, /<Tooltip[\s\S]*?disabled=\{!folded\}[\s\S]*?label=\{action\.label\}/);
     assert.match(source, /import \{ Tooltip \} from '\/@\/shared\/components\/tooltip\/tooltip'/);
     // The label stays in the markup, hidden by the mode, so the full row is what is measured.
-    assert.match(source, /<span className=\{styles\.label\}[^>]*>\s*\{action\.label\}\s*<\/span>/);
+    // The label span takes nothing but the optional sizer (review M5: never a hidden label).
+    assert.match(
+        source,
+        /<span className=\{styles\.label\}(?: data-sizer=\{action\.sizer\})?>\s*\{action\.label\}\s*<\/span>/,
+    );
     const css = read('./hero-actions.module.css');
     assert.match(css, /\.row\[data-mode='full'\]|\.row:not\(\[data-mode='full'\]\) \.label/);
 });
@@ -209,4 +213,21 @@ test('theRowIsMeasuredOnResizeNotEveryRender (grep-only)', () => {
             `hero-actions.tsx:${at + 1} runs every render`,
         );
     });
+});
+
+// Follow an artist (I-007), fix round 1.
+test('aFoldedMenuButtonKeepsItsName (M4, grep-only)', () => {
+    const source = read('./hero-actions.tsx');
+    const menu = /const MenuAction = [\s\S]*?\n};/.exec(source)?.[0] ?? '';
+    assert.ok(menu, 'MenuAction');
+    assert.match(menu, /aria-label=\{folded \? action\.label : undefined\}/);
+});
+
+test('aSizedButtonKeepsTheLongerLabelsWidth (M6, grep-only)', () => {
+    const css = read('./hero-actions.module.css');
+    const rule = /\.label\[data-sizer\]::after \{([\s\S]*?)\}/.exec(css)?.[1] ?? '';
+    assert.match(rule, /content: attr\(data-sizer\);/);
+    assert.match(rule, /height: 0;/);
+    assert.match(rule, /visibility: hidden;/);
+    assert.match(css, /\.label\[data-sizer\] \{\s*display: inline-grid;/);
 });

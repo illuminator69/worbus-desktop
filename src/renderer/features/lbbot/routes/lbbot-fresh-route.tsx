@@ -4,6 +4,7 @@ import { generatePath, useNavigate } from 'react-router';
 import styles from './lbbot-fresh-route.module.css';
 
 import { DiscoverTile } from '/@/renderer/features/discover/components/discover-tile';
+import { SizedLabel } from '/@/renderer/features/lbbot/components/follow-control';
 import {
     useFollowsSupported,
     useLbBotAvailable,
@@ -22,7 +23,7 @@ import {
     useFreshType,
 } from '/@/renderer/features/lbbot/stores/fresh-filters.store';
 import { artistLinkPath, externalAlbumPath } from '/@/renderer/features/lbbot/utils/external-paths';
-import { followedMbids } from '/@/renderer/features/lbbot/utils/follows';
+import { followedMbids, followsReadPending } from '/@/renderer/features/lbbot/utils/follows';
 import {
     FRESH_SCOPE_WORDS,
     FRESH_TYPE_WORDS,
@@ -179,7 +180,7 @@ const LbBotFreshRoute = () => {
     // A disabled react-query is `pending` forever, so `isLoading` alone would spin
     // indefinitely on a page reached by URL with lb-bot switched off. Placeholder
     // data leaves `isLoading` false, which is why switching counts separately.
-    const loading = available && (query.isLoading || switching);
+    const fetching = available && (query.isLoading || switching);
 
     // I-006: "Artists you play" exists only while some row carries `artistPlays`
     // (an older lb-bot sends none); a stored `plays` then reads as `mine`.
@@ -190,13 +191,17 @@ const LbBotFreshRoute = () => {
     const followsSupported = useFollowsSupported();
     const follows = useLbBotFollows();
     const followed = useMemo(() => followedMbids(follows.data), [follows.data]);
-    const scope = freshScopeInEffect(data?.releases, storedScope, followed);
+    // Review M2: a stored `following` waits for the follows read instead of showing another
+    // scope's rows first; it reads `mine` only once the read is decided absent, older or empty.
+    const followsPending = followsReadPending(follows);
+    const scope = freshScopeInEffect(data?.releases, storedScope, followed, followsPending);
+    const loading = fetching || (scope === 'following' && followsPending);
     const scopeData = [
         ...SCOPE_DATA,
         ...(playsAvailable
             ? [{ label: FRESH_SCOPE_WORDS.plays.label, value: 'plays' as FreshScope }]
             : []),
-        ...(followed.size > 0
+        ...(followed.size > 0 || scope === 'following'
             ? [{ label: FRESH_SCOPE_WORDS.following.label, value: 'following' as FreshScope }]
             : []),
     ];
@@ -208,7 +213,7 @@ const LbBotFreshRoute = () => {
         () =>
             freshBuckets(
                 data?.releases,
-                { followed, scope, sort, type },
+                { followed, followsPending, scope, sort, type },
                 // "This week" is relative to the wall clock and to nothing else. The memo re-runs
                 // only when the rows or the filters change, so this reads the clock about as often
                 // as the page changes, and a bucket boundary crossed while the page sits open is
@@ -216,7 +221,7 @@ const LbBotFreshRoute = () => {
                 // eslint-disable-next-line react-hooks/purity
                 Date.now(),
             ),
-        [data, followed, scope, sort, type],
+        [data, followed, followsPending, scope, sort, type],
     );
 
     const total = buckets.reduce((sum, bucket) => sum + bucket.releases.length, 0);
@@ -276,7 +281,16 @@ const LbBotFreshRoute = () => {
                 // Shown with 0 follows too: the follows page says how to follow.
                 followsSupported ? (
                     <Button onClick={() => navigate(AppRoute.FRESH_FOLLOWING)} variant="subtle">
-                        {followCount === undefined ? 'Following' : `Following (${followCount})`}
+                        {/* Review M3: the counted width is kept from the first paint (at most 500
+                            follows: three digits), so the count landing moves nothing. */}
+                        <SizedLabel
+                            label={
+                                followCount === undefined
+                                    ? 'Following'
+                                    : `Following (${followCount})`
+                            }
+                            sizer="Following (000)"
+                        />
                     </Button>
                 ) : undefined
             }

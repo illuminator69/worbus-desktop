@@ -20,7 +20,7 @@ import {
     useFreshType,
 } from '/@/renderer/features/lbbot/stores/fresh-filters.store';
 import { externalAlbumPath } from '/@/renderer/features/lbbot/utils/external-paths';
-import { followedMbids } from '/@/renderer/features/lbbot/utils/follows';
+import { followedMbids, followsReadPending } from '/@/renderer/features/lbbot/utils/follows';
 import {
     freshCoverUrl,
     freshScopeInEffect,
@@ -62,18 +62,21 @@ export const FreshRow = ({ title }: { title: string }) => {
     // Follow an artist (I-007): the page's follows set, so a stored `following` reads the same here.
     const follows = useLbBotFollows();
     const followed = useMemo(() => followedMbids(follows.data), [follows.data]);
-    const scope = freshScopeInEffect(data?.releases, storedScope, followed);
+    // Review M2: a stored `following` waits for the follows read (the row loads) rather than
+    // showing "Your artists" first.
+    const followsPending = followsReadPending(follows);
+    const scope = freshScopeInEffect(data?.releases, storedScope, followed, followsPending);
 
     const releases = useMemo(
         () =>
             freshShelf(
                 data?.releases,
-                { followed, scope, sort, type },
+                { followed, followsPending, scope, sort, type },
                 // The page's clock rule: read when the rows or the filters change.
                 // eslint-disable-next-line react-hooks/purity
                 Date.now(),
             ),
-        [data, followed, scope, sort, type],
+        [data, followed, followsPending, scope, sort, type],
     );
 
     const cards = useMemo(
@@ -157,7 +160,7 @@ export const FreshRow = ({ title }: { title: string }) => {
             because={freshShelfReason(scope, days, type)}
             cards={cards}
             isEmpty={cards.length === 0}
-            isLoading={loading}
+            isLoading={loading || (scope === 'following' && followsPending)}
             seeAll={{ label: 'See all', to: AppRoute.FRESH }}
             title={title}
         />

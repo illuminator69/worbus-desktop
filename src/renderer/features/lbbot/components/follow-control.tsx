@@ -5,6 +5,7 @@ import styles from './follow-control.module.css';
 import {
     useFollowActions,
     useFollowsSupported,
+    useLbBotAvailable,
     useLbBotFollows,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import {
@@ -84,14 +85,23 @@ const FollowMenu = ({
 /** The control's state and actions for one artist; `slot` is `followControlSlot`'s. */
 const useFollowControl = (mbid: null | string | undefined, name: string) => {
     const supported = useFollowsSupported();
-    const { data } = useLbBotFollows();
+    const available = useLbBotAvailable();
+    const follows = useLbBotFollows();
+    const { data } = follows;
     const { follow, unfollow, update } = useFollowActions();
     const key = (mbid ?? '').toLowerCase();
     const current = data?.follows.find((f) => f.mbid === key);
     // The label a click asked for, shown until the write's answer (or its refusal) lands.
     const [asked, setAsked] = useState<boolean | null>(null);
     const following = asked ?? !!current;
-    const slot = followControlSlot({ data, mbid: key, supported });
+    // Review I1: reserved only while a read is in flight; no answer and none coming is absent.
+    const slot = followControlSlot({
+        available,
+        data,
+        fetching: follows.fetchStatus === 'fetching',
+        mbid: key,
+        supported,
+    });
 
     const onFollow = async () => {
         if (!key) return;
@@ -130,8 +140,9 @@ export const useFollowHeroAction = ({
         icon: following ? 'check' : 'user',
         key: 'follow',
         label: following ? FOLLOW_LABELS.following : FOLLOW_LABELS.follow,
-        // "Following" opens its menu; "Follow" follows at once.
-        menu: following && menu ? menu : undefined,
+        // "Following" opens its menu; "Follow" follows at once. Always set (null: nothing to open),
+        // so both states sit under one wrapper and the button keeps focus (review M1).
+        menu: following && menu ? menu : null,
         onClick: following ? undefined : () => void onFollow(),
         reserved: slot === 'reserved',
         sizer: FOLLOW_LABELS.following,
@@ -139,37 +150,47 @@ export const useFollowHeroAction = ({
     };
 };
 
+/** A label that keeps the width of `sizer` (the longest it can read), so a change moves nothing. */
+export const SizedLabel = ({ label, sizer }: { label: string; sizer: string }) => (
+    <span className={styles.sized}>
+        <span>{label}</span>
+        <span aria-hidden="true" className={styles.sizer}>
+            {sizer}
+        </span>
+    </span>
+);
+
 /** The not-owned artist page's Follow, beside "Get this artist". */
 export const FollowButton = ({ mbid, name }: { mbid: string; name: string }) => {
     const { following, menu, onFollow, slot } = useFollowControl(mbid, name);
+    const [opened, setOpened] = useState(false);
     if (slot === 'absent') return null;
     const reserved = slot === 'reserved';
-    const label = (
-        <span className={styles.sized}>
-            <span>{following ? FOLLOW_LABELS.following : FOLLOW_LABELS.follow}</span>
-            <span aria-hidden="true" className={styles.sizer}>
-                {FOLLOW_LABELS.following}
-            </span>
-        </span>
-    );
-    const button = (
-        <Button
-            aria-hidden={reserved || undefined}
-            data-follow={following ? 'following' : 'follow'}
-            disabled={reserved}
-            onClick={following ? undefined : () => void onFollow()}
-            size="compact-sm"
-            style={reserved ? { visibility: 'hidden' } : undefined}
-            tabIndex={reserved ? -1 : undefined}
-            variant={following ? 'filled' : 'default'}
-        >
-            {label}
-        </Button>
-    );
-    if (!following || !menu) return button;
+    const openable = following && !!menu;
+    // One wrapper in both states (review M1): the menu opens only while there is one to open.
     return (
-        <DropdownMenu position="bottom-start">
-            <DropdownMenu.Target>{button}</DropdownMenu.Target>
+        <DropdownMenu
+            onChange={(open) => setOpened(open && openable)}
+            opened={opened && openable}
+            position="bottom-start"
+        >
+            <DropdownMenu.Target>
+                <Button
+                    aria-hidden={reserved || undefined}
+                    data-follow={following ? 'following' : 'follow'}
+                    disabled={reserved}
+                    onClick={following ? undefined : () => void onFollow()}
+                    size="compact-sm"
+                    style={reserved ? { visibility: 'hidden' } : undefined}
+                    tabIndex={reserved ? -1 : undefined}
+                    variant={following ? 'filled' : 'default'}
+                >
+                    <SizedLabel
+                        label={following ? FOLLOW_LABELS.following : FOLLOW_LABELS.follow}
+                        sizer={FOLLOW_LABELS.following}
+                    />
+                </Button>
+            </DropdownMenu.Target>
             <DropdownMenu.Dropdown>{menu}</DropdownMenu.Dropdown>
         </DropdownMenu>
     );

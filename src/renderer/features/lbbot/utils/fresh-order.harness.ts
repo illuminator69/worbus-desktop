@@ -345,7 +345,7 @@ test('thePageAndTheShelfReadTheSameFunctionsAndTheSameQuery', () => {
     assert.match(page, /FRESH_SCOPE_WORDS/);
     assert.match(page, /FRESH_TYPE_WORDS/);
     // One spelling of the scope rule: the page asks freshScopeInEffect, as the shelf does (M-11).
-    assert.match(page, /freshScopeInEffect\(data\?\.releases, storedScope, followed\)/);
+    assert.match(page, /freshScopeInEffect\(data\?\.releases, storedScope, followed/);
     assert.doesNotMatch(page, /scopeInEffect\(storedScope/);
     // The ordering lives in one place now.
     assert.doesNotMatch(page, /const weekBucketFor|const WEEK_BUCKETS|const typeBucket/);
@@ -356,8 +356,7 @@ test('thePageAndTheShelfReadTheSameFunctionsAndTheSameQuery', () => {
     assert.match(shelf, /freshScopeInEffect\(/);
     assert.match(shelf, /freshShelfReason\(scope, days, type\)/);
     // Follow an artist (I-007): the shelf reads the same follows set as the page.
-    assert.match(shelf, /freshScopeInEffect\(data\?\.releases, storedScope, followed\)/);
-    assert.match(shelf, /\{ followed, scope, sort, type \}/);
+    assert.match(shelf, /freshScopeInEffect\(data\?\.releases, storedScope, followed/);
     for (const hook of ['useFreshDays', 'useFreshScope', 'useFreshSort', 'useFreshType']) {
         assert.match(shelf, new RegExp(`${hook}\\(\\)`), hook);
     }
@@ -590,4 +589,59 @@ test('following: the shelf reason and the chip label are the contract copy', () 
         freshShelfReason('following', 7, 'album'),
         'New from artists you follow in the last 7 days · Albums',
     );
+});
+
+// Fix round 1 (M2): a stored "Artists you follow" never shows another scope's rows first.
+test('following while the follows read is in flight stays following and lists nothing yet', () => {
+    const none = new Set<string>();
+    assert.equal(freshScopeInEffect(FOLLOW_FEED, 'following', none, true), 'following');
+    assert.equal(freshScopeInEffect(FOLLOW_FEED, 'following', undefined, true), 'following');
+    assert.deepEqual(
+        freshBuckets(
+            FOLLOW_FEED,
+            {
+                followed: none,
+                followsPending: true,
+                scope: 'following',
+                sort: 'newest',
+                type: 'all',
+            },
+            NOW,
+        ),
+        [],
+    );
+    assert.deepEqual(
+        freshShelf(
+            FOLLOW_FEED,
+            {
+                followed: none,
+                followsPending: true,
+                scope: 'following',
+                sort: 'newest',
+                type: 'all',
+            },
+            NOW,
+        ),
+        [],
+    );
+    // Decided (read answered, older or failed): the fallback to mine.
+    assert.equal(freshScopeInEffect(FOLLOW_FEED, 'following', none, false), 'mine');
+    // The other scopes do not wait for follows.
+    assert.equal(freshScopeInEffect(FOLLOW_FEED, 'mine', none, true), 'mine');
+});
+
+test('the page and the shelf hold a stored following scope while follows load (grep-only)', () => {
+    for (const path of [
+        '../routes/lbbot-fresh-route.tsx',
+        '../../discover/components/fresh-row.tsx',
+    ]) {
+        const src = read(path);
+        assert.match(src, /followsReadPending\(follows\)/, path);
+        assert.match(
+            src,
+            /freshScopeInEffect\(data\?\.releases, storedScope, followed, followsPending\)/,
+            path,
+        );
+        assert.match(src, /\{ followed, followsPending, scope, sort, type \}/, path);
+    }
 });

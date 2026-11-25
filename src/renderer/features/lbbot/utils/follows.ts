@@ -106,21 +106,28 @@ export const followsStatusLine = (
 };
 
 /**
- * The follows page's rows: the answer's, plus each row unfollowed on this visit kept where it was
- * (`index`, its place when it was unfollowed), marked `gone` (keep your place: the row the user
- * acted on does not move, and offers "Follow again"). A row followed again is the answer's.
+ * The follows page's rows: the answer's, with each artist acted on during this visit (`acted`:
+ * unfollowed, or unfollowed and followed again) kept where it was (`index`, its place when it was
+ * unfollowed). One the answer no longer has is `gone` (dimmed, "Follow again"); one followed again
+ * is the answer's row, still at that place, although lb-bot now lists it first (`followed_at` is
+ * new): the row the user acted on does not move (review I2, Ruling 14). The next visit shows
+ * lb-bot's order.
  */
 export const followsShown = <T extends { mbid: string }>(
     current: readonly T[],
-    gone: ReadonlyMap<string, { follow: T; index: number }>,
+    acted: ReadonlyMap<string, { follow: T; index: number }>,
 ): { follow: T; gone: boolean }[] => {
-    const here = new Set(current.map((f) => f.mbid));
-    const rows = current.map((follow) => ({ follow, gone: false }));
-    const kept = [...gone.values()]
-        .filter((g) => !here.has(g.follow.mbid))
-        .sort((a, b) => a.index - b.index);
+    const byMbid = new Map(current.map((f) => [f.mbid, f]));
+    const rows = current
+        .filter((f) => !acted.has(f.mbid))
+        .map((follow) => ({ follow, gone: false }));
+    const kept = [...acted.values()].sort((a, b) => a.index - b.index);
     for (const g of kept) {
-        rows.splice(Math.min(g.index, rows.length), 0, { follow: g.follow, gone: true });
+        const now = byMbid.get(g.follow.mbid);
+        rows.splice(Math.min(g.index, rows.length), 0, {
+            follow: now ?? g.follow,
+            gone: !now,
+        });
     }
     return rows;
 };
@@ -148,18 +155,33 @@ const SWITCH_LINES: Record<string, string> = {
 export const followSwitchLine = (autoMeans: string): string =>
     SWITCH_LINES[autoMeans] ?? SWITCH_LINES.add;
 
+/** The follows read is in flight with no answer yet (react-query's `fetchStatus`). */
+export const followsReadPending = (query: { data: unknown; fetchStatus: string }): boolean =>
+    query.data === undefined && query.fetchStatus === 'fetching';
+
 /**
  * Where the Follow control stands on an artist page. `absent`: the hub or lb-bot cannot follow
- * (or said it is older: `data` null), or the artist has no MusicBrainz id. `reserved`: its place
- * kept, unseen, while the follows read is out, so its answer landing moves nothing. `shown`.
+ * (or said it is older: `data` null), the artist has no MusicBrainz id, or there is no answer and
+ * none on its way (lb-bot unavailable, or a read that failed with no earlier answer; review I1, as
+ * `getArtistSlot`). `reserved`: its place kept, unseen, only while a read is in flight, so its
+ * answer landing moves nothing. `shown` once there is an answer (kept while lb-bot is down).
  */
 export const followControlSlot = (args: {
+    available: boolean;
     data: null | undefined | { follows: readonly unknown[] };
+    fetching: boolean;
     mbid: null | string | undefined;
     supported: boolean;
 }): 'absent' | 'reserved' | 'shown' => {
     if (!args.supported || !args.mbid || args.data === null) return 'absent';
-    return args.data === undefined ? 'reserved' : 'shown';
+    if (args.data !== undefined) return 'shown';
+    return args.available && args.fetching ? 'reserved' : 'absent';
+};
+
+/** A follows-page row's line for its switch: on, or the server stop while that is on (Ruling 13). */
+export const followRowAutoLine = (auto: boolean, autoAddOn: boolean): null | string => {
+    if (!auto) return null;
+    return autoAddOn ? 'Adds by itself' : FOLLOW_STOP;
 };
 
 const ORDER = ['Album', 'EP', 'Single'];

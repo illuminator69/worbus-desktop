@@ -26,15 +26,18 @@ export const hasArtistPlays = (
 ): boolean => !!rows?.some((row) => (row.artistPlays ?? 0) > 0);
 
 /** A persisted `plays` scope with nothing able to support it reads as `mine`
- *  rather than as an empty page with no way to leave it; so does `following` while the follows
- *  read is absent, older or empty. */
+ *  rather than as an empty page with no way to leave it; so does `following` once the follows
+ *  read is decided absent, older or empty (`followsPending`: not decided yet). */
 export const scopeInEffect = (
     scope: FreshScopeValue,
     playsAvailable: boolean,
     followingAvailable = false,
+    followsPending = false,
 ): FreshScopeValue => {
     if (scope === 'plays' && !playsAvailable) return 'mine';
-    if (scope === 'following' && !followingAvailable) return 'mine';
+    // While the follows read is still on its way, a stored `following` waits (and lists nothing)
+    // rather than showing "Your artists" first and flipping (review M2).
+    if (scope === 'following' && !followingAvailable && !followsPending) return 'mine';
     return scope;
 };
 
