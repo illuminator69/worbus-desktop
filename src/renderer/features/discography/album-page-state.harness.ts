@@ -438,16 +438,44 @@ test('the_not_owned_page_draws_its_line_from_albumPageLine', () => {
 });
 
 // Follow an artist (I-007), Task D3: a row the follows watcher made says why it is there.
-test('a_row_a_follow_added_says_so_to_its_follower_and_names_them_to_an_admin', () => {
-    const via = { ...ROW, addedBy: 'bob', viaFollow: true };
+test('a_row_a_follow_added_says_whose_follow_it_was (Ruling 16)', () => {
+    // The adder, a non-admin: lb-bot names nobody in their answer.
     assert.equal(
-        wishlistControl({ ...via, mine: true }, ASKER).followLine,
+        wishlistControl({ ...ROW, mine: true, viaFollow: true }, { ...ASKER, me: 'bob' })
+            .followLine,
         'Added by itself: you follow this artist.',
     );
-    assert.equal(wishlistControl(via, ADMIN).followLine, 'Added by itself for bob.');
-    assert.equal(wishlistControl(via, ASKER).followLine, null);
+    // An admin asker who is not the adder: mine, yet bob's follow.
+    const bobs = { ...ROW, addedBy: 'bob', mine: true, viaFollow: true };
+    assert.equal(
+        wishlistControl(bobs, { ...ADMIN, me: 'alice' }).followLine,
+        'Added by itself for bob.',
+    );
+    assert.equal(
+        wishlistControl(bobs, { ...ADMIN, me: 'bob' }).followLine,
+        'Added by itself: you follow this artist.',
+    );
+    // A non-admin asker: viaFollow false from lb-bot, nothing.
+    assert.equal(
+        wishlistControl({ ...ROW, mine: true, viaFollow: false }, { ...ASKER, me: 'carol' })
+            .followLine,
+        null,
+    );
     assert.equal(wishlistControl(ROW, ADMIN).followLine, null);
     assert.equal(wishlistControl(undefined, ADMIN).followLine, null);
+});
+
+test('both_wishlist_surfaces_pass_the_signed_in_user (grep-only)', () => {
+    const page = readFileSync(
+        new URL('../lbbot/routes/lbbot-external-album-route.tsx', import.meta.url),
+        'utf8',
+    );
+    assert.match(page, /me: account/);
+    const list = readFileSync(
+        new URL('../lbbot/components/wishlist-list.tsx', import.meta.url),
+        'utf8',
+    );
+    assert.match(list, /followWishlistLine\(entry, account\)/);
 });
 
 test('the_album_page_draws_the_follow_line (grep-only)', () => {

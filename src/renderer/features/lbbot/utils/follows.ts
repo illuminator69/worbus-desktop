@@ -194,15 +194,16 @@ export const followToggleType = <T extends string>(types: readonly T[], type: T)
 };
 
 /**
- * A wishlist row the follows watcher made (`viaFollow`) says why it is there: to its own follower,
- * and to an admin on another user's row with that user's name. Nothing otherwise.
+ * Why a follow put a wishlist row there (Ruling 16). lb-bot's `viaFollow` is per caller: true for
+ * the row's adder through a follow, or for any admin. `addedBy` is in an admin's answer only. So:
+ * the signed-in user's own follow ("you follow") when nobody else is named, the adder's name when
+ * it is someone else, nothing without `viaFollow`. Never from `mine` alone: an asker is `mine` too.
  */
 export const followWishlistLine = (
-    row: { addedBy: string; mine: boolean; viaFollow: boolean },
-    admin: boolean,
+    row: { addedBy: string; viaFollow: boolean },
+    me: string,
 ): null | string => {
     if (!row.viaFollow) return null;
-    if (row.mine) return 'Added by itself: you follow this artist.';
-    if (admin && row.addedBy) return `Added by itself for ${row.addedBy}.`;
-    return null;
+    if (!row.addedBy || row.addedBy === me) return 'Added by itself: you follow this artist.';
+    return `Added by itself for ${row.addedBy}.`;
 };

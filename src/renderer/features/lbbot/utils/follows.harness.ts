@@ -271,21 +271,27 @@ test('followToggleType: toggles a type, never leaves none, keeps the order', () 
     assert.deepEqual(followToggleType(['Single'], 'Album'), ['Album', 'Single']);
 });
 
-test('followWishlistLine: mine, an admin on another row, nothing else', () => {
-    const row = (viaFollow: boolean, mine: boolean, addedBy = '') => ({ addedBy, mine, viaFollow });
+test('followWishlistLine: whose follow added the row, never from mine alone (Ruling 16)', () => {
+    const row = (viaFollow: boolean, addedBy: string, mine = true) => ({
+        addedBy,
+        mine,
+        viaFollow,
+    });
+    // The adder (a non-admin answer names nobody; an admin's names them).
     assert.equal(
-        followWishlistLine(row(true, true), false),
+        followWishlistLine(row(true, ''), 'bob'),
         'Added by itself: you follow this artist.',
     );
     assert.equal(
-        followWishlistLine(row(true, true, 'alice'), true),
+        followWishlistLine(row(true, 'bob'), 'bob'),
         'Added by itself: you follow this artist.',
     );
-    assert.equal(followWishlistLine(row(true, false, 'bob'), true), 'Added by itself for bob.');
-    // A non-admin never sees another's row named; no viaFollow, no line.
-    assert.equal(followWishlistLine(row(true, false, 'bob'), false), null);
-    assert.equal(followWishlistLine(row(true, false, ''), true), null);
-    assert.equal(followWishlistLine(row(false, true), true), null);
+    // An admin who asked for the row bob's follow added: mine, but not their follow.
+    assert.equal(followWishlistLine(row(true, 'bob'), 'alice'), 'Added by itself for bob.');
+    assert.equal(followWishlistLine(row(true, 'bob', false), 'alice'), 'Added by itself for bob.');
+    // A non-admin asker of that row: lb-bot sends viaFollow false, so nothing.
+    assert.equal(followWishlistLine(row(false, ''), 'carol'), null);
+    assert.equal(followWishlistLine(row(false, 'bob'), 'bob'), null);
 });
 
 test('the_artist_pages_carry_the_follow_control_and_the_wishlist_says_why (grep-only)', () => {

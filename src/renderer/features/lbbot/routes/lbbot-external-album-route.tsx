@@ -33,6 +33,7 @@ import { ClipPlayerProvider, type ClipTrack } from '/@/renderer/features/preview
 import { ForkDetailPage } from '/@/renderer/features/shared/components/fork-detail-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import { AppRoute } from '/@/renderer/router/routes';
+import { useHubStore } from '/@/renderer/store/hub.store';
 import { Button } from '/@/shared/components/button/button';
 import { Group } from '/@/shared/components/group/group';
 import { Icon } from '/@/shared/components/icon/icon';
@@ -156,12 +157,15 @@ const LbBotExternalAlbumRoute = () => {
     const who = useWishlistWho();
     const offer = albumPageOffer(state, useLbBotDownloadsShown(), who);
     const wishlist = useLbBotWishlist().data;
+    const account = useHubStore((hub) => hub.user?.name ?? '');
     const control = wishlistControl(
         wishlist?.entries.find((entry) => entry.rgid === rgid),
         {
             admin: who.admin,
             asksNeedApproval: wishlist?.asksNeedApproval ?? false,
             downloadsOn: who.modeShown,
+            // Ruling 16: the follow line names whose follow added it.
+            me: account,
         },
     );
     // One line under the buttons: where this person's ask stands when there is one to say, else a

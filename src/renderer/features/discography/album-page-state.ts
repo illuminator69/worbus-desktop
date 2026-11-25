@@ -101,16 +101,13 @@ export const wishlistControl = (
               state: string;
               viaFollow?: boolean;
           },
-    opts: { admin: boolean; asksNeedApproval: boolean; downloadsOn: boolean },
+    opts: { admin: boolean; asksNeedApproval: boolean; downloadsOn: boolean; me?: string },
 ): WishlistControl => {
+    // Ruling 16: whose follow added it, by the signed-in user's name (`me`).
     const followLine = entry
         ? followWishlistLine(
-              {
-                  addedBy: entry.addedBy ?? '',
-                  mine: entry.mine,
-                  viaFollow: entry.viaFollow === true,
-              },
-              opts.admin,
+              { addedBy: entry.addedBy ?? '', viaFollow: entry.viaFollow === true },
+              opts.me ?? '',
           )
         : null;
     const control = (

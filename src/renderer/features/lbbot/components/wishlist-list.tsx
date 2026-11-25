@@ -32,6 +32,7 @@ import {
 import { externalAlbumPathFor } from '/@/renderer/features/lbbot/utils/external-paths';
 import { followWishlistLine } from '/@/renderer/features/lbbot/utils/follows';
 import { Fold } from '/@/renderer/features/motion/fold';
+import { useHubStore } from '/@/renderer/store/hub.store';
 import { formatDateRelative } from '/@/renderer/utils/format';
 import { Button } from '/@/shared/components/button/button';
 import { Group } from '/@/shared/components/group/group';
@@ -80,6 +81,8 @@ export const WishlistList = () => {
     const navigate = useNavigate();
     const downloadsShown = useLbBotDownloadsShown();
     const who = useWishlistWho();
+    // Ruling 16: the follow line names whose follow added a row, by the signed-in user's name.
+    const account = useHubStore((state) => state.user?.name ?? '');
     const canDecide = useHubSupports('POST /lb/wishlist/decide');
     const { data, isError, isLoading } = useLbBotWishlist();
     const { decide, remove } = useWishlistActions();
@@ -285,7 +288,7 @@ export const WishlistList = () => {
         // words go, in every section (an admin's Asked for too).
         const label = wishlistRowLabel(entry);
         // Follow an artist (I-007): why a follow put the row there.
-        const followLine = followWishlistLine(entry, who.admin);
+        const followLine = followWishlistLine(entry, account);
         const actions = stale ? [] : rowActions(entry, who.admin, downloadsShown, canDecide);
         return (
             <div
