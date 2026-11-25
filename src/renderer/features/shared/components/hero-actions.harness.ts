@@ -123,7 +123,7 @@ test('collapsedButtonsKeepTheirNames', () => {
     assert.match(source, /<Tooltip[\s\S]*?disabled=\{!folded\}[\s\S]*?label=\{action\.label\}/);
     assert.match(source, /import \{ Tooltip \} from '\/@\/shared\/components\/tooltip\/tooltip'/);
     // The label stays in the markup, hidden by the mode, so the full row is what is measured.
-    assert.match(source, /<span className=\{styles\.label\}>\{action\.label\}<\/span>/);
+    assert.match(source, /<span className=\{styles\.label\}[^>]*>\s*\{action\.label\}\s*<\/span>/);
     const css = read('./hero-actions.module.css');
     assert.match(css, /\.row\[data-mode='full'\]|\.row:not\(\[data-mode='full'\]\) \.label/);
 });

@@ -91,6 +91,19 @@
     padding: 0;
 }
 
+/* A button with more than one label (Follow / Following) keeps the longest one's width: the
+   hidden copy is a zero-height second grid row, so it sets the column's width and nothing else. */
+.label[data-sizer] {
+    display: inline-grid;
+}
+
+.label[data-sizer]::after {
+    visibility: hidden;
+    height: 0;
+    overflow: hidden;
+    content: attr(data-sizer);
+}
+
 .row:not([data-mode='full']) .label {
     display: none;
 }

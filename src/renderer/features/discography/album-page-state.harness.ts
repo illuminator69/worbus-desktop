@@ -436,3 +436,24 @@ test('the_not_owned_page_draws_its_line_from_albumPageLine', () => {
     assert.ok(!route.includes('asks.adminOnly'));
     assert.ok(!/offer === 'adminOnly'/.test(route), 'the route decides no line of its own');
 });
+
+// Follow an artist (I-007), Task D3: a row the follows watcher made says why it is there.
+test('a_row_a_follow_added_says_so_to_its_follower_and_names_them_to_an_admin', () => {
+    const via = { ...ROW, addedBy: 'bob', viaFollow: true };
+    assert.equal(
+        wishlistControl({ ...via, mine: true }, ASKER).followLine,
+        'Added by itself: you follow this artist.',
+    );
+    assert.equal(wishlistControl(via, ADMIN).followLine, 'Added by itself for bob.');
+    assert.equal(wishlistControl(via, ASKER).followLine, null);
+    assert.equal(wishlistControl(ROW, ADMIN).followLine, null);
+    assert.equal(wishlistControl(undefined, ADMIN).followLine, null);
+});
+
+test('the_album_page_draws_the_follow_line (grep-only)', () => {
+    const page = readFileSync(
+        new URL('../lbbot/routes/lbbot-external-album-route.tsx', import.meta.url),
+        'utf8',
+    );
+    assert.match(page, /control\.followLine/);
+});

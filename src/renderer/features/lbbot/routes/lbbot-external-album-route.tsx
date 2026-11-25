@@ -272,7 +272,10 @@ const LbBotExternalAlbumRoute = () => {
                                     />
                                     <PlayClipsButton />
                                 </Group>
-                                <Fold name="downloads-off" open={!!offerLine || !!control.note}>
+                                <Fold
+                                    name="downloads-off"
+                                    open={!!offerLine || !!control.note || !!control.followLine}
+                                >
                                     {offerLine && (
                                         <Text
                                             className={ghostStyles.offLine}
@@ -291,6 +294,17 @@ const LbBotExternalAlbumRoute = () => {
                                             size="sm"
                                         >
                                             {control.note}
+                                        </Text>
+                                    )}
+                                    {/* Follow an artist (I-007): why a follow put it there. */}
+                                    {control.followLine && (
+                                        <Text
+                                            className={ghostStyles.offLine}
+                                            data-follow-line=""
+                                            isMuted
+                                            size="sm"
+                                        >
+                                            {control.followLine}
                                         </Text>
                                     )}
                                 </Fold>

@@ -1,4 +1,11 @@
-import { type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+    type MouseEvent,
+    type ReactNode,
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -16,6 +23,7 @@ import { useIsMutatingCreateFavorite } from '/@/renderer/features/shared/mutatio
 import { useIsMutatingDeleteFavorite } from '/@/renderer/features/shared/mutations/delete-favorite-mutation';
 import { useIsMutatingRating } from '/@/renderer/features/shared/mutations/set-rating-mutation';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
+import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { AppIconSelection, Icon } from '/@/shared/components/icon/icon';
 import { Rating } from '/@/shared/components/rating/rating';
 import { Spinner } from '/@/shared/components/spinner/spinner';
@@ -29,12 +37,20 @@ export interface HeroAction {
     icon: AppIconSelection;
     key: string;
     label: string;
+    /**
+     * A menu the button opens instead of `onClick` (Follow an artist: "Following" opens the types,
+     * the switch and Unfollow). Such a button has no Tooltip: folded, its label is its name.
+     */
+    menu?: ReactNode;
     onClick?: () => void;
     /**
      * Its place is kept but it is not shown (and not reachable): an action whose answer is still
      * on its way, so it appearing later moves nothing (discovery stage 2, Ruling 11).
      */
     reserved?: boolean;
+    /** The longest label this button can show: its width is kept for it, so changing between
+     *  labels ("Follow", "Following") moves nothing in the row. */
+    sizer?: string;
     to?: string;
     variant: 'accent-outline' | 'filled' | 'outline';
 }
@@ -160,9 +176,31 @@ export const HeroActions = ({
                         ) : (
                             <Icon icon={action.icon} size={16} />
                         )}
-                        <span className={styles.label}>{action.label}</span>
+                        <span className={styles.label} data-sizer={action.sizer}>
+                            {action.label}
+                        </span>
                     </>
                 );
+                if (action.menu) {
+                    return (
+                        <DropdownMenu key={action.key} position="bottom-start">
+                            <DropdownMenu.Target>
+                                <button
+                                    aria-hidden={action.reserved || undefined}
+                                    aria-label={folded ? action.label : undefined}
+                                    className={styles.button}
+                                    data-variant={action.variant}
+                                    disabled={action.busy || action.reserved}
+                                    style={action.reserved ? { visibility: 'hidden' } : undefined}
+                                    type="button"
+                                >
+                                    {content}
+                                </button>
+                            </DropdownMenu.Target>
+                            <DropdownMenu.Dropdown>{action.menu}</DropdownMenu.Dropdown>
+                        </DropdownMenu>
+                    );
+                }
                 return (
                     <Tooltip disabled={!folded} key={action.key} label={action.label}>
                         {action.to ? (

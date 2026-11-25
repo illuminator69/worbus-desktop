@@ -124,3 +124,63 @@ export const followsShown = <T extends { mbid: string }>(
     }
     return rows;
 };
+
+// ---------------------------------------------------------------------------
+// The Follow control and the wishlist line (Task D3). The copy is the contract's, identical on
+// Android.
+// ---------------------------------------------------------------------------
+
+export const FOLLOW_LABELS = { follow: 'Follow', following: 'Following' } as const;
+
+/** The server stop's sentence (`autoAddOn: false`). */
+export const FOLLOW_STOP = 'Adding by itself is turned off on this server.';
+
+/** The switch's name in the Following menu. */
+export const FOLLOW_SWITCH = 'Add new albums by itself';
+
+const SWITCH_LINES: Record<string, string> = {
+    add: 'Each new album goes on the wishlist on its release day.',
+    ask: 'Each new album is asked for on its release day. An admin approves it.',
+    list: 'Each new album goes on the wishlist on its release day, saved for when this server can get albums.',
+};
+
+/** What turning the switch on would do for this caller now (`autoMeans`). */
+export const followSwitchLine = (autoMeans: string): string =>
+    SWITCH_LINES[autoMeans] ?? SWITCH_LINES.add;
+
+/**
+ * Where the Follow control stands on an artist page. `absent`: the hub or lb-bot cannot follow
+ * (or said it is older: `data` null), or the artist has no MusicBrainz id. `reserved`: its place
+ * kept, unseen, while the follows read is out, so its answer landing moves nothing. `shown`.
+ */
+export const followControlSlot = (args: {
+    data: null | undefined | { follows: readonly unknown[] };
+    mbid: null | string | undefined;
+    supported: boolean;
+}): 'absent' | 'reserved' | 'shown' => {
+    if (!args.supported || !args.mbid || args.data === null) return 'absent';
+    return args.data === undefined ? 'reserved' : 'shown';
+};
+
+const ORDER = ['Album', 'EP', 'Single'];
+
+/** A type checkbox toggled; the last type left cannot be taken away (lb-bot refuses none). */
+export const followToggleType = <T extends string>(types: readonly T[], type: T): T[] => {
+    if (types.includes(type))
+        return types.length > 1 ? types.filter((t) => t !== type) : [...types];
+    return [...types, type].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+};
+
+/**
+ * A wishlist row the follows watcher made (`viaFollow`) says why it is there: to its own follower,
+ * and to an admin on another user's row with that user's name. Nothing otherwise.
+ */
+export const followWishlistLine = (
+    row: { addedBy: string; mine: boolean; viaFollow: boolean },
+    admin: boolean,
+): null | string => {
+    if (!row.viaFollow) return null;
+    if (row.mine) return 'Added by itself: you follow this artist.';
+    if (admin && row.addedBy) return `Added by itself for ${row.addedBy}.`;
+    return null;
+};

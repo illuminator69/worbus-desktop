@@ -13,6 +13,7 @@ import {
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { externalAlbumPathFor } from '/@/renderer/features/lbbot/utils/external-paths';
 import {
+    FOLLOW_STOP,
     followLastLine,
     followReleaseWords,
     followsShown,
@@ -37,8 +38,6 @@ import { LbBotFollow } from '/@/shared/types/lbbot-types';
  * An unfollowed row stays where it was, dimmed, with "Follow again", until the page is left
  * (keep your place); "Follow again" restores its types and its switch.
  */
-
-const STOP = 'Adding by itself is turned off on this server.';
 
 const relative = (seconds: number) => formatDateRelative(new Date(seconds * 1000).toISOString());
 const clock = (seconds: number) =>
@@ -104,7 +103,7 @@ const LbBotFollowsPage = () => {
             )}
             {data && !data.autoAddOn && (
                 <Text isMuted size="sm">
-                    {STOP}
+                    {FOLLOW_STOP}
                 </Text>
             )}
             {data && rows.length === 0 && (

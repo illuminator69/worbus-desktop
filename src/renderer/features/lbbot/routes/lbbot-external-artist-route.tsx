@@ -6,6 +6,7 @@ import columns from '/@/renderer/features/discography/components/artist-columns.
 import { Discography } from '/@/renderer/features/discography/components/discography';
 import { SimilarArtistList } from '/@/renderer/features/discography/components/similar-artist-list';
 import { useDiscographyItems } from '/@/renderer/features/discography/hooks/use-discography-items';
+import { FollowButton } from '/@/renderer/features/lbbot/components/follow-control';
 import { GetArtistButton } from '/@/renderer/features/lbbot/components/get-artist-modal';
 import { LbBotIndexButton } from '/@/renderer/features/lbbot/components/lbbot-index-button';
 import { MetaAbout } from '/@/renderer/features/lbbot/components/meta-about';
@@ -17,6 +18,7 @@ import {
 import { ForkDetailPage } from '/@/renderer/features/shared/components/fork-detail-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import { AppRoute } from '/@/renderer/router/routes';
+import { Group } from '/@/shared/components/group/group';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Text } from '/@/shared/components/text/text';
 import { LibraryItem } from '/@/shared/types/domain-types';
@@ -89,9 +91,11 @@ const LbBotExternalArtistRoute = () => {
                                   })
                                 : '\u00a0'}
                         </Text>
-                        <div>
+                        <Group gap="xs">
                             <GetArtistButton artistName={artistName} items={items} />
-                        </div>
+                            {/* Follow an artist (I-007): its place kept while the read is out. */}
+                            <FollowButton mbid={artistMbid} name={artistName} />
+                        </Group>
                     </>
                 ) : undefined
             }

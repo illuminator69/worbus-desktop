@@ -13,6 +13,7 @@ import { useUploadArtistImage } from '/@/renderer/features/artists/mutations/upl
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import { ownedPlayIds } from '/@/renderer/features/discography/artist-shelves';
 import { useDiscographyItems } from '/@/renderer/features/discography/hooks/use-discography-items';
+import { useFollowHeroAction } from '/@/renderer/features/lbbot/components/follow-control';
 import { useGetArtist } from '/@/renderer/features/lbbot/components/get-artist-modal';
 import { useEffectiveArtistMbid } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { useIsPlayerFetching, usePlayer } from '/@/renderer/features/player/context/player-context';
@@ -162,6 +163,12 @@ export const AlbumArtistDetailHeader = forwardRef<HTMLDivElement, AlbumArtistDet
         const artistName = detailQuery.data?.name;
         // Discovery stage 2: several of the artist's missing albums onto the wishlist at once.
         const getArtist = useGetArtist(artistName || '', items);
+        // Follow an artist (I-007): by the effective MBID (an override wins); its place is kept while
+        // the follows read is out, so the row never moves.
+        const followAction = useFollowHeroAction({
+            mbid: mbzId,
+            name: artistName || '',
+        });
         const serverId = server?.id;
         const handleArtistRadio = useCallback(async () => {
             if (!serverId || !routeId || !artistName) return;
@@ -319,6 +326,7 @@ export const AlbumArtistDetailHeader = forwardRef<HTMLDivElement, AlbumArtistDet
                                   },
                               ]
                             : []),
+                        ...(followAction ? [followAction] : []),
                     ]}
                     favorite={detailQuery.data?.userFavorite}
                     onFavorite={showFavorites ? handleFavorite : undefined}

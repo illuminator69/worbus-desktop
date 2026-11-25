@@ -1,3 +1,5 @@
+import { followWishlistLine } from '../lbbot/utils/follows.ts';
+
 /**
  * navi-connect F7 (Task 6): the not-owned album page's shell, from what it knows so far.
  */
@@ -63,6 +65,9 @@ export const albumPageLine = (sentence: null | string, offer: AlbumPageOffer): s
 export interface WishlistControl {
     action: null | WishlistControlAction;
     actionLabel: null | string;
+    /** Follow an artist (I-007): why a follow put the row there (`followWishlistLine`), plain
+     *  text; null for any other row. */
+    followLine: null | string;
     label: string;
     note: string;
     sentence: null | string;
@@ -85,9 +90,29 @@ export type WishlistControlAction = 'add' | 'ask' | 'remove' | 'withdraw';
 const ON_WISHLIST = 'naviConnect.request.onWishlist';
 
 export const wishlistControl = (
-    entry: null | undefined | { legacy?: boolean; mine: boolean; note: string; state: string },
+    entry:
+        | null
+        | undefined
+        | {
+              addedBy?: string;
+              legacy?: boolean;
+              mine: boolean;
+              note: string;
+              state: string;
+              viaFollow?: boolean;
+          },
     opts: { admin: boolean; asksNeedApproval: boolean; downloadsOn: boolean },
 ): WishlistControl => {
+    const followLine = entry
+        ? followWishlistLine(
+              {
+                  addedBy: entry.addedBy ?? '',
+                  mine: entry.mine,
+                  viaFollow: entry.viaFollow === true,
+              },
+              opts.admin,
+          )
+        : null;
     const control = (
         label: string,
         action: null | WishlistControlAction = null,
@@ -101,6 +126,7 @@ export const wishlistControl = (
                 : action === 'withdraw'
                   ? 'naviConnect.asks.withdraw'
                   : null,
+        followLine,
         label,
         note,
         sentence,

@@ -3,6 +3,9 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import {
+    FOLLOW_LABELS,
+    FOLLOW_STOP,
+    followControlSlot,
     followedMbids,
     followLastLine,
     followReleaseWords,
@@ -10,7 +13,10 @@ import {
     followsQueryKey,
     followsShown,
     followsStatusLine,
+    followSwitchLine,
+    followToggleType,
     followTypesWords,
+    followWishlistLine,
     isFollowed,
 } from './follows.ts';
 
@@ -198,4 +204,79 @@ test('followsShown: an unfollowed row keeps its place, dimmed, until the page is
         followsShown([], all).map((r) => r.follow.mbid),
         ['a', 'c'],
     );
+});
+
+// Task D3: the Follow control and the wishlist line, pure.
+test('followControlSlot: absent without support or an MBID, reserved while the read is out', () => {
+    const data = { follows: [] };
+    assert.equal(followControlSlot({ data, mbid: A, supported: false }), 'absent');
+    assert.equal(followControlSlot({ data, mbid: '', supported: true }), 'absent');
+    assert.equal(followControlSlot({ data, mbid: null, supported: true }), 'absent');
+    // Its place kept, unseen, so the answer landing moves nothing.
+    assert.equal(followControlSlot({ data: undefined, mbid: A, supported: true }), 'reserved');
+    assert.equal(followControlSlot({ data: null, mbid: A, supported: true }), 'absent');
+    assert.equal(followControlSlot({ data, mbid: A, supported: true }), 'shown');
+});
+
+test('the control words and the switch line are the contract copy', () => {
+    assert.deepEqual(FOLLOW_LABELS, { follow: 'Follow', following: 'Following' });
+    assert.equal(
+        followSwitchLine('add'),
+        'Each new album goes on the wishlist on its release day.',
+    );
+    assert.equal(
+        followSwitchLine('ask'),
+        'Each new album is asked for on its release day. An admin approves it.',
+    );
+    assert.equal(
+        followSwitchLine('list'),
+        'Each new album goes on the wishlist on its release day, saved for when this server can get albums.',
+    );
+    assert.equal(FOLLOW_STOP, 'Adding by itself is turned off on this server.');
+});
+
+test('followToggleType: toggles a type, never leaves none, keeps the order', () => {
+    assert.deepEqual(followToggleType(['Album', 'EP'], 'Single'), ['Album', 'EP', 'Single']);
+    assert.deepEqual(followToggleType(['Album', 'EP'], 'Album'), ['EP']);
+    assert.deepEqual(followToggleType(['EP'], 'EP'), ['EP']);
+    assert.deepEqual(followToggleType(['Single'], 'Album'), ['Album', 'Single']);
+});
+
+test('followWishlistLine: mine, an admin on another row, nothing else', () => {
+    const row = (viaFollow: boolean, mine: boolean, addedBy = '') => ({ addedBy, mine, viaFollow });
+    assert.equal(
+        followWishlistLine(row(true, true), false),
+        'Added by itself: you follow this artist.',
+    );
+    assert.equal(
+        followWishlistLine(row(true, true, 'alice'), true),
+        'Added by itself: you follow this artist.',
+    );
+    assert.equal(followWishlistLine(row(true, false, 'bob'), true), 'Added by itself for bob.');
+    // A non-admin never sees another's row named; no viaFollow, no line.
+    assert.equal(followWishlistLine(row(true, false, 'bob'), false), null);
+    assert.equal(followWishlistLine(row(true, false, ''), true), null);
+    assert.equal(followWishlistLine(row(false, true), true), null);
+});
+
+test('the_artist_pages_carry_the_follow_control_and_the_wishlist_says_why (grep-only)', () => {
+    const owned = read('../../artists/components/album-artist-detail-header.tsx');
+    assert.match(owned, /useFollowHeroAction\(/);
+    // The effective MBID (an override wins), as every lb-bot call for the artist uses.
+    assert.match(owned, /useFollowHeroAction\(\{[\s\S]*?mbid: mbzId/);
+    const control = read('../components/follow-control.tsx');
+    assert.match(control, /key: 'follow'/);
+    // Its place kept while the read is out; one width for both labels; outline / filled.
+    assert.match(control, /reserved: slot === 'reserved'/);
+    assert.match(control, /sizer: FOLLOW_LABELS\.following/);
+    assert.match(control, /variant: following \? 'filled' : 'outline'/);
+    assert.match(control, /<DropdownMenu/);
+    const external = read('../routes/lbbot-external-artist-route.tsx');
+    assert.match(external, /<FollowButton/);
+    assert.match(external, /<GetArtistButton/);
+    const hero = read('../../shared/components/hero-actions.tsx');
+    assert.match(hero, /action\.menu/);
+    assert.match(hero, /action\.sizer/);
+    // Both places a wishlist row's words are drawn say why a follow added it.
+    assert.match(read('../components/wishlist-list.tsx'), /followWishlistLine\(/);
 });

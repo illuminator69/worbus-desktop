@@ -30,6 +30,7 @@ import {
     useWishlistWho,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { externalAlbumPathFor } from '/@/renderer/features/lbbot/utils/external-paths';
+import { followWishlistLine } from '/@/renderer/features/lbbot/utils/follows';
 import { Fold } from '/@/renderer/features/motion/fold';
 import { formatDateRelative } from '/@/renderer/utils/format';
 import { Button } from '/@/shared/components/button/button';
@@ -283,6 +284,8 @@ export const WishlistList = () => {
         // Gaps and clips (D2): a "gaps" ask is the album's missing tracks, said where the state
         // words go, in every section (an admin's Asked for too).
         const label = wishlistRowLabel(entry);
+        // Follow an artist (I-007): why a follow put the row there.
+        const followLine = followWishlistLine(entry, who.admin);
         const actions = stale ? [] : rowActions(entry, who.admin, downloadsShown, canDecide);
         return (
             <div
@@ -319,6 +322,11 @@ export const WishlistList = () => {
                                     ? formatDateRelative(new Date(ask.at * 1000).toISOString())
                                     : '',
                             })}
+                        </Text>
+                    )}
+                    {followLine && (
+                        <Text data-follow-line="" isMuted size="sm">
+                            {followLine}
                         </Text>
                     )}
                     {/* An admin's decline note, verbatim (a non-admin sees their own). */}
