@@ -11,6 +11,7 @@ import {
     followReleaseWords,
     followRowAutoLine,
     followsAfterWrite,
+    followsKept,
     followsQueryKey,
     followsReadPending,
     followsShown,
@@ -361,4 +362,67 @@ test('the_follows_read_is_keyed_per_account_at_the_hook_and_never_persisted (M7)
     const table = /const PERSIST_FOR_MS[\s\S]*?\n};/.exec(persisted)?.[0] ?? '';
     assert.ok(table.length > 0);
     assert.doesNotMatch(table, /follows/);
+});
+
+// Walk fix (B-565, Ruling 24): a declined wishlist row is said so.
+test('followReleaseWords: an added release whose wishlist row an admin declined reads declined (B-565)', () => {
+    const added = { note: 'already_on_list', state: 'added' } as never;
+    assert.deepEqual(followReleaseWords(added, 'declined'), {
+        note: '',
+        words: 'An admin declined it.',
+    });
+    // The other rows are as they were.
+    assert.equal(followReleaseWords(added, 'asked').words, 'Asked for');
+    assert.equal(followReleaseWords(added, 'wanted').words, 'On the wishlist');
+    assert.equal(followReleaseWords(added).words, 'On the wishlist');
+    // Only an added release: a declined row beside another state changes nothing.
+    assert.equal(
+        followReleaseWords({ note: '', state: 'removed' } as never, 'declined').words,
+        'Removed from the wishlist',
+    );
+});
+
+// Walk fix (B-566): the kept rows outlive a remount (the window crossing the layout breakpoint)
+// and go when the page is left.
+test('followsKept: the kept set survives a remount and is dropped when the page is left (B-566)', () => {
+    const timers: (() => void)[] = [];
+    const store = followsKept<{ n: number }>((fn) => {
+        timers.push(fn);
+        return () => {
+            const at = timers.indexOf(fn);
+            if (at >= 0) timers.splice(at, 1);
+        };
+    });
+    assert.equal(store.get().size, 0);
+    store.hold();
+    store.set(new Map([['m', { n: 1 }]]));
+    // A remount: the old page lets go, the new one holds in the same commit, then the timer would fire.
+    store.release();
+    store.hold();
+    timers.splice(0).forEach((fn) => fn());
+    assert.equal(store.get().get('m')?.n, 1);
+    // The page is left: nobody holds when the timer fires.
+    store.release();
+    assert.equal(store.get().size, 1);
+    timers.splice(0).forEach((fn) => fn());
+    assert.equal(store.get().size, 0);
+    // The next visit starts empty.
+    store.hold();
+    assert.equal(store.get().size, 0);
+});
+
+test('the_follows_page_holds_its_kept_rows_outside_the_page (B-566)', () => {
+    const page = read('../routes/lbbot-follows-route.tsx');
+    assert.match(page, /followsKept</);
+    assert.doesNotMatch(page, /useState<Map</);
+});
+
+// Walk fix (B-567): the Follow button is first in the row, so the hidden "Get this artist" slot
+// is never to its left.
+test('the_not_owned_artist_page_puts_Follow_before_the_Get_slot (B-567)', () => {
+    const external = read('../routes/lbbot-external-artist-route.tsx');
+    const follow = external.indexOf('<FollowButton');
+    const get = external.indexOf('<GetArtistButton');
+    assert.ok(follow > 0 && get > 0);
+    assert.ok(follow < get);
 });

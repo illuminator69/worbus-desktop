@@ -92,9 +92,11 @@ const LbBotExternalArtistRoute = () => {
                                 : '\u00a0'}
                         </Text>
                         <Group gap="xs">
-                            <GetArtistButton artistName={artistName} items={items} />
-                            {/* Follow an artist (I-007): its place kept while the read is out. */}
+                            {/* Follow an artist (I-007): its place kept while the read is out. It
+                                comes first, so the hidden "Get this artist" slot is never to its
+                                left (B-567). */}
                             <FollowButton mbid={artistMbid} name={artistName} />
+                            <GetArtistButton artistName={artistName} items={items} />
                         </Group>
                     </>
                 ) : undefined

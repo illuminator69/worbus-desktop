@@ -75,6 +75,8 @@ export const followReleaseWords = (
 ): { note: string; words: string } => {
     switch (release.state) {
         case 'added':
+            // An admin's decision on the row the watcher added reads as one (Ruling 24).
+            if (wishlistState === 'declined') return { note: '', words: 'An admin declined it.' };
             return { note: '', words: wishlistState === 'asked' ? 'Asked for' : 'On the wishlist' };
         case 'owned':
             return { note: release.note, words: 'In your library' };
@@ -182,6 +184,39 @@ export const followControlSlot = (args: {
 export const followRowAutoLine = (auto: boolean, autoAddOn: boolean): null | string => {
     if (!auto) return null;
     return autoAddOn ? 'Adds by itself' : FOLLOW_STOP;
+};
+
+/**
+ * The follows page's kept rows, held outside the page (B-566): resizing the window across the
+ * layout breakpoint remounts the page, and a row kept in place ("Follow again") must survive
+ * that and go only when the page is left. The page `hold`s on mount and `release`s on unmount;
+ * a release drops the set only after `defer` runs (a remount holds again in the same commit,
+ * before it does). `defer` returns its cancel.
+ */
+export const followsKept = <T>(defer: (fn: () => void) => () => void) => {
+    let kept = new Map<string, T>();
+    let holders = 0;
+    let cancel: (() => void) | null = null;
+    return {
+        get: () => kept,
+        hold: () => {
+            holders += 1;
+            cancel?.();
+            cancel = null;
+        },
+        release: () => {
+            holders = Math.max(0, holders - 1);
+            if (holders > 0) return;
+            cancel?.();
+            cancel = defer(() => {
+                cancel = null;
+                if (holders === 0) kept = new Map();
+            });
+        },
+        set: (next: Map<string, T>) => {
+            kept = next;
+        },
+    };
 };
 
 const ORDER = ['Album', 'EP', 'Single'];

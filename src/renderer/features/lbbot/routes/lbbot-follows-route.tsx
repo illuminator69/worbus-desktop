@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 
 import styles from './lbbot-downloads-route.module.css';
@@ -18,6 +18,7 @@ import {
     followLastLine,
     followReleaseWords,
     followRowAutoLine,
+    followsKept,
     followsShown,
     followsStatusLine,
     followTypesWords,
@@ -45,6 +46,13 @@ const relative = (seconds: number) => formatDateRelative(new Date(seconds * 1000
 const clock = (seconds: number) =>
     new Date(seconds * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
+// The kept rows live here, not in the page's state: a window resize across the layout breakpoint
+// remounts the page (B-566). They go when the page is left (a timer after the last unmount).
+const keptRows = followsKept<{ follow: LbBotFollow; index: number }>((fn) => {
+    const id = window.setTimeout(fn, 0);
+    return () => window.clearTimeout(id);
+});
+
 const LbBotFollowsPage = () => {
     const supported = useFollowsSupported();
     const follows = useLbBotFollows();
@@ -53,8 +61,19 @@ const LbBotFollowsPage = () => {
     const artistLink = useOpenLbBotArtist();
     // Every artist acted on during this visit, at its place then (review I2, Ruling 14): a row
     // unfollowed, or followed again, keeps that place until the page is left.
-    const [acted, setActed] = useState<Map<string, { follow: LbBotFollow; index: number }>>(
-        () => new Map(),
+    const [acted, setActedState] = useState(() => keptRows.get());
+    useEffect(() => {
+        keptRows.hold();
+        return () => keptRows.release();
+    }, []);
+    const setActed = useCallback(
+        (change: (map: typeof acted) => typeof acted) =>
+            setActedState((map) => {
+                const next = change(map);
+                keptRows.set(next);
+                return next;
+            }),
+        [],
     );
     const [busy, setBusy] = useState<null | string>(null);
 
@@ -77,7 +96,7 @@ const LbBotFollowsPage = () => {
                 );
             }
         },
-        [unfollow],
+        [setActed, unfollow],
     );
 
     const onFollowAgain = useCallback(
