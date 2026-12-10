@@ -4,7 +4,7 @@ import test from 'node:test';
 import { discoverStack, reasonLine } from './discover-stack.ts';
 
 /**
- * Discover's stack of music the library does not hold (Task D8), a port of Navic's
+ * Discover's stack of music the library does not hold (Task D8), a port of Worbus for Android's
  * `DiscoverStackTest` with a fifth source, the weekly playlists.
  *
  *     node --test src/renderer/features/discover/model/discover-stack.harness.ts

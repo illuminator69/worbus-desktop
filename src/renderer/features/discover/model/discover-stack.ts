@@ -7,14 +7,14 @@ import type {
 
 /**
  * Discover's stack of music the library does not hold, each with the reason it is there. Ported from
- * Navic's `discoverStack` (`DiscoverStack.kt`), with a fifth source (the weekly playlists, desktop
- * only until Navic has it). Pure: the page hands in what each source answered.
+ * Worbus for Android's `discoverStack` (`DiscoverStack.kt`), with a fifth source (the weekly playlists, desktop
+ * only until Worbus for Android has it). Pure: the page hands in what each source answered.
  *
  * Dealt round-robin over [fresh, similar, chart, picks, weekly], each source capped, an empty source
  * leaving no hole, a repeated key skipped. Similar artists need their seed: without one there is no
  * honest reason line, so the rows are dropped rather than worded generically.
  *
- * Recorded divergence from Navic: a browse entry is keyed by rgid, else title and artist, because
+ * Recorded divergence from Worbus for Android: a browse entry is keyed by rgid, else title and artist, because
  * desktop's `LbBotBrowseAlbum` has no `deezerId`.
  */
 

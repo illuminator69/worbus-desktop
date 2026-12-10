@@ -1,5 +1,5 @@
 /**
- * Which of Browse's five pages are on offer, and the order they are drawn in. Navic's `browseTiles` rule:
+ * Which of Browse's five pages are on offer, and the order they are drawn in. Worbus for Android's `browseTiles` rule:
  * Genres always (it is Navidrome's own list); Charts when Deezer's chart or ListenBrainz's chart is
  * served; Editors' picks when Deezer's editorial route is; Fresh and Discover when lb-bot answers. A page
  * that cannot be answered has no tile and no preview row, and the others close up around it.

@@ -4,7 +4,7 @@ import test from 'node:test';
 import { browseTiles, previewOrder } from './browse-tiles.ts';
 
 /**
- * The Browse hub's tiles (Task D6): Navic's capability rule, in the owner's order, with a missing tile
+ * The Browse hub's tiles (Task D6): Worbus for Android's capability rule, in the owner's order, with a missing tile
  * leaving no hole.
  *
  *     node --test src/renderer/features/browse/model/browse-tiles.harness.ts
