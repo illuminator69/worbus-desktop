@@ -296,7 +296,7 @@ const normalizeAlbumArtist = (
         imageId: item.coverArt?.toString() || null,
         imageUrl: null,
         lastPlayedAt: null,
-        mbz: null,
+        mbz: item.musicBrainzId || null,
         missing: null,
         name: item.name,
         playCount: null,

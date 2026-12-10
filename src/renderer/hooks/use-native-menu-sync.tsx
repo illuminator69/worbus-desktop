@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useRemoteAwareStatus } from '/@/renderer/features/hub/hooks/use-remote-aware';
 import { openCreatePlaylistModal } from '/@/renderer/features/playlists/components/create-playlist-form';
-import { useOpenSearch } from '/@/renderer/features/search/hooks/use-open-search';
+import { openSearchPage } from '/@/renderer/features/search/hooks/use-open-search';
 import { ServerList } from '/@/renderer/features/servers/components/server-list';
 import { openSettingsModal } from '/@/renderer/features/settings/utils/open-settings-modal';
 import { useSidebarFolded } from '/@/renderer/layouts/default-layout/use-shell-fit';
@@ -29,7 +29,6 @@ export const useNativeMenuSync = () => {
     // for the window to widen: it would write the user's flag with nothing to see.
     const sidebarFolded = useSidebarFolded();
     const { setPrivateMode, setSideBar } = useAppStoreActions();
-    const openSearch = useOpenSearch();
     const server = useCurrentServer();
     const playerHydrated = usePlayerHydrated();
     const playerRepeat = usePlayerRepeat();
@@ -58,13 +57,13 @@ export const useNativeMenuSync = () => {
         }
 
         window.api.utils.rendererOpenSearch(() => {
-            openSearch();
+            openSearchPage();
         });
 
         return () => {
             ipc?.removeAllListeners('renderer-open-search');
         };
-    }, [openSearch]);
+    }, []);
 
     useEffect(() => {
         if (!isElectron()) {
