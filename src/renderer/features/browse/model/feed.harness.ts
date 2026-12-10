@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { feedTiles, lbChartTiles } from './feed.ts';
+
+/**
+ * The tiles of a Charts or Editors' picks page (Task D7).
+ *
+ *     node --test src/renderer/features/browse/model/feed.harness.ts
+ */
+
+const album = (n: number, over: Record<string, unknown> = {}) => ({
+    artist: `Artist ${n}`,
+    coverUrl: '',
+    releaseAlbumId: '',
+    releaseOwned: false,
+    rgid: `rg-${n}`,
+    title: `Title ${n}`,
+    ...over,
+});
+
+test('rankOnChartsOnly', () => {
+    const rows = [album(1), album(2)];
+    assert.deepEqual(
+        feedTiles(rows, 'chart').map((t) => t.rank),
+        [1, 2],
+    );
+    assert.deepEqual(
+        feedTiles(rows, 'editorial').map((t) => t.rank),
+        [null, null],
+    );
+});
+
+test('dedupeByRgid', () => {
+    const rows = [album(1), album(2, { rgid: 'rg-1', title: 'Other' }), album(3)];
+    assert.equal(feedTiles(rows, 'chart').length, 2);
+});
+
+test('dedupeByNameWhenNoRgid', () => {
+    const rows = [
+        album(1, { rgid: '' }),
+        album(1, { rgid: '', title: ' TITLE 1 ' }),
+        album(2, { rgid: '' }),
+    ];
+    assert.equal(feedTiles(rows, 'editorial').length, 2);
+});
+
+test('cap50', () => {
+    const rows = Array.from({ length: 80 }, (_, i) => album(i));
+    assert.equal(feedTiles(rows, 'chart').length, 50);
+});
+
+test('lbChartRanksByOrder', () => {
+    const tiles = lbChartTiles({
+        albums: [
+            { ...album(1), artistMbids: [], plays: 9 },
+            { ...album(2), artistMbids: [], plays: 5 },
+        ],
+    });
+    assert.deepEqual(
+        tiles.map((t) => t.rank),
+        [1, 2],
+    );
+});
+
+test('badgeFromReleaseOwned', () => {
+    const tiles = feedTiles([album(1, { releaseOwned: true }), album(2)], 'chart');
+    assert.deepEqual(
+        tiles.map((t) => t.badge),
+        ['inLibrary', 'notInLibrary'],
+    );
+});

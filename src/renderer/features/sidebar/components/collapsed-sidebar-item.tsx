@@ -4,6 +4,7 @@ import { useLocation, useMatch } from 'react-router';
 
 import styles from './collapsed-sidebar-item.module.css';
 
+import { routeSelected } from '/@/renderer/features/sidebar/utils/route-selected';
 import { Flex } from '/@/shared/components/flex/flex';
 import { Text } from '/@/shared/components/text/text';
 import { createPolymorphicComponent } from '/@/shared/utils/create-polymorphic-component';
@@ -32,9 +33,11 @@ const _CollapsedSidebarItem = forwardRef<HTMLDivElement, CollapsedSidebarItemPro
         ref,
     ) => {
         const match = useMatch(route || '/null');
-        const { pathname } = useLocation();
+        const { pathname, search } = useLocation();
         const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
-        const isMatch = selectedRoutes ? selectedRoutes.includes(path) : Boolean(match);
+        const isMatch = selectedRoutes
+            ? routeSelected(selectedRoutes, path, search)
+            : Boolean(match);
 
         return (
             <Flex

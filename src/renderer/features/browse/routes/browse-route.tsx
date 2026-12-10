@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import { BrowseTiles, TILE_PATH } from '/@/renderer/features/browse/components/browse-tiles';
+import { GenreTiles } from '/@/renderer/features/browse/components/genre-tiles';
 import { useBrowseCaps } from '/@/renderer/features/browse/hooks/use-browse-caps';
 import {
     browseTiles,
@@ -52,6 +53,13 @@ const PreviewRows = ({ tile }: { tile: Tile }) => {
                 <div>
                     <FreshRow title={t('naviConnect.browse.fresh')} />
                     {seeAll}
+                </div>
+            );
+        case 'genres':
+            return (
+                <div>
+                    <Text fw={600}>{t('naviConnect.browse.genres')}</Text>
+                    <GenreTiles limit={6} />
                 </div>
             );
         case 'picks':

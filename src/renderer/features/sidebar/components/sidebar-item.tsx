@@ -4,6 +4,7 @@ import { Link, LinkProps, useLocation } from 'react-router';
 
 import styles from './sidebar-item.module.css';
 
+import { routeSelected } from '/@/renderer/features/sidebar/utils/route-selected';
 import { Button, ButtonProps } from '/@/shared/components/button/button';
 
 interface SidebarItemProps extends Omit<ButtonProps, 'component' | 'ref'> {
@@ -27,7 +28,7 @@ export const SidebarItem = ({
     const path =
         location.pathname.length > 1 ? location.pathname.replace(/\/+$/, '') : location.pathname;
     const isActive = selectedRoutes
-        ? selectedRoutes.includes(path)
+        ? routeSelected(selectedRoutes, path, location.search)
         : toPath !== '' && path === toPath;
 
     const handleLinkDragStart = (e: React.DragEvent<HTMLButtonElement>) => {

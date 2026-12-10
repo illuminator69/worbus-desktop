@@ -19,6 +19,7 @@ import { libraryToFixCount } from '/@/renderer/features/lbbot/lb-page-link';
 import { LIBRARY_FRAME_ROUTES } from '/@/renderer/features/library/library-routes';
 import { SidebarIcon } from '/@/renderer/features/sidebar/components/sidebar-icon';
 import { SidebarItem } from '/@/renderer/features/sidebar/components/sidebar-item';
+import { routeSelected } from '/@/renderer/features/sidebar/utils/route-selected';
 import {
     type SidebarEntry,
     type SidebarGroup,
@@ -164,16 +165,16 @@ export const useSidebarModel = (options?: {
 };
 
 /** Whether a path selects an entry: one of its `selectedRoutes` (the Library row), or its one route. */
-export const entrySelected = (entry: SidebarEntry, pathname: string): boolean => {
+export const entrySelected = (entry: SidebarEntry, pathname: string, search = ''): boolean => {
     const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
-    if (entry.selectedRoutes) return entry.selectedRoutes.includes(path);
+    if (entry.selectedRoutes) return routeSelected(entry.selectedRoutes, path, search);
     const selected = entry.selectedRoute ?? entry.route;
     return selected !== '' && path === selected;
 };
 
 const useIsSelected = () => {
-    const { pathname } = useLocation();
-    return (entry: SidebarEntry) => entrySelected(entry, pathname);
+    const { pathname, search } = useLocation();
+    return (entry: SidebarEntry) => entrySelected(entry, pathname, search);
 };
 
 const EntryRow = ({ entry }: { entry: SidebarEntry }) => {

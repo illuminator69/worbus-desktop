@@ -2,6 +2,10 @@ export enum AppRoute {
     ACTION_REQUIRED = '/action-required',
     /** Browse: the hub of Genres, Charts, Editors' picks, Fresh and Discover. */
     BROWSE = '/browse',
+    /** Browse: Deezer's chart or ListenBrainz's most played. */
+    BROWSE_CHARTS = '/browse/charts',
+    /** Browse: Deezer's editors' picks. */
+    BROWSE_PICKS = '/browse/picks',
     /** navi-connect: albums lb-bot is fetching from Soulseek, in flight and finished. */
     DOWNLOADS = '/downloads',
     /** navi-connect: the Discover screen — Fresh, similar artists you don't

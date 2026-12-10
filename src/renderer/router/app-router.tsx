@@ -129,6 +129,10 @@ const SearchRoute = lazy(() => import('/@/renderer/features/search/routes/search
 
 const BrowseRoute = lazy(() => import('/@/renderer/features/browse/routes/browse-route'));
 
+const BrowseChartsRoute = lazy(() => import('/@/renderer/features/browse/routes/charts-route'));
+
+const BrowsePicksRoute = lazy(() => import('/@/renderer/features/browse/routes/picks-route'));
+
 const SoundSearchRoute = lazy(
     () => import('/@/renderer/features/search/routes/sound-search-route'),
 );
@@ -291,6 +295,14 @@ export const AppRouter = () => {
                                             path={AppRoute.SEARCH_ALL}
                                         />
                                         <Route element={<BrowseRoute />} path={AppRoute.BROWSE} />
+                                        <Route
+                                            element={<BrowseChartsRoute />}
+                                            path={AppRoute.BROWSE_CHARTS}
+                                        />
+                                        <Route
+                                            element={<BrowsePicksRoute />}
+                                            path={AppRoute.BROWSE_PICKS}
+                                        />
                                         <Route
                                             element={<SoundSearchRoute />}
                                             path={AppRoute.SOUND_SEARCH}

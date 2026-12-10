@@ -2347,18 +2347,29 @@
         "browse": {
             "title": "Browse",
             "genres": "Genres",
-            "genresLine": "All styles",
+            "genresLine": "Genres in your library",
             "charts": "Charts",
             "chartsLine": "From Deezer’s chart",
             "picks": "Editors’ picks",
-            "picksLine": "Picked by Deezer’s editors",
+            "picksLine": "Deezer's editors picked these",
             "fresh": "Fresh",
             "freshLine": "New from artists you have",
             "discover": "Discover",
             "discoverLine": "Music you don’t have yet, and why it’s here",
             "seeAll": "See all",
             "inLibrary": "In library",
-            "notInLibrary": "Not in library"
+            "notInLibrary": "Not in library",
+            "chartsDeezer": "Deezer",
+            "chartsListenBrainz": "ListenBrainz",
+            "chartsDeezerLine": "What is charting on Deezer right now",
+            "chartsListenBrainzLine": "Most played on ListenBrainz this week",
+            "chartsEmpty": "Nothing on this chart right now.",
+            "chartsPreparing": "ListenBrainz is still working out this week's chart.",
+            "picksEmpty": "No editors' picks right now.",
+            "showAllGenres": "Show all {{count}} genres",
+            "genreAlbums_one": "{{count}} album",
+            "genreAlbums_other": "{{count}} albums",
+            "sourceLabel": "Chart source"
         }
     }
 }
