@@ -9,11 +9,12 @@ import { searchRowPath } from '/@/renderer/features/search/components/search-row
 import { useSearchData } from '/@/renderer/features/search/hooks/use-search-data';
 import { type PanelKey, panelKeys } from '/@/renderer/features/search/model/panel-keys';
 import { buildPanelModel } from '/@/renderer/features/search/model/panel-rows';
+import { pushRecent } from '/@/renderer/features/search/model/recent';
 import { isInsideSearch, SEARCH_FIELD_ID } from '/@/renderer/features/search/model/search-focus';
 import { PANEL_CAPS, type Row } from '/@/renderer/features/search/model/search-model';
 import { useLibraryContextMenu } from '/@/renderer/features/shared/hooks/use-library-context-menu';
 import { AppRoute } from '/@/renderer/router/routes';
-import { useHotkeySettings } from '/@/renderer/store';
+import { useAppStore, useAppStoreActions, useHotkeySettings } from '/@/renderer/store';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Kbd } from '/@/shared/components/kbd/kbd';
@@ -40,6 +41,8 @@ export const SearchBox = () => {
     const [params, setParams] = useSearchParams();
     const { bindings } = useHotkeySettings();
     const openMenu = useLibraryContextMenu();
+    const recents = useAppStore((st) => st.recentSearches);
+    const { setRecentSearches } = useAppStoreActions();
 
     const onPage = pathname === AppRoute.SEARCH_ALL;
     const [text, setText] = useState('');
@@ -122,9 +125,10 @@ export const SearchBox = () => {
             const path = pathFor(row);
             // Opening a result closes the panel and keeps the text, so Back returns to the same search.
             setOpen(false);
+            setRecentSearches(pushRecent(recents, trimmed));
             if (path) navigate(path);
         },
-        [navigate, pathFor],
+        [navigate, pathFor, recents, setRecentSearches, trimmed],
     );
 
     const onContextMenu = useCallback(

@@ -2311,7 +2311,26 @@
             "kindSong": "Song",
             "kindPlaylist": "Playlist",
             "badgeNotInLibrary": "Not in library",
-            "badgeSyncing": "Added, syncing"
+            "badgeSyncing": "Added, syncing",
+            "typeAll": "All",
+            "typeArtists": "Artists",
+            "typeAlbums": "Albums",
+            "typeSongs": "Songs",
+            "typePlaylists": "Playlists",
+            "scopeEverything": "Everything",
+            "scopeLibrary": "In library",
+            "scopeOutside": "Not in library",
+            "viewRows": "Rows",
+            "viewCards": "Cards",
+            "groupInLibrary": "{{count}} in your library",
+            "groupMore": "{{count}} more",
+            "lookingForMore": "looking for more",
+            "recent": "Recent searches",
+            "clearAll": "Clear all",
+            "removeRecent": "Remove {{query}} from recent searches",
+            "emptyPage": "Type to search your library and MusicBrainz.",
+            "pageNothing": "Nothing found for “{{query}}”",
+            "get": "Get"
         }
     }
 }

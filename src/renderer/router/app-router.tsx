@@ -127,6 +127,12 @@ const LbBotExternalAlbumRoute = lazy(
 
 const SearchRoute = lazy(() => import('/@/renderer/features/search/routes/search-route'));
 
+const LegacySearchRedirect = lazy(() =>
+    import('/@/renderer/features/search/routes/search-route').then((m) => ({
+        default: m.LegacySearchRedirect,
+    })),
+);
+
 const FavoritesRoute = lazy(() => import('/@/renderer/features/favorites/routes/favorites-route'));
 
 const SettingsRoute = lazy(() => import('/@/renderer/features/settings/routes/settings-route'));
@@ -274,7 +280,14 @@ export const AppRouter = () => {
                                     <Route element={<ResponsiveLayout />}>
                                         <Route element={<HomeRoute />} index />
                                         <Route element={<HomeRoute />} path={AppRoute.HOME} />
-                                        <Route element={<SearchRoute />} path={AppRoute.SEARCH} />
+                                        <Route
+                                            element={<SearchRoute />}
+                                            path={AppRoute.SEARCH_ALL}
+                                        />
+                                        <Route
+                                            element={<LegacySearchRedirect />}
+                                            path={AppRoute.SEARCH}
+                                        />
                                         <Route
                                             element={<FavoritesRoute />}
                                             path={AppRoute.FAVORITES}

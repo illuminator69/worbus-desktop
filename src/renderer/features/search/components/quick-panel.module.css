@@ -223,3 +223,7 @@
 .pinned {
     border-top: 1px solid alpha(var(--theme-colors-border), 0.6);
 }
+
+.retry-button:hover {
+    background: alpha(var(--theme-colors-foreground), 0.2);
+}

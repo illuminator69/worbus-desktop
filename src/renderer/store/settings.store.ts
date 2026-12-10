@@ -3,7 +3,6 @@ import cloneDeep from 'lodash/cloneDeep';
 import mergeWith from 'lodash/mergeWith';
 import { nanoid } from 'nanoid';
 import { useMemo } from 'react';
-import { generatePath } from 'react-router';
 import { z } from 'zod';
 import { devtools, persist, subscribeWithSelector } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
@@ -1245,7 +1244,7 @@ export const sidebarItems: SidebarItemType[] = [
         disabled: true,
         id: 'Search',
         label: i18n.t('page.sidebar.search'),
-        route: generatePath(AppRoute.SEARCH, { itemType: LibraryItem.SONG }),
+        route: AppRoute.SEARCH_ALL,
     },
     { disabled: false, id: 'Home', label: i18n.t('page.sidebar.home'), route: AppRoute.HOME },
     {

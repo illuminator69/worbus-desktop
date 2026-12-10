@@ -136,6 +136,10 @@ export const SidebarIcon = ({ active, name, route, size }: SidebarIconProps) => 
             case AppRoute.SAVED_QUEUES:
                 if (isActive) return <RiHistoryFill size={size} />;
                 return <RiHistoryLine size={size} />;
+            case AppRoute.SEARCH_ALL:
+            case generatePath(AppRoute.SEARCH, { itemType: LibraryItem.SONG }):
+                if (isActive) return <RiSearchFill size={size} />;
+                return <RiSearchLine size={size} />;
             case AppRoute.SETTINGS:
                 if (isActive) return <RiSettings2Fill size={size} />;
                 return <RiSettings2Line size={size} />;
@@ -143,9 +147,6 @@ export const SidebarIcon = ({ active, name, route, size }: SidebarIconProps) => 
             case AppRoute.WISHLIST:
                 if (isActive) return <RiHeartAddFill size={size} />;
                 return <RiHeartAddLine size={size} />;
-            case generatePath(AppRoute.SEARCH, { itemType: LibraryItem.SONG }):
-                if (isActive) return <RiSearchFill size={size} />;
-                return <RiSearchLine size={size} />;
             default:
                 if (route.startsWith(AppRoute.FAVORITES)) {
                     if (isActive) return <RiHeartFill size={size} />;
