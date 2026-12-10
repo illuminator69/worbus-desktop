@@ -61,8 +61,8 @@ test('the_dialog_announces_its_sentence_and_isolates_the_name', () => {
     assert.match(src, /aria-live="polite"/);
     assert.match(src, /role="status"/);
     assert.match(src, /name: iso\(artistName\)/);
-    const rows = read('../discover/components/listenbrainz-reads-rows.tsx');
-    assert.match(rows, /playlists\.map\(iso\)/);
+    // (The weekly albums are cards of the Discover stack now and show no playlist names, so the old
+    // `playlists.map(iso)` assertion on the weekly row has nothing left to hold.)
 });
 
 test('the_weekly_row_is_read_again_when_lb_bot_says_the_library_changed', () => {

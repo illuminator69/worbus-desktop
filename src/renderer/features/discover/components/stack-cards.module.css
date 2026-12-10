@@ -1,0 +1,66 @@
+.grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--theme-spacing-md);
+}
+
+.card {
+    position: relative;
+    display: flex;
+    gap: var(--theme-spacing-md);
+    align-items: center;
+    min-width: 0;
+    min-height: 88px;
+    padding: var(--theme-spacing-sm);
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    background: var(--theme-colors-surface);
+    border: 0;
+    border-radius: var(--theme-radius-md);
+}
+
+.card:hover {
+    background: var(--theme-colors-surface-hover, var(--theme-colors-surface));
+}
+
+.busy {
+    opacity: 0.6;
+}
+
+.art {
+    flex: 0 0 72px;
+    width: 72px;
+    height: 72px;
+    overflow: hidden;
+    border-radius: var(--theme-radius-sm);
+}
+
+.round {
+    border-radius: 50%;
+}
+
+.text {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: 2px;
+    min-width: 0;
+}
+
+.line {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.side {
+    flex: 0 0 auto;
+}
+
+.skeleton {
+    min-height: 88px;
+    background: var(--theme-colors-surface);
+    border-radius: var(--theme-radius-md);
+    opacity: 0.5;
+}

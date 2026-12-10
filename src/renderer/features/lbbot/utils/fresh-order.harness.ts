@@ -418,19 +418,21 @@ test("freshShelf: when no row has art, the shelf is the page's first rows", () =
     );
 });
 
-test('the Fresh page, the Fresh shelf and the chart tile ask freshCoverUrl for their cover', () => {
+test('the Fresh page, the Fresh shelf and the Discover stack ask freshCoverUrl for their cover', () => {
     for (const path of [
         '../routes/lbbot-fresh-route.tsx',
         '../../discover/components/fresh-row.tsx',
-        '../../discover/components/listenbrainz-reads-rows.tsx',
     ]) {
         const src = read(path);
         assert.match(src, /imageUrl=\{freshCoverUrl\((release|album)\)\}/, path);
-        // (The weekly-missing row in the chart file is neither Fresh nor a chart: it keeps `album.coverUrl`.)
-        if (!path.includes('listenbrainz-reads-rows')) {
-            assert.doesNotMatch(src, /imageUrl=\{(release|album)\.coverUrl/, path);
-        }
+        assert.doesNotMatch(src, /imageUrl=\{(release|album)\.coverUrl/, path);
     }
+    // The stack's card draws a fresh release's art through the same function (a card of any other
+    // source keeps the source's own `coverUrl`).
+    assert.match(
+        read('../../discover/components/stack-cards.tsx'),
+        /e\.target\.kind === 'release' \? freshCoverUrl\(e\.target\.release\)/,
+    );
 });
 
 // B-542: two releases of one release group (an edition and its reissue) each took a shelf tile on

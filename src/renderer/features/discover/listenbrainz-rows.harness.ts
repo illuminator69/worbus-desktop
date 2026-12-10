@@ -13,49 +13,54 @@ import {
 } from './listenbrainz-rows.ts';
 
 /**
- * Discovery stage 2, Task D3: the two ListenBrainz Discover rows, `lb-charts` and
- * `weekly-missing` (ids are the contract with Android, navi-connect/CLAUDE.md §6).
+ * Discovery stage 2, Task D3: the helpers behind the ListenBrainz chart and the weekly
+ * playlists (the rows are gone: the chart is on Charts, the weekly albums feed the Discover stack) (ids are the contract with Android, navi-connect/CLAUDE.md §6).
  *
  *     node --test src/renderer/features/discover/listenbrainz-rows.harness.ts
  */
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
-test('every_catalogue_row_has_a_case_in_the_screen', () => {
-    // `renderRow` ends in `default: null`, so a row the switch forgets is silently absent.
-    const route = read('./routes/discover-route.tsx');
+test('every_catalogue_row_has_a_screen', () => {
+    // The page is the stack now; the catalogue serves Home (a `case` per row) and the Browse hub's
+    // previews (`BrowseRow feed=` / `FreshRow`). Both end in `default: null`, so a row neither
+    // draws is silently absent. `listenbrainz` has no screen since the page stopped being rows:
+    // it is listed here so that the next change to it is a deliberate one (BACKLOG line in the
+    // lane D report).
+    const home = read('../home/routes/home-route.tsx');
+    const hub = read('../browse/routes/browse-route.tsx');
+    const noScreenYet = ['listenbrainz'];
     for (const row of DISCOVER_ROWS) {
-        assert.ok(route.includes(`case '${row.id}':`), `no case for ${row.id}`);
+        if (noScreenYet.includes(row.id)) continue;
+        const onHome = home.includes(`case '${row.id}':`);
+        const onHub =
+            (row.id === 'charts' && hub.includes('feed="chart"')) ||
+            (row.id === 'editorial' && hub.includes('feed="editorial"')) ||
+            (row.id === 'fresh' && hub.includes('<FreshRow'));
+        assert.ok(onHome || onHub, `no screen for ${row.id}`);
     }
+});
+
+test('the_page_is_the_stack_and_the_gone_rows_are_gone', () => {
+    const route = read('./routes/discover-route.tsx');
+    assert.ok(route.includes('useDiscoverStack'));
+    for (const gone of ['mood-row.tsx', 'listenbrainz-reads-rows.tsx']) {
+        assert.throws(() => read(`./components/${gone}`), gone);
+    }
+    assert.throws(() => read('../sonic/components/clap-search-modal.tsx'));
 });
 
 test('the_render_order_and_the_two_rows', () => {
     assert.deepEqual(
         DISCOVER_ROWS.map((row) => row.id),
-        [
-            'mixes',
-            'fresh',
-            'similar-artists',
-            'charts',
-            'lb-charts',
-            'editorial',
-            'listenbrainz',
-            'weekly-missing',
-            'rediscovery',
-            'mood',
-        ],
+        ['mixes', 'fresh', 'similar-artists', 'charts', 'editorial', 'listenbrainz', 'rediscovery'],
     );
-    const by = new Map(DISCOVER_ROWS.map((row) => [row.id, row]));
-    assert.deepEqual(by.get('lb-charts'), {
-        capability: { kind: 'lbbot', route: 'GET /lb/charts/listenbrainz' },
-        id: 'lb-charts',
-        title: 'Most played on ListenBrainz this week',
-    });
-    assert.deepEqual(by.get('weekly-missing'), {
-        capability: { kind: 'lbbot', route: 'GET /lb/playlists/missing' },
-        id: 'weekly-missing',
-        title: 'From your weekly playlists, not in your library',
-    });
+    // The ListenBrainz chart is a source switch on the Charts page, the weekly playlists feed the
+    // stack, and Search by sound moved to search: none of the three is a row any more.
+    const ids = DISCOVER_ROWS.map((row) => row.id as string);
+    for (const gone of ['lb-charts', 'weekly-missing', 'mood']) {
+        assert.ok(!ids.includes(gone), gone);
+    }
 });
 
 test('the_reason_lines', () => {

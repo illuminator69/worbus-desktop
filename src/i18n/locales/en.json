@@ -2369,7 +2369,9 @@
             "showAllGenres": "Show all {{count}} genres",
             "genreAlbums_one": "{{count}} album",
             "genreAlbums_other": "{{count}} albums",
-            "sourceLabel": "Chart source"
+            "sourceLabel": "Chart source",
+            "discoverEmpty": "Nothing to suggest yet.",
+            "discoverPreviewLine": "Music you don’t have yet"
         }
     }
 }

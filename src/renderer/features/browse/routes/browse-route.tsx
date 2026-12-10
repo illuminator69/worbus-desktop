@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { type ReactNode, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
@@ -12,11 +12,33 @@ import {
 } from '/@/renderer/features/browse/model/browse-tiles';
 import { BrowseRow } from '/@/renderer/features/discover/components/browse-row';
 import { FreshRow } from '/@/renderer/features/discover/components/fresh-row';
+import { StackCards, StackSkeleton } from '/@/renderer/features/discover/components/stack-cards';
+import { useDiscoverStack } from '/@/renderer/features/discover/use-discover-stack';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
+import { Group } from '/@/shared/components/group/group';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Stack } from '/@/shared/components/stack/stack';
 import { Text } from '/@/shared/components/text/text';
+
+/** The first six cards of the Discover stack, two columns, "Music you don't have yet" beside "See all". */
+const DiscoverPreview = ({ seeAll }: { seeAll: ReactNode }) => {
+    const { t } = useTranslation();
+    const { entries, loading } = useDiscoverStack(6);
+    if (!loading && entries.length === 0) return null;
+    return (
+        <div>
+            <Group justify="space-between">
+                <Text fw={600}>{t('naviConnect.browse.discover')}</Text>
+                <Text isMuted size="sm">
+                    {t('naviConnect.browse.discoverPreviewLine')}
+                </Text>
+            </Group>
+            {loading ? <StackSkeleton count={6} /> : <StackCards entries={entries} />}
+            {seeAll}
+        </div>
+    );
+};
 
 /**
  * One preview row per tile, drawn by one switch. D6 fills Fresh, Charts and Editors' picks with the
@@ -48,6 +70,8 @@ const PreviewRows = ({ tile }: { tile: Tile }) => {
                     {seeAll}
                 </div>
             );
+        case 'discover':
+            return <DiscoverPreview seeAll={seeAll} />;
         case 'fresh':
             return (
                 <div>

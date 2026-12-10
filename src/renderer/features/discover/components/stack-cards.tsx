@@ -1,0 +1,168 @@
+import { generatePath, useNavigate } from 'react-router';
+
+import styles from './stack-cards.module.css';
+
+import { ItemImage } from '/@/renderer/components/item-image/item-image';
+import { reasonLine, type StackEntry } from '/@/renderer/features/discover/model/discover-stack';
+import { AcquireButton } from '/@/renderer/features/lbbot/components/acquire-button';
+import {
+    useOpenLbBotArtist,
+    useResolveBrowseAlbum,
+} from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { externalAlbumPathFor } from '/@/renderer/features/lbbot/utils/external-paths';
+import { freshCoverUrl } from '/@/renderer/features/lbbot/utils/fresh-order';
+import { AppRoute } from '/@/renderer/router/routes';
+import { Icon } from '/@/shared/components/icon/icon';
+import { Text } from '/@/shared/components/text/text';
+import { toast } from '/@/shared/components/toast/toast';
+import { LibraryItem } from '/@/shared/types/domain-types';
+
+/** The rgid a card could be fetched by, '' when its source named none. */
+const rgidOf = (e: StackEntry): string => {
+    switch (e.target.kind) {
+        case 'browse':
+            return e.target.album.rgid;
+        case 'release':
+            return e.target.release.releaseGroupMbid;
+        case 'weekly':
+            return e.target.weekly.rgid;
+        default:
+            return '';
+    }
+};
+
+const artOf = (e: StackEntry): null | string =>
+    e.target.kind === 'release' ? freshCoverUrl(e.target.release) : e.art;
+
+/** The skeleton shown until the first answer: ten cards. */
+export const StackSkeleton = ({ count = 10 }: { count?: number }) => (
+    <div aria-hidden className={styles.grid}>
+        {Array.from({ length: count }, (_, i) => (
+            <div className={styles.skeleton} key={i} />
+        ))}
+    </div>
+);
+
+/**
+ * Cards of the Discover stack, two columns: art, title, "Album . Artist" or "Artist", and the reason
+ * in the body colour. Get on albums (the acquire control reviews before it fetches); a chevron on
+ * artists, which only open.
+ */
+export const StackCards = ({ entries }: { entries: StackEntry[] }) => {
+    const navigate = useNavigate();
+    const { isPending: pendingArtist, open: openArtist } = useOpenLbBotArtist();
+    const { pending, resolve } = useResolveBrowseAlbum();
+
+    const open = async (e: StackEntry) => {
+        const t = e.target;
+        if (t.kind === 'artist') {
+            openArtist({
+                artistId: t.artist.artistId,
+                mbid: t.artist.mbid,
+                name: t.artist.name,
+                owned: t.artist.owned,
+            });
+        } else if (t.kind === 'browse') {
+            const target = await resolve(t.album);
+            if (!target) {
+                toast.show({
+                    message: `Couldn't match "${t.album.title}" by ${t.album.artist} to a release.`,
+                });
+                return;
+            }
+            navigate(
+                target.kind === 'library'
+                    ? generatePath(AppRoute.LIBRARY_ALBUMS_DETAIL, { albumId: target.albumId })
+                    : externalAlbumPathFor({
+                          artist: target.artist,
+                          rgid: target.rgid,
+                          title: target.title,
+                          year: target.year,
+                      }),
+            );
+        } else {
+            navigate(externalAlbumPathFor({ artist: e.subtitle, rgid: rgidOf(e), title: e.title }));
+        }
+    };
+
+    return (
+        <div className={styles.grid}>
+            {entries.map((e) => {
+                const rgid = rgidOf(e);
+                const busy =
+                    e.target.kind === 'artist'
+                        ? pendingArtist({
+                              artistId: e.target.artist.artistId,
+                              mbid: e.target.artist.mbid,
+                              name: e.target.artist.name,
+                              owned: e.target.artist.owned,
+                          })
+                        : e.target.kind === 'browse' &&
+                          pending === `${e.target.album.artist}-${e.target.album.title}`;
+                return (
+                    <div className={`${styles.card} ${busy ? styles.busy : ''}`} key={e.key}>
+                        <button
+                            aria-label={`${e.title}. ${reasonLine(e.reason)}`}
+                            onClick={() => void open(e)}
+                            style={{
+                                background: 'none',
+                                border: 0,
+                                color: 'inherit',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                flex: 1,
+                                gap: 'var(--theme-spacing-md)',
+                                minWidth: 0,
+                                padding: 0,
+                                textAlign: 'left',
+                            }}
+                            type="button"
+                        >
+                            <ItemImage
+                                className={styles.art}
+                                containerClassName={`${styles.art} ${e.isArtist ? styles.round : ''}`}
+                                id={null}
+                                itemType={e.isArtist ? LibraryItem.ALBUM_ARTIST : LibraryItem.ALBUM}
+                                src={artOf(e)}
+                                type="itemCard"
+                            />
+                            <span className={styles.text}>
+                                <Text className={styles.line} fw={600}>
+                                    {e.title}
+                                </Text>
+                                <Text className={styles.line} isMuted size="sm">
+                                    {e.isArtist ? 'Artist' : `Album · ${e.subtitle}`}
+                                </Text>
+                                <Text className={styles.line} size="sm">
+                                    {reasonLine(e.reason)}
+                                </Text>
+                            </span>
+                        </button>
+                        <span className={styles.side}>
+                            {e.action === 'get' ? (
+                                rgid ? (
+                                    <AcquireButton
+                                        artist={e.subtitle}
+                                        onReview={() =>
+                                            navigate(
+                                                externalAlbumPathFor({
+                                                    artist: e.subtitle,
+                                                    rgid,
+                                                    title: e.title,
+                                                }),
+                                            )
+                                        }
+                                        rgid={rgid}
+                                        title={e.title}
+                                    />
+                                ) : null
+                            ) : (
+                                <Icon icon="arrowRight" />
+                            )}
+                        </span>
+                    </div>
+                );
+            })}
+        </div>
+    );
+};
