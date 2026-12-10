@@ -8,9 +8,9 @@ import { generatePath, Link } from 'react-router';
 
 import styles from './artist-row.module.css';
 
-import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import { useMirrorGaps } from '/@/renderer/features/lbbot/index-mirror/index-mirror';
+import { ArtistPhoto } from '/@/renderer/features/photos/components/artist-photo';
 import { AppRoute } from '/@/renderer/router/routes';
 import { tintHues } from '/@/shared/components/animations/tint-hues';
 import { Icon } from '/@/shared/components/icon/icon';
@@ -104,11 +104,13 @@ export const OwnedArtistRow = memo(
                         albumArtistId: artist.id,
                     })}
                 >
-                    <ItemImage
+                    <ArtistPhoto
                         containerClassName={styles.cover}
-                        id={artist.imageId ?? artist.id}
-                        itemType={LibraryItem.ALBUM_ARTIST}
-                        src={artist.imageUrl}
+                        imageId={artist.imageId ?? artist.id}
+                        lbImageUrl={artist.imageUrl}
+                        name={artist.name}
+                        owned
+                        pictureHint={artist.pictureHint}
                         type="table"
                     />
                     <span className={styles.text}>

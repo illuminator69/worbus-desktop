@@ -1824,23 +1824,25 @@ export const useLbBotSimilarAlbums = (args: {
  * Empty is the common case on a cold library and is not an error.
  */
 export const useLbBotSimilarArtists = (args: {
+    images?: boolean;
     limit?: number;
     mbid?: null | string;
     name?: null | string;
 }) => {
     const available = useLbBotAvailable();
     const supported = useHubSupports('GET /lb/artist/similar');
-    const { limit, mbid, name } = args;
+    const { images, limit, mbid, name } = args;
     const query = useQuery<LbBotSimilarArtists | null>({
         enabled: !!lbBot && available && supported && !!(mbid || name),
         gcTime: 60 * 60 * 1000,
         queryFn: () =>
             lbBot!.artistSimilar({
+                images,
                 limit,
                 mbid: mbid ?? undefined,
                 name: name ?? undefined,
             }),
-        queryKey: ['lbbot', 'artist-similar', mbid || name, limit],
+        queryKey: ['lbbot', 'artist-similar', mbid || name, limit, images === true],
         refetchOnWindowFocus: false,
         // lb-bot caches the merge for 24h; what moves inside that window is the
         // ownership marking, which the hub keeps on its short TTL. An hour here

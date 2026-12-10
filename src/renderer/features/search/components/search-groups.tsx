@@ -4,10 +4,10 @@ import { useNavigate } from 'react-router';
 
 import styles from './search-page.module.css';
 
-import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { DiscoverTile } from '/@/renderer/features/discover/components/discover-tile';
 import { AcquireButton } from '/@/renderer/features/lbbot/components/acquire-button';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
+import { RowImage } from '/@/renderer/features/search/components/row-image';
 import { type SearchData } from '/@/renderer/features/search/hooks/use-search-data';
 import { type Group, type Row } from '/@/renderer/features/search/model/search-model';
 import { ForkCardGrid } from '/@/renderer/features/shared/components/fork-card-grid';
@@ -114,14 +114,7 @@ const SearchRows = ({ data, groups, pathFor }: Omit<Props, 'view'>) => {
                 }}
             >
                 <div className={styles.image} data-round={row.kind === 'artist'}>
-                    <ItemImage
-                        height={56}
-                        id={row.imageId}
-                        itemType={itemTypeOf(row)}
-                        src={row.imageUrl}
-                        type="table"
-                        width={56}
-                    />
+                    <RowImage row={row} size={56} />
                 </div>
                 <div className={styles.text}>
                     <span className={styles.title}>{row.title}</span>

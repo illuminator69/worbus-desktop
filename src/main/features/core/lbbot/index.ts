@@ -1914,6 +1914,7 @@ const toSimilarArtist = (row: unknown): LbBotSimilarArtist[] => {
             indexed: r.indexed === true,
             mbid,
             name,
+            ...(str(r.imageUrl) ? { imageUrl: str(r.imageUrl) } : {}),
             owned: r.owned === true,
             score: num(r.score),
             sources: Array.isArray(r.sources) ? r.sources.map(str).filter(Boolean) : [],
@@ -1925,12 +1926,14 @@ ipcMain.handle(
     'lbbot-artist-similar',
     async (
         _event,
-        args: { limit?: number; mbid?: string; name?: string },
+        args: { images?: boolean; limit?: number; mbid?: string; name?: string },
     ): Promise<LbBotSimilarArtists | null> => {
         if (!args.mbid && !args.name) return null;
         const params: Record<string, string> = { limit: String(args.limit ?? 20) };
         if (args.mbid) params.mbid = args.mbid;
         if (args.name) params.name = args.name;
+        // Opt-in Deezer photos for the artists the library lacks; an older hub drops the key.
+        if (args.images) params.images = '1';
         const data = await get('/lb/artist/similar', params);
         if (!data) return null;
         return {
@@ -2704,6 +2707,33 @@ ipcMain.handle('lbbot-deezer-genres', async (): Promise<LbBotDeezerGenres | null
         }),
     };
 });
+
+// Deezer's picture for artists by exact name, for owned artists whose Navidrome entry has none.
+// Result-shaped and tolerant: an older hub or lb-bot (404, 502) is `ok: false`, which the renderer
+// reads as "unsupported" and stops asking. `""` for a name is "looked, none".
+ipcMain.handle(
+    'lbbot-artist-pictures',
+    async (
+        _event,
+        args: { names: string[] },
+    ): Promise<
+        { ok: false } | { ok: true; partial: boolean; pictures: Record<string, string> }
+    > => {
+        const names = [...new Set((args.names ?? []).map((n) => String(n).trim()).filter(Boolean))];
+        if (names.length === 0 || names.length > 20) return { ok: false };
+        const result = await request('GET', '/lb/artist/pictures', {
+            params: { names: names.join('\n') },
+        });
+        if (!result.ok || !result.data || typeof result.data.pictures !== 'object') {
+            return { ok: false };
+        }
+        const pictures: Record<string, string> = {};
+        for (const [name, url] of Object.entries(result.data.pictures as Json)) {
+            pictures[name] = typeof url === 'string' ? url : '';
+        }
+        return { ok: true, partial: result.data.partial === true, pictures };
+    },
+);
 
 // Deezer as a THIRD similarity source, beside ListenBrainz and Last.fm. It marks
 // ownership exactly as `/lb/artist/similar` does, so the answer is reused rather

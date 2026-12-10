@@ -40,6 +40,8 @@ export const SimilarArtistsRow = ({ title }: { title: string }) => {
     const { isPending: pendingArtist, open: openArtist } = useOpenLbBotArtist();
     const { pending: seedPending, seed } = useDiscoverSeedArtist();
     const { data, isLoading } = useLbBotSimilarArtists({
+        // Deezer's photo for the artists the library lacks (an older hub drops the key).
+        images: true,
         mbid: seed?.mbid,
         name: seed?.name,
     });
@@ -97,6 +99,11 @@ export const SimilarArtistsRow = ({ title }: { title: string }) => {
                                         : null,
                                 )
                             }
+                            photo={{
+                                lbImageUrl: artist.imageUrl,
+                                name: artist.name,
+                                owned: artist.owned,
+                            }}
                             subtitle={artist.owned ? 'In your library' : 'Not in your library'}
                             title={artist.name}
                         />

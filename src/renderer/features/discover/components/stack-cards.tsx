@@ -11,6 +11,7 @@ import {
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { externalAlbumPathFor } from '/@/renderer/features/lbbot/utils/external-paths';
 import { freshCoverUrl } from '/@/renderer/features/lbbot/utils/fresh-order';
+import { ArtistPhoto } from '/@/renderer/features/photos/components/artist-photo';
 import { AppRoute } from '/@/renderer/router/routes';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Text } from '/@/shared/components/text/text';
@@ -118,14 +119,26 @@ export const StackCards = ({ entries }: { entries: StackEntry[] }) => {
                             }}
                             type="button"
                         >
-                            <ItemImage
-                                className={styles.art}
-                                containerClassName={`${styles.art} ${e.isArtist ? styles.round : ''}`}
-                                id={null}
-                                itemType={e.isArtist ? LibraryItem.ALBUM_ARTIST : LibraryItem.ALBUM}
-                                src={artOf(e)}
-                                type="itemCard"
-                            />
+                            {e.target.kind === 'artist' ? (
+                                <ArtistPhoto
+                                    className={styles.art}
+                                    containerClassName={`${styles.art} ${styles.round}`}
+                                    imageId={null}
+                                    lbImageUrl={e.target.artist.imageUrl}
+                                    name={e.target.artist.name}
+                                    owned={false}
+                                    type="itemCard"
+                                />
+                            ) : (
+                                <ItemImage
+                                    className={styles.art}
+                                    containerClassName={styles.art}
+                                    id={null}
+                                    itemType={LibraryItem.ALBUM}
+                                    src={artOf(e)}
+                                    type="itemCard"
+                                />
+                            )}
                             <span className={styles.text}>
                                 <Text className={styles.line} fw={600}>
                                     {e.title}

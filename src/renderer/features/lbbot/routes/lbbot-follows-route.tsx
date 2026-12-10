@@ -23,6 +23,7 @@ import {
     followsStatusLine,
     followTypesWords,
 } from '/@/renderer/features/lbbot/utils/follows';
+import { ArtistPhoto } from '/@/renderer/features/photos/components/artist-photo';
 import { ForkListPage } from '/@/renderer/features/shared/components/fork-list-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import { formatDateRelative } from '/@/renderer/utils/format';
@@ -160,11 +161,12 @@ const LbBotFollowsPage = () => {
                                     onClick={() => artistLink.open(artistRow)}
                                     type="button"
                                 >
-                                    <ItemImage
+                                    <ArtistPhoto
                                         className={styles.image}
                                         containerClassName={`${styles.cover} ${own.avatar}`}
-                                        id={follow.artistId || undefined}
-                                        itemType={LibraryItem.ALBUM_ARTIST}
+                                        imageId={follow.artistId || null}
+                                        name={follow.name}
+                                        owned={!!follow.artistId}
                                         type="table"
                                     />
                                     <Stack className={styles.body} gap="0.15rem">

@@ -7,7 +7,6 @@ import styles from './item-card.module.css';
 
 import i18n from '/@/i18n/i18n';
 import { ItemCardControls } from '/@/renderer/components/item-card/item-card-controls';
-import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { getDraggedItems } from '/@/renderer/components/item-list/helpers/get-dragged-items';
 import { getTitlePath } from '/@/renderer/components/item-list/helpers/get-title-path';
 import {
@@ -17,6 +16,7 @@ import {
 } from '/@/renderer/components/item-list/helpers/item-list-state';
 import { ItemControls } from '/@/renderer/components/item-list/types';
 import { JoinedArtists } from '/@/renderer/features/albums/components/joined-artists';
+import { ArtistAwareImage } from '/@/renderer/features/photos/components/artist-photo';
 import { useDragDrop } from '/@/renderer/hooks/use-drag-drop';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useShowFavorites, useShowRatings } from '/@/renderer/store';
@@ -254,7 +254,8 @@ const ItemCardStandardImageArea = memo(function ItemCardStandardImageArea({
                     name={(data as Genre).name}
                 />
             ) : (
-                <ItemImage
+                <ArtistAwareImage
+                    artist={artistFacts(data, itemType)}
                     blurHash={(data as Album | AlbumArtist | Playlist | Song)?.blurHash}
                     className={clsx(styles.image, { [styles.isRound]: isRound })}
                     dominantColor={(data as Album | AlbumArtist | Playlist)?.dominantColor}
@@ -393,7 +394,8 @@ const CompactItemCardImageArea = memo(function CompactItemCardImageArea({
                     name={(data as Genre).name}
                 />
             ) : (
-                <ItemImage
+                <ArtistAwareImage
+                    artist={artistFacts(data, itemType)}
                     blurHash={(data as Album | AlbumArtist | Playlist | Song)?.blurHash}
                     className={clsx(styles.image, {
                         [styles.isRound]: isRound,
@@ -1392,6 +1394,18 @@ export const getDataRows = (type?: 'compact' | 'default' | 'poster'): DataRow[] 
 export const getDataRowsCount = () => {
     return getDataRows().length;
 };
+
+/** An artist card's picture facts (the library's own artist: owned, with Navidrome's hint). */
+const artistFacts = (data: unknown, itemType: LibraryItem) =>
+    (itemType === LibraryItem.ALBUM_ARTIST || itemType === LibraryItem.ARTIST) &&
+    data &&
+    typeof (data as AlbumArtist).name === 'string'
+        ? {
+              name: (data as AlbumArtist).name,
+              owned: true,
+              pictureHint: (data as AlbumArtist).pictureHint,
+          }
+        : undefined;
 
 const getImageUrl = (data: Album | AlbumArtist | Artist | Genre | Playlist | Song | undefined) => {
     if (data && 'imageUrl' in data) {

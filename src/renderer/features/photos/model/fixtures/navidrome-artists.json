@@ -1,0 +1,27 @@
+[
+ {
+  "id": "3P4llOwm81T5TdyhdbHm59",
+  "name": "Tyler, The Creator",
+  "smallImageUrl": "https://is1-ssl.mzstatic.com/image/thumb/AMCArtistImages221/v4/67/28/88/672888f9-ed18-c353-8873-eabd049ae370/ami-identity-5220889b0ae102bdc4b0b3549da4382c-2025-07-21T02-00-38.393Z_cropped.png/300x300bb.png",
+  "mediumImageUrl": "https://is1-ssl.mzstatic.com/image/thumb/AMCArtistImages221/v4/67/28/88/672888f9-ed18-c353-8873-eabd049ae370/ami-identity-5220889b0ae102bdc4b0b3549da4382c-2025-07-21T02-00-38.393Z_cropped.png/600x600bb.png",
+  "largeImageUrl": "https://is1-ssl.mzstatic.com/image/thumb/AMCArtistImages221/v4/67/28/88/672888f9-ed18-c353-8873-eabd049ae370/ami-identity-5220889b0ae102bdc4b0b3549da4382c-2025-07-21T02-00-38.393Z_cropped.png/1500x1500bb.png",
+  "expect": "real"
+ },
+ {
+  "id": "2snkbLOjkOUEcn0YbgiAdF",
+  "name": "The Weeknd",
+  "smallImageUrl": "https://is1-ssl.mzstatic.com/image/thumb/AMCArtistImages211/v4/5a/56/a4/5a56a4df-e9bf-8388-3bd3-72fdb1570d18/ami-identity-777ad796f94973f081f3e54e4b81fcb1-2026-04-16T21-49-06.937Z_cropped.png/300x300bb.png",
+  "mediumImageUrl": "https://is1-ssl.mzstatic.com/image/thumb/AMCArtistImages211/v4/5a/56/a4/5a56a4df-e9bf-8388-3bd3-72fdb1570d18/ami-identity-777ad796f94973f081f3e54e4b81fcb1-2026-04-16T21-49-06.937Z_cropped.png/600x600bb.png",
+  "largeImageUrl": "https://is1-ssl.mzstatic.com/image/thumb/AMCArtistImages211/v4/5a/56/a4/5a56a4df-e9bf-8388-3bd3-72fdb1570d18/ami-identity-777ad796f94973f081f3e54e4b81fcb1-2026-04-16T21-49-06.937Z_cropped.png/1500x1500bb.png",
+  "expect": "real"
+ },
+ {
+  "id": "synthetic-no-picture",
+  "name": "Tyler, The Creator & Bootsy Collins",
+  "smallImageUrl": "",
+  "mediumImageUrl": "",
+  "largeImageUrl": "",
+  "expect": "none",
+  "note": "synthetic: the shape of a collaboration credit Navidrome draws with its white-star placeholder (owner's screenshot 2026-12-10); URLs assumed empty, not measured"
+ }
+]

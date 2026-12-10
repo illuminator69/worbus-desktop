@@ -16,6 +16,7 @@ import { useDiscographyItems } from '/@/renderer/features/discography/hooks/use-
 import { useFollowHeroAction } from '/@/renderer/features/lbbot/components/follow-control';
 import { useGetArtist } from '/@/renderer/features/lbbot/components/get-artist-modal';
 import { useEffectiveArtistMbid } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { useArtistPicture } from '/@/renderer/features/photos/hooks/use-artist-pictures';
 import { useIsPlayerFetching, usePlayer } from '/@/renderer/features/player/context/player-context';
 import { playArtistRadio } from '/@/renderer/features/player/station/station-client';
 import { HeroActions } from '/@/renderer/features/shared/components/hero-actions';
@@ -235,9 +236,16 @@ export const AlbumArtistDetailHeader = forwardRef<HTMLDivElement, AlbumArtistDet
             [detailQuery.data],
         );
 
+        // Navidrome's own picture, or a Deezer one when Navidrome says it holds none.
+        const headerPicture = useArtistPicture({
+            imageId: detailQuery.data?.imageId || null,
+            name: detailQuery.data?.name ?? '',
+            owned: true,
+            pictureHint: detailQuery.data?.pictureHint,
+        });
         const headerImageUrl = useItemImageUrl({
-            id: detailQuery.data?.imageId || undefined,
-            imageUrl: detailQuery.data?.imageUrl,
+            id: headerPicture.imageId || undefined,
+            imageUrl: headerPicture.imageUrl ?? detailQuery.data?.imageUrl,
             itemType: LibraryItem.ALBUM_ARTIST,
             type: 'header',
         });

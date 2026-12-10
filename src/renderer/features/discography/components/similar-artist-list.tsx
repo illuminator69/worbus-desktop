@@ -11,8 +11,53 @@ import {
     useOpenLbBotArtist,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { artistLinkPath } from '/@/renderer/features/lbbot/utils/external-paths';
+import { useArtistPicture } from '/@/renderer/features/photos/hooks/use-artist-pictures';
 import { tintHues } from '/@/shared/components/animations/tint-hues';
 import { LibraryItem } from '/@/shared/types/domain-types';
+
+const artistFacts = (artist: { artistId: string; imageUrl?: string; name: string }) => ({
+    imageId: artist.artistId || null,
+    lbImageUrl: artist.imageUrl,
+    name: artist.name,
+});
+
+/**
+ * The round cover of a row: the library's picture for an artist it holds, else a lb-bot or Deezer
+ * photo when one is known, else the tint. The circle is the same size whichever it is.
+ */
+const SimilarCover = ({
+    imageId,
+    lbImageUrl,
+    name,
+    owned,
+    tint,
+}: {
+    imageId: null | string;
+    lbImageUrl?: string;
+    name: string;
+    owned: boolean;
+    tint: [number, number];
+}) => {
+    const picture = useArtistPicture({ imageId, lbImageUrl, name, owned });
+    if (picture.imageId || picture.imageUrl) {
+        return (
+            <ItemImage
+                containerClassName={styles.artistCover}
+                id={picture.imageId}
+                itemType={LibraryItem.ALBUM_ARTIST}
+                src={picture.imageUrl}
+                type="table"
+            />
+        );
+    }
+    return (
+        <span
+            aria-hidden="true"
+            className={`${styles.artistCover} ${styles.artistTint}`}
+            style={{ '--tint-a': tint[0], '--tint-b': tint[1] } as CSSProperties}
+        />
+    );
+};
 
 /**
  * Similar artists from lb-bot (Call 12), as the side column's rows (board ArtistUnowned): a round
@@ -20,7 +65,7 @@ import { LibraryItem } from '/@/shared/types/domain-types';
  */
 export const SimilarArtistList = ({ mbid, name }: { mbid: string; name: string }) => {
     const { t } = useTranslation();
-    const { data } = useLbBotSimilarArtists({ limit: 8, mbid, name });
+    const { data } = useLbBotSimilarArtists({ images: true, limit: 8, mbid, name });
     // B-407: an artist lb-bot did not match is looked up in the library by name (B-313's rule).
     const artistLink = useOpenLbBotArtist();
     const rows = (data?.artists ?? []).filter((artist) =>
@@ -53,20 +98,11 @@ export const SimilarArtistList = ({ mbid, name }: { mbid: string; name: string }
                         }
                         to={artistLinkPath(artist.artistId, artist.mbid, artist.name)!}
                     >
-                        {artist.owned && artist.artistId ? (
-                            <ItemImage
-                                containerClassName={styles.artistCover}
-                                id={artist.artistId}
-                                itemType={LibraryItem.ALBUM_ARTIST}
-                                type="table"
-                            />
-                        ) : (
-                            <span
-                                aria-hidden="true"
-                                className={`${styles.artistCover} ${styles.artistTint}`}
-                                style={{ '--tint-a': a, '--tint-b': b } as CSSProperties}
-                            />
-                        )}
+                        <SimilarCover
+                            owned={artist.owned && !!artist.artistId}
+                            tint={[a, b]}
+                            {...artistFacts(artist)}
+                        />
                         <span className={styles.artistName}>{artist.name}</span>
                         <ReleasePill tone={artist.owned ? 'owned' : 'missing'}>
                             {t(

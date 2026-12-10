@@ -222,11 +222,6 @@ export const BrowseRow = ({ feed, showGenres, title }: BrowseRowProps) => {
                     content: (
                         <DiscoverTile
                             imageId={artist.owned ? artist.artistId : null}
-                            // Deezer's picture for an artist the library does
-                            // not have: there is no Navidrome id to draw one
-                            // from, and a chart of unnamed silhouettes is not a
-                            // chart anybody reads.
-                            imageUrl={artist.owned ? null : artist.imageUrl}
                             isBusy={switching || pendingArtist(artist)}
                             isRound
                             isUnowned={!artist.owned}
@@ -247,6 +242,15 @@ export const BrowseRow = ({ feed, showGenres, title }: BrowseRowProps) => {
                                         : null,
                                 )
                             }
+                            // Deezer's picture for an artist the library does
+                            // not have: there is no Navidrome id to draw one
+                            // from, and a chart of unnamed silhouettes is not a
+                            // chart anybody reads.
+                            photo={{
+                                lbImageUrl: artist.owned ? null : artist.imageUrl,
+                                name: artist.name,
+                                owned: artist.owned,
+                            }}
                             subtitle={artist.owned ? 'In your library' : 'Not in your library'}
                             title={artist.name}
                         />

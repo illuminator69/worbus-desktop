@@ -1,3 +1,5 @@
+import type { PictureHint } from '/@/renderer/features/photos/model/artist-picture';
+
 import clsx from 'clsx';
 import { MouseEvent, ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -6,6 +8,7 @@ import styles from './discover-row.module.css';
 
 import cardStyles from '/@/renderer/components/item-card/item-card.module.css';
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
+import { useArtistPicture } from '/@/renderer/features/photos/hooks/use-artist-pictures';
 import { Text } from '/@/shared/components/text/text';
 import { LibraryItem } from '/@/shared/types/domain-types';
 
@@ -78,6 +81,11 @@ interface DiscoverTileProps {
     onContextMenu?: (event: MouseEvent<HTMLElement>) => void;
     /** B-407: the subtitle link's tap, before it navigates (`preventDefault` to go elsewhere). */
     onSubtitleClick?: (event: MouseEvent) => void;
+    /**
+     * An artist tile's picture facts: with them the tile draws `imageId` (the Navidrome id) or a
+     * lb-bot / Deezer photo, whichever `useArtistPicture` picks. The cover keeps its box.
+     */
+    photo?: { lbImageUrl?: null | string; name: string; owned: boolean; pictureHint?: PictureHint };
     subtitle?: string;
     /**
      * Where the subtitle goes (an artist's page). The card is then a clickable box
@@ -103,10 +111,18 @@ export const DiscoverTile = ({
     onClick,
     onContextMenu,
     onSubtitleClick,
+    photo,
     subtitle,
     subtitleTo,
     title,
 }: DiscoverTileProps) => {
+    const picture = useArtistPicture({
+        imageId: imageId ?? null,
+        lbImageUrl: photo?.lbImageUrl,
+        name: photo?.name ?? '',
+        owned: photo?.owned ?? true,
+        pictureHint: photo?.pictureHint,
+    });
     const image = cover ?? (
         <ItemImage
             className={styles.image}
@@ -114,9 +130,9 @@ export const DiscoverTile = ({
                 [styles.round]: isRound,
                 [styles.unowned]: isUnowned,
             })}
-            id={imageId}
+            id={photo ? picture.imageId : imageId}
             itemType={itemType}
-            src={imageUrl}
+            src={photo ? picture.imageUrl : imageUrl}
             type="itemCard"
         />
     );

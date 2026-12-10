@@ -1518,6 +1518,8 @@ export interface LbBotSimilarArtist {
     /** lb-bot has walked their discography, so "what am I missing from them"
      *  is answerable without starting a scan first. Independent of `owned`: an
      *  artist can be in the library and never have been indexed. */
+    /** A Deezer picture, when the request asked for `images` and lb-bot found one. */
+    imageUrl?: string;
     indexed: boolean;
     mbid: string;
     name: string;

@@ -240,6 +240,9 @@ export type AlbumArtist = {
     mbz: null | string;
     missing: boolean | null;
     name: string;
+    /** Navidrome's own word on its picture: `real`, or `none` (it draws a placeholder). Absent for
+     *  servers that do not say (Jellyfin, plain Subsonic, an older cache): trust the server. */
+    pictureHint?: 'none' | 'real';
     playCount: null | number;
     ratedAt: null | string;
     similarArtists: null | RelatedArtist[];

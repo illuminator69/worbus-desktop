@@ -352,16 +352,10 @@ export const NavidromeController: InternalControllerEndpoint = {
 
         return {
             items: res.body.data.map((albumArtist) =>
-                // Navidrome native API will return only external URL small/medium/large
-                // image URL. Set large image to undefined to force `albumArtist` to use
-                // /rest/getCoverArt.view?id=ar-...
-                ndNormalize.albumArtist(
-                    {
-                        ...albumArtist,
-                        largeImageUrl: undefined,
-                    },
-                    apiClientProps.server,
-                ),
+                // The normaliser draws the picture from /rest/getCoverArt.view?id=ar-... and only
+                // reads the external small/medium/large URLs to learn whether Navidrome holds a
+                // real picture (`pictureHint`), so the record goes in whole.
+                ndNormalize.albumArtist(albumArtist, apiClientProps.server),
             ),
             startIndex: query.startIndex,
             totalRecordCount: Number(res.body.headers.get('x-total-count') || 0),
@@ -517,16 +511,10 @@ export const NavidromeController: InternalControllerEndpoint = {
 
         return {
             items: res.body.data.map((albumArtist) =>
-                // Navidrome native API will return only external URL small/medium/large
-                // image URL. Set large image to undefined to force `albumArtist` to use
-                // /rest/getCoverArt.view?id=ar-...
-                ndNormalize.albumArtist(
-                    {
-                        ...albumArtist,
-                        largeImageUrl: undefined,
-                    },
-                    apiClientProps.server,
-                ),
+                // The normaliser draws the picture from /rest/getCoverArt.view?id=ar-... and only
+                // reads the external small/medium/large URLs to learn whether Navidrome holds a
+                // real picture (`pictureHint`), so the record goes in whole.
+                ndNormalize.albumArtist(albumArtist, apiClientProps.server),
             ),
             startIndex: query.startIndex,
             totalRecordCount: Number(res.body.headers.get('x-total-count') || 0),

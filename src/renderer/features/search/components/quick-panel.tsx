@@ -4,12 +4,11 @@ import { useTranslation } from 'react-i18next';
 
 import styles from './quick-panel.module.css';
 
-import { ItemImage } from '/@/renderer/components/item-image/item-image';
+import { RowImage } from '/@/renderer/features/search/components/row-image';
 import { type PanelModel } from '/@/renderer/features/search/model/panel-rows';
 import { SEARCH_PANEL_ATTR } from '/@/renderer/features/search/model/search-focus';
 import { type Row } from '/@/renderer/features/search/model/search-model';
 import { Icon } from '/@/shared/components/icon/icon';
-import { LibraryItem } from '/@/shared/types/domain-types';
 
 export interface QuickPanelProps {
     anchor: HTMLElement | null;
@@ -25,15 +24,6 @@ export interface QuickPanelProps {
     /** The pinned "Search by sound" row (Task D5). */
     soundSlot?: ReactNode;
 }
-
-const itemTypeOf = (row: Row): LibraryItem =>
-    row.kind === 'artist'
-        ? LibraryItem.ALBUM_ARTIST
-        : row.kind === 'album'
-          ? LibraryItem.ALBUM
-          : row.kind === 'playlist'
-            ? LibraryItem.PLAYLIST
-            : LibraryItem.SONG;
 
 const formatDuration = (ms: number): string => {
     const total = Math.round(ms / 1000);
@@ -173,14 +163,7 @@ export const QuickPanel = (props: QuickPanelProps) => {
                                         className={styles.image}
                                         data-round={row.kind === 'artist'}
                                     >
-                                        <ItemImage
-                                            height={40}
-                                            id={row.imageId}
-                                            itemType={itemTypeOf(row)}
-                                            src={row.imageUrl}
-                                            type="table"
-                                            width={40}
-                                        />
+                                        <RowImage row={row} size={40} />
                                     </div>
                                     <div className={styles.text}>
                                         <span className={styles.title}>{row.title}</span>

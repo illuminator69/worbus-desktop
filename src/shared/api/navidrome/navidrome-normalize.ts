@@ -17,6 +17,7 @@ import {
     User,
 } from '/@/shared/types/domain-types';
 import { ServerListItem, ServerType } from '/@/shared/types/types';
+import { pictureHintOf } from '/@/shared/utils/artist-picture-hint';
 
 // const getImageUrl = (args: { url: null | string }) => {
 //     const { url } = args;
@@ -495,6 +496,7 @@ const normalizeAlbumArtist = (
         mbz: item.mbzArtistId || null,
         missing: item.missing || null,
         name: item.name,
+        pictureHint: pictureHintOf(item),
         playCount: item.playCount || 0,
         ratedAt: item.ratedAt || null,
         similarArtists:

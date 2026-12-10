@@ -57,7 +57,11 @@ export const useDiscoverStack = (limit = 20): { entries: StackEntry[]; loading: 
     );
 
     const { pending: seedPending, seed } = useDiscoverSeedArtist();
-    const similarQuery = useLbBotSimilarArtists({ mbid: seed?.mbid, name: seed?.name });
+    const similarQuery = useLbBotSimilarArtists({
+        images: true,
+        mbid: seed?.mbid,
+        name: seed?.name,
+    });
     const related = useLbBotRelatedArtists({ mbid: seed?.mbid, name: seed?.name });
     const similar = useMemo(
         () => [...(similarQuery.data?.artists ?? []), ...(related.data?.artists ?? [])],

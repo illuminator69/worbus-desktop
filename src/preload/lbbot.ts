@@ -346,6 +346,7 @@ const albumSimilar = (args: {
  *  `indexed` rather than being filtered out. Prefer `mbid`.
  *  Null when we could not ask. */
 const artistSimilar = (args: {
+    images?: boolean;
     limit?: number;
     mbid?: string;
     name?: string;
@@ -406,6 +407,14 @@ const listenBrainzChart = (range = 'week', limit = 20): Promise<LbBotListenBrain
 /** The albums the weekly playlists name that the library lacks (the primary user only). */
 const playlistsMissing = (): Promise<LbBotPlaylistsMissing | null> =>
     ipcRenderer.invoke('lbbot-playlists-missing');
+
+/** Deezer's picture for each artist name (at most 20), `""` meaning none was found. `partial`: the
+ *  lookup ran out of time and left names out, to be asked again. `ok: false` is an older hub or
+ *  lb-bot (or a failure): stop asking. */
+const artistPictures = (
+    names: string[],
+): Promise<{ ok: false } | { ok: true; partial: boolean; pictures: Record<string, string> }> =>
+    ipcRenderer.invoke('lbbot-artist-pictures', { names });
 
 /** Deezer as a third similarity source. Same answer shape as `artistSimilar`
  *  on purpose — it marks ownership identically, so the two rows share one
@@ -487,6 +496,7 @@ export const lbBot = {
     albumTracklist,
     allowMp3,
     artistLookup,
+    artistPictures,
     artistPopularity,
     artistRelated,
     artistSearch,

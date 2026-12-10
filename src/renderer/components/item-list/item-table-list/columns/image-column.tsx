@@ -3,11 +3,11 @@ import { useState } from 'react';
 
 import styles from './image-column.module.css';
 
-import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import {
     ItemTableListInnerColumn,
     TableColumnContainer,
 } from '/@/renderer/components/item-list/item-table-list/item-table-list-column';
+import { ArtistAwareImage } from '/@/renderer/features/photos/components/artist-photo';
 import { PlayButton } from '/@/renderer/features/shared/components/play-button';
 import {
     LONG_PRESS_PLAY_BEHAVIOR,
@@ -83,7 +83,20 @@ const ImageColumnBase = (props: ItemTableListInnerColumn) => {
                     onMouseEnter={() => setIsHovered(true)}
                     onMouseLeave={() => setIsHovered(false)}
                 >
-                    <ItemImage
+                    <ArtistAwareImage
+                        artist={
+                            item &&
+                            (item._itemType === LibraryItem.ALBUM_ARTIST ||
+                                item._itemType === LibraryItem.ARTIST) &&
+                            'name' in item
+                                ? {
+                                      name: item.name,
+                                      owned: true,
+                                      pictureHint: (item as { pictureHint?: 'none' | 'real' })
+                                          .pictureHint,
+                                  }
+                                : undefined
+                        }
                         blurHash={item?.blurHash}
                         containerClassName={clsx({
                             [styles.compactImageContainer]: props.size === 'compact',
