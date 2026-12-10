@@ -11,7 +11,9 @@ import { SoundRow } from '/@/renderer/features/search/components/sound-row';
 import { useSearchData } from '/@/renderer/features/search/hooks/use-search-data';
 import { pushRecent } from '/@/renderer/features/search/model/recent';
 import {
+    nothingWasAskedOutside,
     PAGE_CAPS,
+    pageHasNothingToDraw,
     type Row,
     type Scope,
     searchPhase,
@@ -161,9 +163,22 @@ export const SearchPage = () => {
                                 value={view}
                             />
                         </div>
-                        {phase === 'nothingAnywhere' ? (
+                        {data.library.state === 'failed' && (
                             <div className={styles.empty}>
-                                {t('naviConnect.search.pageNothing', { query: query.trim() })}
+                                {t('naviConnect.search.couldntLoadLibrary')}
+                            </div>
+                        )}
+                        {phase === 'nothingAnywhere' ||
+                        (data.library.state !== 'failed' && pageHasNothingToDraw(phase, groups)) ? (
+                            <div className={styles.empty}>
+                                {t(
+                                    phase !== 'nothingAnywhere'
+                                        ? 'naviConnect.search.pageNothingHere'
+                                        : nothingWasAskedOutside(data.outside)
+                                          ? 'naviConnect.search.pageNothing'
+                                          : 'naviConnect.search.pageNothingInLibrary',
+                                    { query: query.trim() },
+                                )}
                             </div>
                         ) : (
                             <>

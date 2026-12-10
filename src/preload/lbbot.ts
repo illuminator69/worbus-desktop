@@ -410,11 +410,12 @@ const playlistsMissing = (): Promise<LbBotPlaylistsMissing | null> =>
 
 /** Deezer's picture for each artist name (at most 20), `""` meaning none was found. `partial`: the
  *  lookup ran out of time and left names out, to be asked again. `ok: false` is an older hub or
- *  lb-bot (or a failure): stop asking. */
+ *  lb-bot (`status` 404): stop asking; any other `status` (0 = no answer) is a failure to retry later. */
 const artistPictures = (
     names: string[],
-): Promise<{ ok: false } | { ok: true; partial: boolean; pictures: Record<string, string> }> =>
-    ipcRenderer.invoke('lbbot-artist-pictures', { names });
+): Promise<
+    { ok: false; status: number } | { ok: true; partial: boolean; pictures: Record<string, string> }
+> => ipcRenderer.invoke('lbbot-artist-pictures', { names });
 
 /** Deezer as a third similarity source. Same answer shape as `artistSimilar`
  *  on purpose — it marks ownership identically, so the two rows share one

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { generatePath, useNavigate } from 'react-router';
 
 import styles from './stack-cards.module.css';
@@ -25,8 +26,6 @@ const rgidOf = (e: StackEntry): string => {
             return e.target.album.rgid;
         case 'release':
             return e.target.release.releaseGroupMbid;
-        case 'weekly':
-            return e.target.weekly.rgid;
         default:
             return '';
     }
@@ -50,24 +49,28 @@ export const StackSkeleton = ({ count = 10 }: { count?: number }) => (
  * artists, which only open.
  */
 export const StackCards = ({ entries }: { entries: StackEntry[] }) => {
+    const { t } = useTranslation();
     const navigate = useNavigate();
     const { isPending: pendingArtist, open: openArtist } = useOpenLbBotArtist();
     const { pending, resolve } = useResolveBrowseAlbum();
 
     const open = async (e: StackEntry) => {
-        const t = e.target;
-        if (t.kind === 'artist') {
+        const tgt = e.target;
+        if (tgt.kind === 'artist') {
             openArtist({
-                artistId: t.artist.artistId,
-                mbid: t.artist.mbid,
-                name: t.artist.name,
-                owned: t.artist.owned,
+                artistId: tgt.artist.artistId,
+                mbid: tgt.artist.mbid,
+                name: tgt.artist.name,
+                owned: tgt.artist.owned,
             });
-        } else if (t.kind === 'browse') {
-            const target = await resolve(t.album);
+        } else if (tgt.kind === 'browse') {
+            const target = await resolve(tgt.album);
             if (!target) {
                 toast.show({
-                    message: `Couldn't match "${t.album.title}" by ${t.album.artist} to a release.`,
+                    message: t('naviConnect.browse.couldntMatch', {
+                        artist: tgt.album.artist,
+                        title: tgt.album.title,
+                    }),
                 });
                 return;
             }
@@ -144,7 +147,11 @@ export const StackCards = ({ entries }: { entries: StackEntry[] }) => {
                                     {e.title}
                                 </Text>
                                 <Text className={styles.line} isMuted size="sm">
-                                    {e.isArtist ? 'Artist' : `Album · ${e.subtitle}`}
+                                    {e.isArtist
+                                        ? t('naviConnect.browse.stackArtist')
+                                        : t('naviConnect.browse.stackAlbum', {
+                                              artist: e.subtitle,
+                                          })}
                                 </Text>
                                 <Text className={styles.line} size="sm">
                                     {reasonLine(e.reason)}

@@ -10,6 +10,7 @@ import {
     weeklyMissingAlbums,
     weeklyMissingBecause,
     weeklyMissingPreScan,
+    weeklyRowItems,
 } from './listenbrainz-rows.ts';
 
 /**
@@ -24,19 +25,17 @@ const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8'
 test('every_catalogue_row_has_a_screen', () => {
     // The page is the stack now; the catalogue serves Home (a `case` per row) and the Browse hub's
     // previews (`BrowseRow feed=` / `FreshRow`). Both end in `default: null`, so a row neither
-    // draws is silently absent. `listenbrainz` has no screen since the page stopped being rows:
-    // it is listed here so that the next change to it is a deliberate one (BACKLOG line in the
-    // lane D report).
+    // draws is silently absent. `weekly-playlists` is the Discover page's own first row.
+    const discover = read('./routes/discover-route.tsx');
     const home = read('../home/routes/home-route.tsx');
     const hub = read('../browse/routes/browse-route.tsx');
-    const noScreenYet = ['listenbrainz'];
     for (const row of DISCOVER_ROWS) {
-        if (noScreenYet.includes(row.id)) continue;
         const onHome = home.includes(`case '${row.id}':`);
         const onHub =
             (row.id === 'charts' && hub.includes('feed="chart"')) ||
             (row.id === 'editorial' && hub.includes('feed="editorial"')) ||
-            (row.id === 'fresh' && hub.includes('<FreshRow'));
+            (row.id === 'fresh' && hub.includes('<FreshRow')) ||
+            (row.id === 'weekly-playlists' && discover.includes('<WeeklyPlaylistsRow'));
         assert.ok(onHome || onHub, `no screen for ${row.id}`);
     }
 });
@@ -53,12 +52,20 @@ test('the_page_is_the_stack_and_the_gone_rows_are_gone', () => {
 test('the_render_order_and_the_two_rows', () => {
     assert.deepEqual(
         DISCOVER_ROWS.map((row) => row.id),
-        ['mixes', 'fresh', 'similar-artists', 'charts', 'editorial', 'listenbrainz', 'rediscovery'],
+        [
+            'mixes',
+            'fresh',
+            'similar-artists',
+            'charts',
+            'editorial',
+            'weekly-playlists',
+            'rediscovery',
+        ],
     );
-    // The ListenBrainz chart is a source switch on the Charts page, the weekly playlists feed the
-    // stack, and Search by sound moved to search: none of the three is a row any more.
+    // The ListenBrainz chart is a source switch on the Charts page, the playlists and the albums
+    // from them are the one `weekly-playlists` row, and Search by sound moved to search.
     const ids = DISCOVER_ROWS.map((row) => row.id as string);
-    for (const gone of ['lb-charts', 'weekly-missing', 'mood']) {
+    for (const gone of ['lb-charts', 'weekly-missing', 'listenbrainz', 'mood']) {
         assert.ok(!ids.includes(gone), gone);
     }
 });
@@ -163,4 +170,40 @@ test('a_pre_scan_answer_is_stale', () => {
     // No answer is `staleUnlessAnswered`'s case, not this one.
     assert.equal(weeklyMissingPreScan(null), false);
     assert.equal(weeklyMissingPreScan(undefined), false);
+});
+
+test('playlistsAlwaysFirst', () => {
+    const playlists = [{ id: 'p1' }, { id: 'p2' }];
+    const albums = missing().albums;
+    const items = weeklyRowItems(playlists, albums);
+    assert.deepEqual(
+        items.map((i) => i.key),
+        ['playlist:p1', 'playlist:p2', 'album:rg-1'],
+    );
+    // Playlists stay first however the albums arrive, and a repeated playlist or album shows once.
+    const twice = weeklyRowItems([...playlists, { id: 'p1' }], [...albums, ...albums]);
+    assert.deepEqual(
+        twice.map((i) => i.kind),
+        ['playlist', 'playlist', 'album'],
+    );
+});
+
+test('emptyRendersNothing', () => {
+    assert.deepEqual(weeklyRowItems([], []), []);
+    // An album with nothing missing is not shown; playlists alone still make a row.
+    assert.deepEqual(weeklyRowItems([], [{ ...missing().albums[0], missingCount: 0 }]), []);
+    assert.equal(weeklyRowItems([{ id: 'p' }], []).length, 1);
+});
+
+test('albumsCarryGet', () => {
+    const [album] = weeklyRowItems([], missing().albums);
+    assert.equal(album.kind, 'album');
+    assert.equal(album.action, 'get');
+    assert.equal(album.badge, 'notInLibrary');
+    const [playlist] = weeklyRowItems([{ id: 'p' }], []);
+    assert.equal(playlist.action, 'open');
+    assert.equal(playlist.badge, null);
+    // No release group: keyed by the group, still listed.
+    const loose = weeklyRowItems([], [{ ...missing().albums[0], rgid: '' }]);
+    assert.equal(loose[0].key, 'album:g-1');
 });

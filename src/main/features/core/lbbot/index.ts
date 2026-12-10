@@ -2709,23 +2709,26 @@ ipcMain.handle('lbbot-deezer-genres', async (): Promise<LbBotDeezerGenres | null
 });
 
 // Deezer's picture for artists by exact name, for owned artists whose Navidrome entry has none.
-// Result-shaped and tolerant: an older hub or lb-bot (404, 502) is `ok: false`, which the renderer
-// reads as "unsupported" and stops asking. `""` for a name is "looked, none".
+// Result-shaped and tolerant: `ok: false` carries the HTTP status (0 = no answer). Only a 404 (an
+// older hub or lb-bot without the route) makes the renderer stop asking for the session; the rest
+// is retried after a backoff. `""` for a name is "looked, none".
 ipcMain.handle(
     'lbbot-artist-pictures',
     async (
         _event,
         args: { names: string[] },
     ): Promise<
-        { ok: false } | { ok: true; partial: boolean; pictures: Record<string, string> }
+        | { ok: false; status: number }
+        | { ok: true; partial: boolean; pictures: Record<string, string> }
     > => {
         const names = [...new Set((args.names ?? []).map((n) => String(n).trim()).filter(Boolean))];
-        if (names.length === 0 || names.length > 20) return { ok: false };
+        if (names.length === 0 || names.length > 20) return { ok: false, status: 400 };
         const result = await request('GET', '/lb/artist/pictures', {
             params: { names: names.join('\n') },
         });
-        if (!result.ok || !result.data || typeof result.data.pictures !== 'object') {
-            return { ok: false };
+        if (!result.ok) return { ok: false, status: result.status };
+        if (!result.data || typeof result.data.pictures !== 'object') {
+            return { ok: false, status: 502 };
         }
         const pictures: Record<string, string> = {};
         for (const [name, url] of Object.entries(result.data.pictures as Json)) {

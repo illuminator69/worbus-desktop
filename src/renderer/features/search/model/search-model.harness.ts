@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import type {
+    Group,
     Half,
     LibraryHalf,
     LibraryHits,
@@ -11,9 +13,11 @@ import type {
 } from './search-model.ts';
 
 import {
+    groupHidden,
     libraryPlaylistHits,
     outsideRows,
     PAGE_CAPS,
+    pageHasNothingToDraw,
     PANEL_CAPS,
     searchPhase,
     typeGroups,
@@ -308,4 +312,44 @@ test('panelCaps', () => {
         PANEL_CAPS,
     );
     assert.equal(g.find((x) => x.type === 'songs')?.owned.length, 6);
+});
+
+test('failedHalfKeepsItsGroupVisible', () => {
+    const failed: Group = {
+        outside: { state: 'failed' },
+        owned: [],
+        placeholders: 0,
+        type: 'artists',
+    };
+    const empty: Group = {
+        outside: { items: [], state: 'done' },
+        owned: [],
+        placeholders: 0,
+        type: 'artists',
+    };
+    const looking: Group = {
+        outside: { state: 'looking' },
+        owned: [],
+        placeholders: 3,
+        type: 'artists',
+    };
+    assert.equal(groupHidden(failed), false);
+    assert.equal(groupHidden(empty), true);
+    assert.equal(groupHidden(looking), false);
+});
+
+test('bothViewsUseTheSameHiddenRule', () => {
+    const src = readFileSync(new URL('../components/search-groups.tsx', import.meta.url), 'utf8');
+    assert.equal((src.match(/groupHidden\(g\)/g) ?? []).length, 2);
+});
+
+test('aScopeOrChipThatLeavesNothingSaysSo', () => {
+    const empty: Group = { outside: { state: 'idle' }, owned: [], placeholders: 0, type: 'songs' };
+    const full: Group = { ...empty, owned: [row('song', 1)] };
+    // "Not in library" with the Songs chip: no group at all, yet the phase is `results`.
+    assert.equal(pageHasNothingToDraw('results', []), true);
+    assert.equal(pageHasNothingToDraw('results', [empty]), true);
+    assert.equal(pageHasNothingToDraw('results', [empty, full]), false);
+    // Still typing: the library has not answered, so nothing is not yet the answer.
+    assert.equal(pageHasNothingToDraw('typing', []), false);
 });

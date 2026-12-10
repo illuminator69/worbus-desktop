@@ -10,6 +10,7 @@ import { createWithEqualityFn } from 'zustand/traditional';
 
 import packageJson from '../../../package.json';
 
+import { dropCommandPalette } from '/@/renderer/store/search-state-migration';
 import { migrateSidebarWidths } from '/@/renderer/store/sidebar-widths';
 import { AlbumListSort, SongListSort, SortOrder } from '/@/shared/types/domain-types';
 import { Platform } from '/@/shared/types/types';
@@ -245,7 +246,7 @@ export const useAppStore = createWithEqualityFn<AppSlice>()(
                     return {} as AppSlice;
                 }
 
-                const state = persistedState as AppSlice;
+                let state = persistedState as AppSlice;
                 if (version <= 4 && !state.sidebar.rightHeight) {
                     state.sidebar.rightHeight = '320px';
                 }
@@ -256,11 +257,7 @@ export const useAppStore = createWithEqualityFn<AppSlice>()(
 
                 if (version < 7) {
                     // The command palette is gone: its state goes, the search page's arrives.
-                    const old = state as unknown as Record<string, unknown>;
-                    delete old.commandPalette;
-                    delete old.commandPaletteSearchSectionsExpanded;
-                    state.recentSearches = [];
-                    state.searchView = 'rows';
+                    state = dropCommandPalette(state) as AppSlice;
                 }
 
                 return state;

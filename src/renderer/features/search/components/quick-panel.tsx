@@ -20,7 +20,6 @@ export interface QuickPanelProps {
     onRetry: (which: 'albums' | 'artists' | 'both') => void;
     query: string;
     /** True while the next query's rows are loading: a thin line runs at the top. */
-    refreshing: boolean;
     /** The pinned "Search by sound" row (Task D5). */
     soundSlot?: ReactNode;
 }
@@ -81,7 +80,6 @@ export const QuickPanel = (props: QuickPanelProps) => {
             ref={panelRef}
             style={{ left, maxHeight, top, width }}
         >
-            {props.refreshing && <div className={styles.refreshing} />}
             <div className={styles.list} ref={listRef}>
                 {body.map((item) => {
                     switch (item.kind) {
@@ -96,6 +94,12 @@ export const QuickPanel = (props: QuickPanelProps) => {
                                             {t('naviConnect.search.musicBrainz')}
                                         </span>
                                     )}
+                                </div>
+                            );
+                        case 'libraryFailed':
+                            return (
+                                <div className={styles.note} key={item.key}>
+                                    {t('naviConnect.search.couldntLoadLibrary')}
                                 </div>
                             );
                         case 'nothing':

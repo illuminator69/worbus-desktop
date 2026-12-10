@@ -99,7 +99,10 @@ export const SearchBox = () => {
     // A click anywhere outside the field and the panel closes the panel.
     useEffect(() => {
         const onDown = (e: MouseEvent) => {
-            if (!isInsideSearch(e.target as Element)) setOpen(false);
+            if (isInsideSearch(e.target as Element)) return;
+            setOpen(false);
+            // A close by click counts as the first Escape, so the next one clears the text.
+            escCount.current = 1;
         };
         document.addEventListener('mousedown', onDown);
         return () => document.removeEventListener('mousedown', onDown);
@@ -162,6 +165,13 @@ export const SearchBox = () => {
             openPage();
             return;
         }
+        // Tab leaves the field: the panel goes with it (it would otherwise stay open unfocused).
+        if (e.key === 'Tab') {
+            setOpen(false);
+            return;
+        }
+        // An IME's Enter or arrows belong to the composition.
+        if (e.nativeEvent.isComposing) return;
         if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter' && e.key !== 'Escape')
             return;
         if (e.key === 'Enter' && trimmed === '') return;
@@ -171,7 +181,9 @@ export const SearchBox = () => {
             e.key as PanelKey,
             visible ? escCount.current : 1,
         );
-        if (e.key !== 'Escape' || trimmed !== '') e.preventDefault();
+        // Arrows only belong to the panel while it is drawn; otherwise the caret moves as usual.
+        const arrow = e.key === 'ArrowDown' || e.key === 'ArrowUp';
+        if (arrow ? visible : e.key !== 'Escape' || trimmed !== '') e.preventDefault();
         setHighlighted(result.highlighted);
         switch (result.action) {
             case 'clear':
@@ -265,7 +277,6 @@ export const SearchBox = () => {
                         if (which !== 'artists') data.retryAlbums();
                     }}
                     query={value}
-                    refreshing={false}
                     soundSlot={
                         soundShown ? (
                             <SoundRow

@@ -54,3 +54,23 @@ export const feedTiles = <T extends FeedAlbum>(albums: T[], kind: FeedKind): Fee
 /** ListenBrainz's chart: albums only, ranked by the order lb-bot sent (most played first). */
 export const lbChartTiles = <T extends FeedAlbum>(chart: { albums: T[] }): FeedTile<T>[] =>
     build(chart.albums, true);
+
+export type FeedState = 'empty' | 'failed' | 'loading' | 'tiles';
+
+/**
+ * What a Charts or Editors' picks page draws. lb-bot's readers are fail-soft and answer `null` when
+ * the hub or lb-bot did not, so `null` (or a thrown query) is a failure to retry, and only an
+ * answered feed with no albums is empty.
+ */
+export const feedState = (q: {
+    data: null | undefined | { albums: unknown[] };
+    isError: boolean;
+    isLoading: boolean;
+    isPlaceholderData: boolean;
+    tiles: number;
+}): FeedState => {
+    if (q.isLoading) return 'loading';
+    if (q.data === null || q.isError) return 'failed';
+    if (q.tiles === 0 && !q.isPlaceholderData) return 'empty';
+    return 'tiles';
+};

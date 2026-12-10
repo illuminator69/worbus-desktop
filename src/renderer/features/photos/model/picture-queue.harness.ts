@@ -24,6 +24,8 @@ const rig = (answer: (names: string[]) => PictureAnswer | Promise<PictureAnswer>
     let clock = 1_000_000;
     const calls: string[][] = [];
     let flush: (() => void) | null = null;
+    const delays: (number | undefined)[] = [];
+    let dueAt = 0;
     let open = 0;
     let peak = 0;
     const queue = createPictureQueue({
@@ -39,7 +41,9 @@ const rig = (answer: (names: string[]) => PictureAnswer | Promise<PictureAnswer>
         },
         getCache: () => cache,
         now: () => clock,
-        schedule: (fn) => {
+        schedule: (fn, delayMs) => {
+            delays.push(delayMs);
+            dueAt = clock + (delayMs ?? 0);
             flush = fn;
         },
         setEntries: (entries, at) => {
@@ -47,7 +51,7 @@ const rig = (answer: (names: string[]) => PictureAnswer | Promise<PictureAnswer>
         },
     });
     const run = async () => {
-        while (flush) {
+        while (flush && dueAt <= clock) {
             const f = flush;
             flush = null;
             f();
@@ -60,6 +64,7 @@ const rig = (answer: (names: string[]) => PictureAnswer | Promise<PictureAnswer>
         },
         cache: () => cache,
         calls,
+        delays,
         peak: () => peak,
         queue,
         reset: () => {
@@ -84,7 +89,8 @@ test('batchesOfTwentyTwoInFlight', async () => {
         t.calls.map((c) => c.length),
         [20, 20, 5],
     );
-    assert.ok(t.peak() <= IN_FLIGHT);
+    assert.ok(t.peak() <= 2);
+    assert.equal(IN_FLIGHT, 2);
     assert.equal(BATCH, 20);
 });
 
@@ -132,7 +138,7 @@ test('partialAnswerAsksAgainForTheRest', async () => {
 });
 
 test('oldHubStopsTheAsking', async () => {
-    const t = rig(() => ({ ok: false }));
+    const t = rig(() => ({ ok: false, status: 404 }));
     t.queue.want('A');
     await t.run();
     t.queue.want('B');
@@ -162,4 +168,58 @@ test('cacheIsPrunedByAgeAndSize', () => {
     const pruned = prunedCache(big, now);
     assert.equal(Object.keys(pruned).length, CACHE_MAX);
     assert.ok('n0' in pruned && !(`n${CACHE_MAX + 5}` in pruned));
+});
+
+test('aTransientFailureBacksOffAndAsksAgain', async () => {
+    const t = rig(() => ({ ok: false, status: 503 }));
+    t.queue.want('A');
+    await t.run();
+    assert.equal(t.calls.length, 1);
+    assert.equal(t.queue.isUnsupported(), false);
+    assert.equal(t.delays.at(-1), 30_000);
+    // Not before the backoff has passed.
+    t.queue.want('B');
+    await t.run();
+    assert.equal(t.calls.length, 1);
+    t.advance(30_000);
+    await t.run();
+    assert.equal(t.calls.length, 2);
+    assert.deepEqual(t.calls[1], ['A', 'B']);
+    assert.equal(t.delays.at(-1), 60_000);
+});
+
+test('theBackoffDoublesToTenMinutesAndResetsOnSuccess', async () => {
+    let fail = true;
+    const t = rig((ns) => (fail ? { ok: false, status: 0 } : ok(ns)));
+    t.queue.want('A');
+    const seen: (number | undefined)[] = [];
+    for (let i = 0; i < 7; i++) {
+        await t.run();
+        seen.push(t.delays.at(-1));
+        t.advance(10 * 60_000);
+    }
+    assert.deepEqual(seen, [30_000, 60_000, 120_000, 240_000, 480_000, 600_000, 600_000]);
+    fail = false;
+    await t.run();
+    assert.equal(t.cache().A.url, 'https://d/A');
+    fail = true;
+    t.queue.want('Z');
+    await t.run();
+    assert.equal(t.delays.at(-1), 30_000);
+});
+
+test('aNameWantedByTwoSurfacesStaysUntilBothLeave', async () => {
+    const t = rig(ok);
+    t.queue.want('A');
+    t.queue.want('A');
+    t.queue.unwant('A');
+    await t.run();
+    assert.deepEqual(t.calls[0], ['A']);
+    const u = rig(ok);
+    u.queue.want('B');
+    u.queue.want('B');
+    u.queue.unwant('B');
+    u.queue.unwant('B');
+    await u.run();
+    assert.equal(u.calls.length, 0);
 });

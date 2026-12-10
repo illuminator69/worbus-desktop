@@ -60,3 +60,27 @@ test('the_old_palette_key_is_gone', () => {
     assert.equal(en.page.appMenu.commandPalette, undefined);
     assert.equal(typeof en.page.appMenu.search, 'string');
 });
+
+test('the_browse_sentences_and_the_because_lines_carry_no_dash', () => {
+    const en = JSON.parse(read('../../../../i18n/locales/en.json'));
+    for (const [key, value] of Object.entries(en.naviConnect.browse)) {
+        assert.ok(!String(value).includes('—'), `naviConnect.browse.${key} has an em dash`);
+    }
+    // The lines the hub's previews draw under a row come from the row components, not from i18n.
+    for (const file of [
+        '../../discover/components/browse-row.tsx',
+        '../../discover/components/discover-tile.tsx',
+    ]) {
+        const src = read(file);
+        for (const m of src.matchAll(/^\s+(?:chart|editorial): (['"`].*)$/gm))
+            assert.ok(!m[1].includes('—'), `${file}: ${m[1]}`);
+    }
+});
+
+test('the_new_strings_are_in_english', () => {
+    const en = JSON.parse(read('../../../../i18n/locales/en.json'));
+    for (const key of ['couldntMatch', 'stackArtist', 'stackAlbum', 'feedFailed', 'feedEmptyGenre'])
+        assert.equal(typeof en.naviConnect.browse[key], 'string', `naviConnect.browse.${key}`);
+    for (const key of ['couldntLoadLibrary', 'pageNothingInLibrary', 'pageNothingHere'])
+        assert.equal(typeof en.naviConnect.search[key], 'string', `naviConnect.search.${key}`);
+});

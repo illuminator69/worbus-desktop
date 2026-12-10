@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { feedTiles, lbChartTiles } from './feed.ts';
+import { feedState, feedTiles, lbChartTiles } from './feed.ts';
 
 /**
  * The tiles of a Charts or Editors' picks page (Task D7).
@@ -69,4 +69,21 @@ test('badgeFromReleaseOwned', () => {
         tiles.map((t) => t.badge),
         ['inLibrary', 'notInLibrary'],
     );
+});
+
+test('failedFetchIsNotAnEmptyFeed', () => {
+    const base = { isError: false, isLoading: false, isPlaceholderData: false, tiles: 0 };
+    // lb-bot's fail-soft readers answer null when the hub or lb-bot did not.
+    assert.equal(feedState({ ...base, data: null }), 'failed');
+    assert.equal(feedState({ ...base, data: undefined, isError: true }), 'failed');
+    assert.equal(feedState({ ...base, data: { albums: [] } }), 'empty');
+    assert.equal(feedState({ ...base, data: { albums: [] }, tiles: 0 }), 'empty');
+    assert.equal(feedState({ ...base, data: { albums: [{}] }, tiles: 3 }), 'tiles');
+    assert.equal(feedState({ ...base, data: undefined, isLoading: true }), 'loading');
+    // The previous genre's tiles stay (dimmed) while the next one loads.
+    assert.equal(
+        feedState({ ...base, data: { albums: [{}] }, isPlaceholderData: true, tiles: 3 }),
+        'tiles',
+    );
+    assert.equal(feedState({ ...base, data: { albums: [] }, isPlaceholderData: true }), 'tiles');
 });

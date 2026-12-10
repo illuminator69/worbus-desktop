@@ -25,16 +25,6 @@
     }
 }
 
-.refreshing {
-    position: absolute;
-    top: 0;
-    right: 0;
-    left: 0;
-    height: 2px;
-    background: var(--theme-colors-primary-filled);
-    opacity: 0.8;
-}
-
 .list {
     flex: 1 1 auto;
     min-height: 0;

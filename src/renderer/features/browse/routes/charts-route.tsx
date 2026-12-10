@@ -3,10 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
 import { BrowseTiles } from '/@/renderer/features/browse/components/browse-tiles';
-import { FeedGrid } from '/@/renderer/features/browse/components/feed-grid';
+import { FeedFailed, FeedGrid } from '/@/renderer/features/browse/components/feed-grid';
 import { GenreChips } from '/@/renderer/features/browse/components/genre-chips';
 import { useBrowseCaps } from '/@/renderer/features/browse/hooks/use-browse-caps';
-import { feedTiles, lbChartTiles } from '/@/renderer/features/browse/model/feed';
+import { feedState, feedTiles, lbChartTiles } from '/@/renderer/features/browse/model/feed';
 import { useDiscoverGenre } from '/@/renderer/features/discover/discover-genre.store';
 import {
     useLbBotDeezerChart,
@@ -38,8 +38,15 @@ const ChartsRoute = () => {
     const tiles = isLb
         ? lbChartTiles({ albums: lb.data?.albums ?? [] })
         : feedTiles(deezer.data?.albums ?? [], 'chart');
-    const loading = isLb ? lb.isLoading : deezer.isLoading;
+    const active = isLb ? lb : deezer;
     const stale = !isLb && deezer.isPlaceholderData;
+    const state = feedState({
+        data: active.data,
+        isError: active.isError,
+        isLoading: active.isLoading,
+        isPlaceholderData: stale,
+        tiles: tiles.length,
+    });
     const preparing = isLb && lb.data?.ready === false;
 
     const pick = (next: Source) =>
@@ -86,12 +93,20 @@ const ChartsRoute = () => {
                     ? t('naviConnect.browse.chartsListenBrainzLine')
                     : t('naviConnect.browse.chartsDeezerLine')}
             </Text>
-            {loading ? (
+            {state === 'loading' ? (
                 <Spinner container />
+            ) : state === 'failed' ? (
+                <FeedFailed onRetry={() => void active.refetch()} />
             ) : preparing ? (
                 <Text isMuted>{t('naviConnect.browse.chartsPreparing')}</Text>
-            ) : tiles.length === 0 && !stale ? (
-                <Text isMuted>{t('naviConnect.browse.chartsEmpty')}</Text>
+            ) : state === 'empty' ? (
+                <Text isMuted>
+                    {t(
+                        isLb
+                            ? 'naviConnect.browse.chartsEmpty'
+                            : 'naviConnect.browse.feedEmptyGenre',
+                    )}
+                </Text>
             ) : (
                 <FeedGrid dimmed={stale} tiles={tiles} />
             )}

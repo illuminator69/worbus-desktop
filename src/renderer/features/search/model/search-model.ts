@@ -111,6 +111,11 @@ export interface Group {
     placeholders: number;
     type: GroupType;
 }
+/** A group with nothing to draw: no rows, no reserved slots and no failed half to say so. */
+export const groupHidden = (g: Group): boolean =>
+    g.owned.length === 0 &&
+    (g.outside.state === 'done' ? g.outside.items.length === 0 : g.outside.state !== 'failed') &&
+    g.placeholders === 0;
 export type GroupType = 'albums' | 'artists' | 'playlists' | 'songs';
 export interface LibraryIdentity {
     albumRgids: Set<string>;
@@ -256,6 +261,14 @@ export const searchPhase = (library: LibraryHalf, outside: OutsideHalves): Searc
     }
     return outsideItems > 0 ? 'nothingInLibrary' : 'nothingAnywhere';
 };
+
+/** Whether MusicBrainz was asked at all: a short query, or no lb-bot, leaves both outside halves idle. */
+export const nothingWasAskedOutside = (outside: OutsideHalves): boolean =>
+    outside.artists.state !== 'idle' || outside.albums.state !== 'idle';
+
+/** The page has typed text, the library answered, and no group (after scope and chip) has anything to show. */
+export const pageHasNothingToDraw = (phase: SearchPhase, groups: Group[]): boolean =>
+    phase !== 'typing' && groups.every(groupHidden);
 
 export const libraryPlaylistHits = (
     playlists: { id: string; name: string }[],

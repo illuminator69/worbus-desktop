@@ -15,11 +15,11 @@ const lbBot = isElectron() ? window.api.lbBot : null;
 /** One queue for the app: batches are made across every surface that is on screen at once. */
 const queue = createPictureQueue({
     fetch: (names) =>
-        lbBot ? lbBot.artistPictures(names) : Promise.resolve({ ok: false as const }),
+        lbBot ? lbBot.artistPictures(names) : Promise.resolve({ ok: false as const, status: 404 }),
     getCache: () => usePictureCache.getState().entries,
     now: () => Date.now(),
-    schedule: (fn) => {
-        setTimeout(fn, 150);
+    schedule: (fn, delayMs) => {
+        setTimeout(fn, delayMs ?? 150);
     },
     setEntries: (entries, at) => usePictureCache.getState().set(entries, at),
 });

@@ -9,7 +9,7 @@ import { AcquireButton } from '/@/renderer/features/lbbot/components/acquire-but
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { RowImage } from '/@/renderer/features/search/components/row-image';
 import { type SearchData } from '/@/renderer/features/search/hooks/use-search-data';
-import { type Group, type Row } from '/@/renderer/features/search/model/search-model';
+import { type Group, groupHidden, type Row } from '/@/renderer/features/search/model/search-model';
 import { ForkCardGrid } from '/@/renderer/features/shared/components/fork-card-grid';
 import { useLibraryContextMenu } from '/@/renderer/features/shared/hooks/use-library-context-menu';
 import { useSetFavorite } from '/@/renderer/features/shared/hooks/use-set-favorite';
@@ -142,14 +142,7 @@ const SearchRows = ({ data, groups, pathFor }: Omit<Props, 'view'>) => {
         <>
             {groups.map((g) => {
                 const outsideItems = g.outside.state === 'done' ? g.outside.items : [];
-                if (
-                    g.owned.length === 0 &&
-                    outsideItems.length === 0 &&
-                    g.placeholders === 0 &&
-                    g.outside.state !== 'failed'
-                ) {
-                    return null;
-                }
+                if (groupHidden(g)) return null;
                 return (
                     <section className={styles.group} key={g.type}>
                         <GroupHeader group={g} />
@@ -254,7 +247,7 @@ const SearchCards = ({ data, groups, pathFor }: Omit<Props, 'view'>) => {
         <>
             {groups.map((g) => {
                 const outsideItems = g.outside.state === 'done' ? g.outside.items : [];
-                if (g.owned.length + outsideItems.length === 0 && g.placeholders === 0) return null;
+                if (groupHidden(g)) return null;
                 return (
                     <section className={styles.group} key={g.type}>
                         <GroupHeader group={g} />
@@ -267,7 +260,11 @@ const SearchCards = ({ data, groups, pathFor }: Omit<Props, 'view'>) => {
                         </ForkCardGrid>
                         {g.outside.state === 'failed' && (
                             <div className={styles.note}>
-                                {t('naviConnect.search.couldntReach')}
+                                {t(
+                                    g.type === 'albums'
+                                        ? 'naviConnect.search.couldntLoadAlbums'
+                                        : 'naviConnect.search.couldntLoadArtists',
+                                )}
                                 <button
                                     className={styles.linkButton}
                                     onClick={

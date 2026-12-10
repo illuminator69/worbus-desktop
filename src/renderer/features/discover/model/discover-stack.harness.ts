@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { discoverStack, reasonLine } from './discover-stack.ts';
 
 /**
  * Discover's stack of music the library does not hold (Task D8), a port of Worbus for Android's
- * `DiscoverStackTest` with a fifth source, the weekly playlists.
+ * `DiscoverStackTest`: four sources. The weekly playlists' albums are their own row (`weeklyRowItems`).
  *
  *     node --test src/renderer/features/discover/model/discover-stack.harness.ts
  */
@@ -33,15 +34,6 @@ const album = (id: string, owned = false, over: Record<string, unknown> = {}) =>
     title: `Album ${id}`,
     ...over,
 });
-const weekly = (id: string, over: Record<string, unknown> = {}) => ({
-    album: `Weekly ${id}`,
-    artist: `Artist ${id}`,
-    coverUrl: '',
-    groupId: `g-${id}`,
-    missingCount: 4,
-    rgid: `rg-${id}`,
-    ...over,
-});
 const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
 const full = {
@@ -51,7 +43,6 @@ const full = {
     picks: range(5).map((i) => album(`e${i}`)),
     similar: range(5).map((i) => similar(`s${i}`)),
     similarSeed: 'Wolf Alice',
-    weekly: range(5).map((i) => weekly(`w${i}`)),
 };
 const keys = (src: Parameters<typeof discoverStack>[0], limit?: number) =>
     discoverStack(src, limit).map((e) => e.key);
@@ -62,12 +53,10 @@ test('dealtRoundRobinWithEachSourcesCap', () => {
         'similar:mb-s1',
         'chart:rg-c1',
         'picked:rg-e1',
-        'weekly:rg-w1',
         'fresh:rg-f2',
         'similar:mb-s2',
         'chart:rg-c2',
         'picked:rg-e2',
-        'weekly:rg-w2',
         'fresh:rg-f3',
         'similar:mb-s3',
     ]);
@@ -79,7 +68,6 @@ test('everyRowSaysWhy', () => {
     assert.deepEqual(stack[1].reason, { kind: 'similar', seed: 'Wolf Alice' });
     assert.deepEqual(stack[2].reason, { genre: '', kind: 'chart', rank: 1 });
     assert.deepEqual(stack[3].reason, { kind: 'picked' });
-    assert.deepEqual(stack[4].reason, { kind: 'weekly' });
     for (const e of stack) assert.ok(reasonLine(e.reason).length > 0);
 });
 
@@ -95,13 +83,12 @@ test('ownedItemsNeverAppear', () => {
         picks: [album('e-owned', true)],
         similar: [similar('have', true), similar('new')],
         similarSeed: 'Seed',
-        weekly: [weekly('none', { missingCount: 0 })],
     };
     assert.deepEqual(keys(src), ['fresh:rg-ok', 'similar:mb-new', 'chart:rg-c-new']);
 });
 
 test('anEmptySourceLeavesNoHole', () => {
-    const src = { ...full, chart: [], fresh: [], weekly: [] };
+    const src = { ...full, chart: [], fresh: [] };
     assert.deepEqual(keys(src), [
         'similar:mb-s1',
         'picked:rg-e1',
@@ -117,7 +104,6 @@ test('anEmptySourceLeavesNoHole', () => {
             picks: [],
             similar: [],
             similarSeed: '',
-            weekly: [],
         }),
         [],
     );
@@ -126,19 +112,30 @@ test('anEmptySourceLeavesNoHole', () => {
 test('noSeedNoSimilarRows', () => {
     const stack = discoverStack({ ...full, similarSeed: '' });
     assert.ok(stack.every((e) => e.reason.kind !== 'similar'));
-    assert.equal(stack.length, 3 + 2 + 2 + 2);
+    assert.equal(stack.length, 3 + 2 + 2);
 });
 
 test('theLimitHolds', () => {
     assert.equal(discoverStack(full, 4).length, 4);
-    assert.equal(discoverStack(full).length, 12);
+    assert.equal(discoverStack(full).length, 10);
 });
 
-test('weeklyJoinsTheDeal', () => {
-    const only = { ...full, chart: [], fresh: [], picks: [], similar: [] };
-    assert.deepEqual(keys(only), ['weekly:rg-w1', 'weekly:rg-w2']);
-    // No rgid: keyed by the group.
-    assert.deepEqual(keys({ ...only, weekly: [weekly('x', { rgid: '' })] }), ['weekly:g-x']);
+test('weeklyAlbumsAreNotInTheStack', () => {
+    // The weekly playlists' albums moved to their own row at the top of the page; a source that is
+    // still handed in is ignored, and no entry says "weekly".
+    const withWeekly = {
+        ...full,
+        weekly: [
+            { album: 'W', artist: 'A', coverUrl: '', groupId: 'g', missingCount: 4, rgid: 'rg-w' },
+        ],
+    } as Parameters<typeof discoverStack>[0];
+    const stack = discoverStack(withWeekly);
+    assert.ok(
+        stack.every((e) => !e.key.startsWith('weekly:') && e.reason.kind !== ('weekly' as never)),
+    );
+    assert.deepEqual(keys(withWeekly), keys(full));
+    const src = readFileSync(new URL('./discover-stack.ts', import.meta.url), 'utf8');
+    assert.doesNotMatch(src, /weekly playlist/i);
 });
 
 test('chartReasonCarriesRank', () => {
@@ -158,7 +155,7 @@ test('chartReasonCarriesRank', () => {
 
 test('chartKeysFallBackToTitleAndArtist', () => {
     const chart = [album('n', false, { rgid: '' })];
-    assert.deepEqual(keys({ ...full, chart, fresh: [], picks: [], similar: [], weekly: [] }), [
+    assert.deepEqual(keys({ ...full, chart, fresh: [], picks: [], similar: [] }), [
         'chart:Album n\u0000Artist n',
     ]);
 });
@@ -176,5 +173,4 @@ test('theReasonLines', () => {
     assert.equal(reasonLine({ genre: 'Rock', kind: 'chart', rank: 3 }), 'On the chart · Rock #3');
     assert.equal(reasonLine({ genre: '', kind: 'chart', rank: 3 }), 'On the chart · #3');
     assert.equal(reasonLine({ kind: 'picked' }), "Picked by Deezer's editors");
-    assert.equal(reasonLine({ kind: 'weekly' }), 'In your weekly playlist');
 });

@@ -66,7 +66,7 @@ const PreviewRows = ({ tile }: { tile: Tile }) => {
         case 'charts':
             return (
                 <div>
-                    <BrowseRow feed="chart" title={t('naviConnect.browse.charts')} />
+                    <BrowseRow feed="chart" preview title={t('naviConnect.browse.charts')} />
                     {seeAll}
                 </div>
             );
@@ -75,7 +75,7 @@ const PreviewRows = ({ tile }: { tile: Tile }) => {
         case 'fresh':
             return (
                 <div>
-                    <FreshRow title={t('naviConnect.browse.fresh')} />
+                    <FreshRow preview title={t('naviConnect.browse.fresh')} />
                     {seeAll}
                 </div>
             );
@@ -89,7 +89,7 @@ const PreviewRows = ({ tile }: { tile: Tile }) => {
         case 'picks':
             return (
                 <div>
-                    <BrowseRow feed="editorial" title={t('naviConnect.browse.picks')} />
+                    <BrowseRow feed="editorial" preview title={t('naviConnect.browse.picks')} />
                     {seeAll}
                 </div>
             );

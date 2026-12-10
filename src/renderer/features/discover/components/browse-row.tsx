@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { generatePath, useNavigate } from 'react-router';
 
 import { useDiscoverGenre, useSetDiscoverGenre } from '../discover-genre.store';
@@ -67,16 +68,24 @@ interface BrowseRowProps {
      * which of the pair is actually visible — either can be hidden on its own
      * capability.
      */
+    /**
+     * The Browse hub's preview: the first `PREVIEW_TILES` albums only (no artists), a rank on a chart,
+     * and no "See all" of its own, because the hub draws one under the row.
+     */
+    preview?: boolean;
     showGenres?: boolean;
     title: string;
 }
 
+export const PREVIEW_TILES = 6;
+
 const BECAUSE: Record<BrowseRowProps['feed'], string> = {
-    chart: 'What is charting on Deezer right now — popularity, not a recommendation',
+    chart: 'What is charting on Deezer right now: popularity, not a recommendation',
     editorial: "Deezer's own editorial picks, marked against what your library already holds",
 };
 
-export const BrowseRow = ({ feed, showGenres, title }: BrowseRowProps) => {
+export const BrowseRow = ({ feed, preview = false, showGenres, title }: BrowseRowProps) => {
+    const { t } = useTranslation();
     const navigate = useNavigate();
     const openMenu = useLibraryContextMenu();
     // B-407: an artist lb-bot did not match is looked up in the library by name (B-313's rule).
@@ -122,7 +131,10 @@ export const BrowseRow = ({ feed, showGenres, title }: BrowseRowProps) => {
                 // Opening the wrong album reads as the feature being broken;
                 // this reads as the near miss it is.
                 toast.show({
-                    message: `Couldn't match "${album.title}" by ${album.artist} to a release.`,
+                    message: t('naviConnect.browse.couldntMatch', {
+                        artist: album.artist,
+                        title: album.title,
+                    }),
                 });
                 return;
             }
@@ -137,7 +149,7 @@ export const BrowseRow = ({ feed, showGenres, title }: BrowseRowProps) => {
                       }),
             );
         },
-        [navigate, resolve],
+        [navigate, resolve, t],
     );
 
     /**
@@ -165,7 +177,8 @@ export const BrowseRow = ({ feed, showGenres, title }: BrowseRowProps) => {
     );
 
     const cards = useMemo(() => {
-        const albums = (data?.albums ?? []).map((album) => ({
+        const shown = preview ? (data?.albums ?? []).slice(0, PREVIEW_TILES) : (data?.albums ?? []);
+        const albums = shown.map((album, index) => ({
             content: (
                 <DiscoverTile
                     action={
@@ -189,6 +202,12 @@ export const BrowseRow = ({ feed, showGenres, title }: BrowseRowProps) => {
                             />
                         )
                     }
+                    badge={
+                        preview && feed === 'chart' ? (
+                            <span className={styles.rankBadge}>{index + 1}</span>
+                        ) : undefined
+                    }
+                    badgePlacement="top-start"
                     imageUrl={album.coverUrl}
                     // The row the search is running for, so the tile it was
                     // started from is the one that looks busy.
@@ -215,7 +234,7 @@ export const BrowseRow = ({ feed, showGenres, title }: BrowseRowProps) => {
         // one feed would double a screen that is already eight rows long, and
         // the artists Deezer returns for a chart are a restatement of the albums
         // above them often enough that a separate heading would over-promise.
-        const artists = (data?.artists ?? [])
+        const artists = (preview ? [] : (data?.artists ?? []))
             .filter((artist) => artistLinkPath(artist.artistId, artist.mbid))
             .map((artist) => {
                 return {
@@ -260,7 +279,18 @@ export const BrowseRow = ({ feed, showGenres, title }: BrowseRowProps) => {
             });
 
         return [...albums, ...artists];
-    }, [data, navigate, openAlbum, openArtist, openMenu, pending, pendingArtist, switching]);
+    }, [
+        data,
+        feed,
+        navigate,
+        openAlbum,
+        openArtist,
+        openMenu,
+        pending,
+        pendingArtist,
+        preview,
+        switching,
+    ]);
 
     // A genre the feed answered nothing for. The row would normally render
     // nothing at all, but the chips are the only way back to one that works —

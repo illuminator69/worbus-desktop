@@ -1,6 +1,6 @@
 import type { Half, LibraryHalf, OutsideHalves, Row } from './search-model.ts';
 
-import { searchPhase } from './search-model.ts';
+import { nothingWasAskedOutside, searchPhase } from './search-model.ts';
 
 /**
  * The quick panel as a flat list: what to draw, in order, and which of it the keyboard can reach.
@@ -10,6 +10,7 @@ import { searchPhase } from './search-model.ts';
 
 export type PanelItem =
     | { key: 'footer'; kind: 'footer'; selectable: true }
+    | { key: 'libraryFailed'; kind: 'libraryFailed'; selectable: false }
     | { key: 'nothing'; kind: 'nothing'; selectable: false }
     | { key: 'nothingInLibrary'; kind: 'nothingInLibrary'; selectable: false }
     | { key: 'sound'; kind: 'sound'; selectable: true }
@@ -38,11 +39,19 @@ export const buildPanelModel = (
     const items: PanelItem[] = [];
 
     if (phase === 'nothingAnywhere') {
-        items.push({ key: 'nothing', kind: 'nothing', selectable: false });
+        // The line names what was asked: MusicBrainz only when it was.
+        items.push(
+            nothingWasAskedOutside(outside)
+                ? { key: 'nothing', kind: 'nothing', selectable: false }
+                : { key: 'nothingInLibrary', kind: 'nothingInLibrary', selectable: false },
+        );
         items.push({ key: 'footer', kind: 'footer', selectable: true });
         return { items, visible: true };
     }
 
+    if (library.state === 'failed') {
+        items.push({ key: 'libraryFailed', kind: 'libraryFailed', selectable: false });
+    }
     if (library.state === 'done') {
         const l = library.items;
         const rows = [...l.artists, ...l.albums, ...l.songs, ...l.playlists];

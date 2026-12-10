@@ -3095,10 +3095,9 @@ export const useSettingsStore = createWithEqualityFn<SettingsSlice>()(
                 // Search/Browse round: the default Home leaves Fresh and Similar artists to Browse; a
                 // customised order is kept and keeps drawing them (home-items-migration.ts). Settings
                 // import runs this too.
-                if (version < 43 && state.general) {
+                if (version < 43 && state.general?.homeItems) {
                     state.general.homeItems = removeBrowseRows(
-                        state.general.homeItems?.map((row) => ({ ...row, id: String(row.id) })) ??
-                            [],
+                        state.general.homeItems.map((row) => ({ ...row, id: String(row.id) })),
                     ) as typeof state.general.homeItems;
                 }
 

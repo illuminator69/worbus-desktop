@@ -136,7 +136,7 @@ const SURFACES = [
 test('everyTouchedSurfaceUsesThePhotoHook', () => {
     for (const file of SURFACES) {
         const src = read(file);
-        assert.match(src, /ArtistPhoto|ArtistAwareImage|useArtistPicture|photo=\{\{/, file);
+        assert.match(src, /<ArtistPhoto|<ArtistAwareImage|useArtistPicture\(|photo=\{\{/, file);
     }
 });
 

@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 
 import { useDiscoverGenre } from './discover-genre.store';
-import { weeklyMissingAlbums } from './listenbrainz-rows';
 import { discoverStack, type StackEntry } from './model/discover-stack';
 import { useDiscoverSeedArtist } from './use-discover-seed';
 
@@ -12,7 +11,6 @@ import {
     useLbBotDeezerGenres,
     useLbBotFollows,
     useLbBotFreshReleases,
-    useLbBotPlaylistsMissing,
     useLbBotRelatedArtists,
     useLbBotSimilarArtists,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
@@ -26,7 +24,7 @@ import { followedMbids, followsReadPending } from '/@/renderer/features/lbbot/ut
 import { freshScopeInEffect, freshShelf } from '/@/renderer/features/lbbot/utils/fresh-order';
 
 /**
- * The five sources of the Discover stack, read through the hooks the rows already use (so a visit to
+ * The four sources of the Discover stack, read through the hooks the rows already use (so a visit to
  * a row and to the stack fetch nothing twice), dealt by the pure `discoverStack`. `loading` is true
  * while any source with nothing yet is still on its way, so the page shows skeletons rather than
  * "nothing to suggest" before the first answer.
@@ -74,9 +72,6 @@ export const useDiscoverStack = (limit = 20): { entries: StackEntry[]; loading: 
     const chartQuery = useLbBotDeezerChart(20, genre);
     const picksQuery = useLbBotDeezerEditorial(20, genre);
 
-    const weeklyQuery = useLbBotPlaylistsMissing();
-    const weekly = useMemo(() => weeklyMissingAlbums(weeklyQuery.data), [weeklyQuery.data]);
-
     const entries = useMemo(
         () =>
             discoverStack(
@@ -87,7 +82,6 @@ export const useDiscoverStack = (limit = 20): { entries: StackEntry[]; loading: 
                     picks: picksQuery.data?.albums ?? [],
                     similar,
                     similarSeed: similarQuery.data?.because ?? seed?.name ?? '',
-                    weekly,
                 },
                 limit,
             ),
@@ -99,7 +93,6 @@ export const useDiscoverStack = (limit = 20): { entries: StackEntry[]; loading: 
             similar,
             similarQuery.data,
             seed,
-            weekly,
             limit,
         ],
     );
@@ -110,8 +103,7 @@ export const useDiscoverStack = (limit = 20): { entries: StackEntry[]; loading: 
             seedPending ||
             similarQuery.isLoading ||
             chartQuery.isLoading ||
-            picksQuery.isLoading ||
-            weeklyQuery.isLoading);
+            picksQuery.isLoading);
 
     return { entries, loading };
 };

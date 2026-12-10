@@ -39,10 +39,10 @@ export type DiscoverRowId =
     | 'charts'
     | 'editorial'
     | 'fresh'
-    | 'listenbrainz'
     | 'mixes'
     | 'rediscovery'
-    | 'similar-artists';
+    | 'similar-artists'
+    | 'weekly-playlists';
 
 /**
  * Render order. Your own things first, then what is new, then who you are
@@ -92,12 +92,13 @@ export const DISCOVER_ROWS: DiscoverRowDefinition[] = [
         title: 'Editorial picks',
     },
     {
-        // Navidrome only: the `listenbrainz-daily-playlist` plugin writes these
-        // as ordinary server-side playlists, so this row is a name filter and
-        // costs no route, no probe and no lb-bot.
+        // The ListenBrainz playlists are ordinary Navidrome playlists (a name filter that
+        // costs no route, no probe and no lb-bot), so this is answerable by the library alone;
+        // the albums those playlists name that the library lacks join it when lb-bot has them.
+        // One id for both halves (it was `listenbrainz` and `weekly-missing`).
         capability: { kind: 'library' },
-        id: 'listenbrainz',
-        title: 'Made for you by ListenBrainz',
+        id: 'weekly-playlists',
+        title: 'Your weekly playlists and the albums from them',
     },
     {
         capability: { kind: 'library' },

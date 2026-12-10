@@ -8,7 +8,7 @@ import {
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { playlistsQueries } from '/@/renderer/features/playlists/api/playlists-api';
 import { searchQueries } from '/@/renderer/features/search/api/search-api';
-import { acceptAnswer } from '/@/renderer/features/search/model/query-keyed';
+import { outsideHalf } from '/@/renderer/features/search/model/query-keyed';
 import {
     type Caps,
     type Half,
@@ -151,21 +151,29 @@ export const useSearchData = (
     }, [caps.playlists, enabled, playlists.data, search.data, search.isError, typed]);
 
     // Each answer is dropped unless it was asked for what is typed now.
-    const outsideArtists = useMemo<Half<LbBotArtistCandidate>>(() => {
-        if (!wantsOutside) return { state: 'idle' };
-        if (!outsideOn || !acceptAnswer(typed, outsideTerm)) return { state: 'looking' };
-        if (artistQuery.isError) return { state: 'failed' };
-        if (artistQuery.data) return { items: artistQuery.data, state: 'done' };
-        return { state: 'looking' };
-    }, [artistQuery.data, artistQuery.isError, outsideOn, outsideTerm, typed, wantsOutside]);
+    const outsideArtists = useMemo<Half<LbBotArtistCandidate>>(
+        () =>
+            outsideHalf({
+                answer: { data: artistQuery.data, isError: artistQuery.isError },
+                on: outsideOn,
+                outsideTerm,
+                typed,
+                wants: wantsOutside,
+            }),
+        [artistQuery.data, artistQuery.isError, outsideOn, outsideTerm, typed, wantsOutside],
+    );
 
-    const outsideAlbums = useMemo<Half<LbBotAlbumCandidate>>(() => {
-        if (!wantsOutside) return { state: 'idle' };
-        if (!outsideOn || !acceptAnswer(typed, outsideTerm)) return { state: 'looking' };
-        if (albumQuery.isError) return { state: 'failed' };
-        if (albumQuery.data) return { items: albumQuery.data, state: 'done' };
-        return { state: 'looking' };
-    }, [albumQuery.data, albumQuery.isError, outsideOn, outsideTerm, typed, wantsOutside]);
+    const outsideAlbums = useMemo<Half<LbBotAlbumCandidate>>(
+        () =>
+            outsideHalf({
+                answer: { data: albumQuery.data, isError: albumQuery.isError },
+                on: outsideOn,
+                outsideTerm,
+                typed,
+                wants: wantsOutside,
+            }),
+        [albumQuery.data, albumQuery.isError, outsideOn, outsideTerm, typed, wantsOutside],
+    );
 
     const outside = useMemo<OutsideHalves>(() => {
         const albumRgids = new Set<string>();

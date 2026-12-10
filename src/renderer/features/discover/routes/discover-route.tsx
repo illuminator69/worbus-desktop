@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { StackCards, StackSkeleton } from '../components/stack-cards';
+import { WeeklyPlaylistsRow } from '../components/weekly-playlists-row';
 import { useDiscoverStack } from '../use-discover-stack';
 
 import { BrowseTiles } from '/@/renderer/features/browse/components/browse-tiles';
@@ -27,6 +28,7 @@ const DiscoverRoute = () => {
             <Text isMuted size="sm">
                 {t('naviConnect.browse.discoverLine')}
             </Text>
+            <WeeklyPlaylistsRow title={t('naviConnect.browse.weeklyPlaylists')} />
             {loading ? (
                 <StackSkeleton />
             ) : entries.length === 0 ? (

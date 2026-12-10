@@ -1,3 +1,5 @@
+import type { Half } from './search-model.ts';
+
 /**
  * One rule for every search source: an answer belongs to the query it was asked for. The library and
  * the two MusicBrainz lookups answer at different speeds, so an answer that comes back after the user
@@ -8,3 +10,22 @@ export const normaliseQuery = (q: string): string => q.trim().toLowerCase();
 
 export const acceptAnswer = (current: string, answeredFor: string): boolean =>
     normaliseQuery(current) === normaliseQuery(answeredFor);
+
+/**
+ * One outside half (MusicBrainz artists or albums) from the answer of its query. The answer belongs to
+ * `outsideTerm`; while the typed text has moved on, it is `looking`, never the old answer.
+ */
+export const outsideHalf = <T>(args: {
+    answer: { data: T[] | undefined; isError: boolean };
+    on: boolean;
+    outsideTerm: string;
+    typed: string;
+    wants: boolean;
+}): Half<T> => {
+    const { answer, on, outsideTerm, typed, wants } = args;
+    if (!wants) return { state: 'idle' };
+    if (!on || !acceptAnswer(typed, outsideTerm)) return { state: 'looking' };
+    if (answer.isError) return { state: 'failed' };
+    if (answer.data) return { items: answer.data, state: 'done' };
+    return { state: 'looking' };
+};

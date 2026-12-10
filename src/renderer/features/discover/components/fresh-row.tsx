@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, useNavigate } from 'react-router';
 
+import { PREVIEW_TILES } from './browse-row';
 import { DiscoverRow } from './discover-row';
 import styles from './discover-row.module.css';
 import { DiscoverTile } from './discover-tile';
@@ -43,7 +44,8 @@ import { LibraryItem } from '/@/shared/types/domain-types';
  *  nothing new, and the reason line follows the scope: the site-wide scope is a
  *  chart and never says "already in your library" (lb-bot's rule that the two
  *  scopes are never conflated). A filter leaving nothing renders nothing. */
-export const FreshRow = ({ title }: { title: string }) => {
+/** The Browse hub's preview shows the first `PREVIEW_TILES` and leaves "See all" to the hub. */
+export const FreshRow = ({ preview = false, title }: { preview?: boolean; title: string }) => {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const openMenu = useLibraryContextMenu();
@@ -81,7 +83,7 @@ export const FreshRow = ({ title }: { title: string }) => {
 
     const cards = useMemo(
         () =>
-            releases.map((release) => {
+            (preview ? releases.slice(0, PREVIEW_TILES) : releases).map((release) => {
                 // The page's rule: a row with no album and no release group opens nothing and
                 // offers nothing to fetch (the "All" scope brings such rows onto the shelf).
                 const target = freshTileTarget(release);
@@ -152,7 +154,7 @@ export const FreshRow = ({ title }: { title: string }) => {
                     id: `${release.releaseGroupMbid || release.releaseMbid}-${release.artist}`,
                 };
             }),
-        [navigate, openMenu, releases, switching, t],
+        [navigate, openMenu, preview, releases, switching, t],
     );
 
     return (
@@ -161,7 +163,7 @@ export const FreshRow = ({ title }: { title: string }) => {
             cards={cards}
             isEmpty={cards.length === 0}
             isLoading={loading || (scope === 'following' && followsPending)}
-            seeAll={{ label: 'See all', to: AppRoute.FRESH }}
+            seeAll={preview ? undefined : { label: 'See all', to: AppRoute.FRESH }}
             title={title}
         />
     );

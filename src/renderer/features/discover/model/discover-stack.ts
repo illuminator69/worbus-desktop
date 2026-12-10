@@ -1,16 +1,15 @@
 import type {
     LbBotBrowseAlbum,
     LbBotFreshRelease,
-    LbBotPlaylistMissingAlbum,
     LbBotSimilarArtist,
 } from '/@/shared/types/lbbot-types';
 
 /**
  * Discover's stack of music the library does not hold, each with the reason it is there. Ported from
- * Worbus for Android's `discoverStack` (`DiscoverStack.kt`), with a fifth source (the weekly playlists, desktop
- * only until Worbus for Android has it). Pure: the page hands in what each source answered.
+ * Worbus for Android's `discoverStack` (`DiscoverStack.kt`). The weekly albums are not
+ * a source here: they are their own row above the stack (`weeklyRowItems`). Pure: the page hands in what each source answered.
  *
- * Dealt round-robin over [fresh, similar, chart, picks, weekly], each source capped, an empty source
+ * Dealt round-robin over [fresh, similar, chart, picks], each source capped, an empty source
  * leaving no hole, a repeated key skipped. Similar artists need their seed: without one there is no
  * honest reason line, so the rows are dropped rather than worded generically.
  *
@@ -35,8 +34,7 @@ export type StackReason =
     | { artist: string; kind: 'fresh' }
     | { genre: string; kind: 'chart'; rank: number }
     | { kind: 'picked' }
-    | { kind: 'similar'; seed: string }
-    | { kind: 'weekly' };
+    | { kind: 'similar'; seed: string };
 
 export interface StackSources {
     chart: LbBotBrowseAlbum[];
@@ -46,16 +44,14 @@ export interface StackSources {
     picks: LbBotBrowseAlbum[];
     similar: LbBotSimilarArtist[];
     similarSeed: string;
-    weekly: LbBotPlaylistMissingAlbum[];
 }
 
 export type StackTarget =
     | { album: LbBotBrowseAlbum; kind: 'browse' }
     | { artist: LbBotSimilarArtist; kind: 'artist' }
-    | { kind: 'release'; release: LbBotFreshRelease }
-    | { kind: 'weekly'; weekly: LbBotPlaylistMissingAlbum };
+    | { kind: 'release'; release: LbBotFreshRelease };
 
-const CAPS = { chart: 2, fresh: 3, picks: 2, similar: 3, weekly: 2 } as const;
+const CAPS = { chart: 2, fresh: 3, picks: 2, similar: 3 } as const;
 
 const browseKey = (a: LbBotBrowseAlbum) => a.rgid || `${a.title}\u0000${a.artist}`;
 
@@ -136,23 +132,7 @@ export const discoverStack = (src: StackSources, limit = 20): StackEntry[] => {
     }));
     const picks = browse(src.picks, 'picked', CAPS.picks, () => ({ kind: 'picked' }));
 
-    const weekly: StackEntry[] = distinct(
-        src.weekly.filter((w) => w.missingCount > 0),
-        (w) => w.rgid || w.groupId,
-    )
-        .slice(0, CAPS.weekly)
-        .map((w) => ({
-            action: 'get',
-            art: w.coverUrl || null,
-            isArtist: false,
-            key: `weekly:${w.rgid || w.groupId}`,
-            reason: { kind: 'weekly' },
-            subtitle: w.artist,
-            target: { kind: 'weekly', weekly: w },
-            title: w.album,
-        }));
-
-    const sources = [fresh, similar, chart, picks, weekly];
+    const sources = [fresh, similar, chart, picks];
     const out: StackEntry[] = [];
     for (let round = 0; out.length < limit && sources.some((s) => round < s.length); round++) {
         for (const source of sources) {
@@ -177,7 +157,5 @@ export const reasonLine = (reason: StackReason): string => {
             return "Picked by Deezer's editors";
         case 'similar':
             return `Similar to ${reason.seed}`;
-        case 'weekly':
-            return 'In your weekly playlist';
     }
 };

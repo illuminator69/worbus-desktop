@@ -10,6 +10,8 @@ import { externalAlbumPathFor } from '/@/renderer/features/lbbot/utils/external-
 import { ForkCardGrid } from '/@/renderer/features/shared/components/fork-card-grid';
 import { useLibraryContextMenu } from '/@/renderer/features/shared/hooks/use-library-context-menu';
 import { AppRoute } from '/@/renderer/router/routes';
+import { Button } from '/@/shared/components/button/button';
+import { Group } from '/@/shared/components/group/group';
 import { Text } from '/@/shared/components/text/text';
 import { toast } from '/@/shared/components/toast/toast';
 import { LibraryItem } from '/@/shared/types/domain-types';
@@ -35,7 +37,10 @@ export const FeedGrid = <T extends FeedAlbum>({
         const target = await resolve(album);
         if (!target) {
             toast.show({
-                message: `Couldn't match "${album.title}" by ${album.artist} to a release.`,
+                message: t('naviConnect.browse.couldntMatch', {
+                    artist: album.artist,
+                    title: album.title,
+                }),
             });
             return;
         }
@@ -101,5 +106,18 @@ export const FeedGrid = <T extends FeedAlbum>({
                 />
             ))}
         </ForkCardGrid>
+    );
+};
+
+/** A feed that could not be loaded: one line and a Retry, never the empty line. */
+export const FeedFailed = ({ onRetry }: { onRetry: () => void }) => {
+    const { t } = useTranslation();
+    return (
+        <Group gap="sm">
+            <Text isMuted>{t('naviConnect.browse.feedFailed')}</Text>
+            <Button onClick={onRetry} size="compact-sm" variant="subtle">
+                {t('naviConnect.search.retry')}
+            </Button>
+        </Group>
     );
 };
