@@ -47,8 +47,6 @@ const STILL_UNNAMED: Record<string, number> = {
     'features/playlists/routes/playlist-detail-song-list-route.tsx': 1,
     'features/radio/components/edit-radio-station-form.tsx': 1,
     'features/saved-queues/routes/saved-queues-route.tsx': 1,
-    'features/search/components/command-palette.tsx': 1,
-    'features/search/components/library-command-item.tsx': 1,
     'features/servers/components/jellyfin-quick-connect-button.tsx': 1,
     'features/settings/components/general/draggable-item.tsx': 1,
     'features/settings/components/general/path-settings.tsx': 1,

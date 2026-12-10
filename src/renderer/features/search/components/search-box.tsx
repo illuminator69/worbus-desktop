@@ -1,0 +1,251 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { createSearchParams, useLocation, useNavigate, useSearchParams } from 'react-router';
+
+import styles from './search-box.module.css';
+
+import { QuickPanel } from '/@/renderer/features/search/components/quick-panel';
+import { searchRowPath } from '/@/renderer/features/search/components/search-row-path';
+import { useSearchData } from '/@/renderer/features/search/hooks/use-search-data';
+import { type PanelKey, panelKeys } from '/@/renderer/features/search/model/panel-keys';
+import { buildPanelModel } from '/@/renderer/features/search/model/panel-rows';
+import { isInsideSearch, SEARCH_FIELD_ID } from '/@/renderer/features/search/model/search-focus';
+import { PANEL_CAPS, type Row } from '/@/renderer/features/search/model/search-model';
+import { useLibraryContextMenu } from '/@/renderer/features/shared/hooks/use-library-context-menu';
+import { AppRoute } from '/@/renderer/router/routes';
+import { useHotkeySettings } from '/@/renderer/store';
+import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
+import { Icon } from '/@/shared/components/icon/icon';
+import { Kbd } from '/@/shared/components/kbd/kbd';
+import { TextInput } from '/@/shared/components/text-input/text-input';
+import { type Song } from '/@/shared/types/domain-types';
+
+const MOD_LABEL = /Mac/i.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
+
+/** Browse is selected on its own pages, on Fresh and Explore (now Browse pages) and on Genres via Browse. */
+export const isBrowsePath = (pathname: string, search: string): boolean =>
+    pathname.startsWith('/browse') ||
+    pathname === AppRoute.EXPLORE ||
+    pathname.startsWith('/fresh') ||
+    (pathname === AppRoute.LIBRARY_GENRES && new URLSearchParams(search).get('from') === 'browse');
+
+/**
+ * The top bar's field and the quick panel under it. The text is the page's query on the search page
+ * (shared through the URL, the panel stays shut there) and local state everywhere else.
+ */
+export const SearchBox = () => {
+    const { t } = useTranslation();
+    const navigate = useNavigate();
+    const { pathname, search } = useLocation();
+    const [params, setParams] = useSearchParams();
+    const { bindings } = useHotkeySettings();
+    const openMenu = useLibraryContextMenu();
+
+    const onPage = pathname === AppRoute.SEARCH_ALL;
+    const [text, setText] = useState('');
+    const value = onPage ? (params.get('query') ?? '') : text;
+    const trimmed = value.trim();
+
+    const [open, setOpen] = useState(false);
+    const [focused, setFocused] = useState(false);
+    const [highlighted, setHighlighted] = useState<null | string>(null);
+    const escCount = useRef(0);
+    const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
+    const inputRef = useRef<HTMLInputElement | null>(null);
+
+    const data = useSearchData(value, { caps: PANEL_CAPS, enabled: !onPage && trimmed !== '' });
+
+    const model = useMemo(
+        () =>
+            buildPanelModel(data.library, data.outside, {
+                outsidePlaceholders: {
+                    albums: PANEL_CAPS.outsideAlbums,
+                    artists: PANEL_CAPS.outsideArtists,
+                },
+                sound: false,
+            }),
+        [data.library, data.outside],
+    );
+
+    const visible = open && !onPage && trimmed !== '' && model.visible;
+
+    const setValue = useCallback(
+        (next: string) => {
+            if (onPage) {
+                setParams(
+                    (prev) => {
+                        const p = new URLSearchParams(prev);
+                        if (next) p.set('query', next);
+                        else p.delete('query');
+                        return p;
+                    },
+                    { replace: true },
+                );
+            } else {
+                setText(next);
+            }
+        },
+        [onPage, setParams],
+    );
+
+    // A click anywhere outside the field and the panel closes the panel.
+    useEffect(() => {
+        const onDown = (e: MouseEvent) => {
+            if (!isInsideSearch(e.target as Element)) setOpen(false);
+        };
+        document.addEventListener('mousedown', onDown);
+        return () => document.removeEventListener('mousedown', onDown);
+    }, []);
+
+    const openPage = useCallback(() => {
+        setOpen(false);
+        navigate({
+            pathname: AppRoute.SEARCH_ALL,
+            search: trimmed ? createSearchParams({ query: trimmed }).toString() : '',
+        });
+    }, [navigate, trimmed]);
+
+    const pathFor = useCallback(
+        (row: Row) =>
+            searchRowPath(row, {
+                albumIdOfSong: (id) => (data.entities[`song:${id}`] as Song | undefined)?.albumId,
+                libraryAlbumIdByRgid: (rgid) =>
+                    data.library.state === 'done'
+                        ? data.library.items.albums.find((a) => a.rgid === rgid)?.id
+                        : undefined,
+            }),
+        [data.entities, data.library],
+    );
+
+    const openRow = useCallback(
+        (row: Row) => {
+            const path = pathFor(row);
+            // Opening a result closes the panel and keeps the text, so Back returns to the same search.
+            setOpen(false);
+            if (path) navigate(path);
+        },
+        [navigate, pathFor],
+    );
+
+    const onContextMenu = useCallback(
+        (event: React.MouseEvent<HTMLElement>, row: Row) => {
+            if (row.badge || row.ownedInLibrary) return;
+            void openMenu(event, { id: row.id, kind: row.kind });
+        },
+        [openMenu],
+    );
+
+    const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+            e.preventDefault();
+            openPage();
+            return;
+        }
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter' && e.key !== 'Escape')
+            return;
+        if (e.key === 'Enter' && trimmed === '') return;
+        const rows = visible ? model.items : [];
+        const result = panelKeys(
+            { highlighted, rows },
+            e.key as PanelKey,
+            visible ? escCount.current : 1,
+        );
+        if (e.key !== 'Escape' || trimmed !== '') e.preventDefault();
+        setHighlighted(result.highlighted);
+        switch (result.action) {
+            case 'clear':
+                setValue('');
+                escCount.current = 0;
+                break;
+            case 'close':
+                setOpen(false);
+                escCount.current = 1;
+                break;
+            case 'open': {
+                const item = model.items.find((i) => i.key === result.highlighted);
+                if (item?.kind === 'row') openRow(item.row);
+                else openPage();
+                break;
+            }
+            case 'openPage':
+                openPage();
+                break;
+            default:
+        }
+    };
+
+    const showHint = bindings.globalSearch?.hotkey === 'mod+k' && !focused && value === '';
+
+    return (
+        <div className={styles.wrap} id={SEARCH_FIELD_ID} ref={setAnchor}>
+            <TextInput
+                aria-label={t('common.search')}
+                classNames={{ input: styles.input }}
+                leftSection={<Icon icon="search" />}
+                onBlur={() => setFocused(false)}
+                onChange={(e) => {
+                    setValue(e.currentTarget.value);
+                    setOpen(true);
+                    setHighlighted(null);
+                    escCount.current = 0;
+                }}
+                onFocus={() => {
+                    setFocused(true);
+                    setOpen(true);
+                }}
+                onKeyDown={onKeyDown}
+                placeholder={t('naviConnect.search.placeholder')}
+                ref={inputRef}
+                rightSection={
+                    <div className={styles.right}>
+                        {value !== '' ? (
+                            <ActionIcon
+                                aria-label={t('naviConnect.search.clear')}
+                                className={styles.round}
+                                icon="x"
+                                onClick={() => {
+                                    setValue('');
+                                    inputRef.current?.focus();
+                                }}
+                                onMouseDown={(e) => e.preventDefault()}
+                                size="compact-md"
+                                variant="transparent"
+                            />
+                        ) : showHint ? (
+                            <Kbd className={styles.hint}>{MOD_LABEL}</Kbd>
+                        ) : null}
+                        <span className={styles.divider} />
+                        <ActionIcon
+                            aria-label={t('naviConnect.search.browse')}
+                            className={styles.round}
+                            data-selected={isBrowsePath(pathname, search)}
+                            icon="browse"
+                            onClick={() => navigate(AppRoute.BROWSE)}
+                            size="compact-md"
+                            variant="subtle"
+                        />
+                    </div>
+                }
+                rightSectionPointerEvents="all"
+                rightSectionWidth={value !== '' ? 96 : showHint ? 128 : 68}
+                value={value}
+            />
+            {visible && (
+                <QuickPanel
+                    anchor={anchor}
+                    highlighted={highlighted}
+                    model={model}
+                    onContextMenu={onContextMenu}
+                    onOpenPage={openPage}
+                    onOpenRow={openRow}
+                    onRetry={(which) => {
+                        if (which !== 'albums') data.retryArtists();
+                        if (which !== 'artists') data.retryAlbums();
+                    }}
+                    query={value}
+                    refreshing={false}
+                />
+            )}
+        </div>
+    );
+};

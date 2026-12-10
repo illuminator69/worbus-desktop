@@ -81,7 +81,7 @@ test('still_working_links_to_the_result_not_to_fix', () => {
     );
 });
 
-test('the_palette_offers_library_matches_whenever_the_sidebar_does', () => {
+test('the_sidebar_offers_library_matches_on_the_override_routes_or_a_to_fix', () => {
     const offered = (sidebar as unknown as Record<string, unknown>).libraryMatchesOffered as
         | ((ctx: {
               admin?: boolean;
@@ -90,14 +90,15 @@ test('the_palette_offers_library_matches_whenever_the_sidebar_does', () => {
               toFixCount?: number;
           }) => boolean)
         | undefined;
-    assert.equal(typeof offered, 'function', 'the palette and the sidebar decide apart');
+    assert.equal(typeof offered, 'function', 'the sidebar decides in one place');
     const base = { admin: true, lbBotAvailable: true, overridesSupported: false, toFixCount: 41 };
     assert.equal(offered!(base), true, 'something to fix on a hub without the override routes');
     assert.equal(offered!({ ...base, toFixCount: 0 }), false);
     assert.equal(offered!({ ...base, overridesSupported: true, toFixCount: 0 }), true);
     assert.equal(offered!({ ...base, admin: false }), false, "an admin's page");
-    const items = read('src/renderer/features/sidebar/components/navi-connect-items.ts');
-    assert.match(items, /libraryMatchesOffered\(/, 'Go-to gates on the override routes alone');
+    // The palette's Go to list (a second, narrower gate) is gone; the sidebar model asks it.
+    const groups = read('src/renderer/features/sidebar/utils/sidebar-groups.ts');
+    assert.match(groups, /libraryMatchesOffered\(ctx\)/, 'the sidebar asks libraryMatchesOffered');
 });
 
 test('the_page_does_not_say_no_matches_above_a_working_to_fix', () => {

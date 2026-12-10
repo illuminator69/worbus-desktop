@@ -1,5 +1,7 @@
 export enum AppRoute {
     ACTION_REQUIRED = '/action-required',
+    /** Browse: the hub of Genres, Charts, Editors' picks, Fresh and Discover. */
+    BROWSE = '/browse',
     /** navi-connect: albums lb-bot is fetching from Soulseek, in flight and finished. */
     DOWNLOADS = '/downloads',
     /** navi-connect: the Discover screen — Fresh, similar artists you don't
@@ -60,7 +62,10 @@ export enum AppRoute {
     PLAYLISTS_DETAIL_SONGS = '/playlists/:playlistId/songs',
     RADIO = '/radio',
     SAVED_QUEUES = '/saved-queues',
+    /** An old link, `/search/albums?query=`: redirects to {@link SEARCH_ALL}. */
     SEARCH = '/search/:itemType',
+    /** The full search page: `?query=&type=&scope=`. The top bar's field shares its query. */
+    SEARCH_ALL = '/search',
     SERVERS = '/servers',
     SETTINGS = '/settings',
     /** navi-connect: albums nobody was sharing, kept for lb-bot's slow

@@ -1,0 +1,46 @@
+.wrap {
+    position: relative;
+    flex: 0 1 520px;
+    min-width: 240px;
+}
+
+.input {
+    height: 36px;
+    min-height: 36px;
+    border-radius: 18px;
+}
+
+.right {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    padding-right: 2px;
+}
+
+.divider {
+    align-self: center;
+    width: 1px;
+    height: 18px;
+    margin: 0 4px;
+    background: alpha(var(--theme-colors-foreground), 0.25);
+}
+
+.round {
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    min-height: 28px;
+    border-radius: 50%;
+}
+
+.round[data-selected='true'] {
+    background: var(--theme-colors-primary-filled);
+    color: var(--theme-colors-primary-contrast, #fff);
+}
+
+.hint {
+    margin-right: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}

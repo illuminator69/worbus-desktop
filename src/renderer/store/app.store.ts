@@ -6,7 +6,6 @@ import semverGt from 'semver/functions/gt';
 import semverValid from 'semver/functions/valid';
 import { devtools, persist } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
-import { shallow } from 'zustand/shallow';
 import { createWithEqualityFn } from 'zustand/traditional';
 
 import packageJson from '../../../package.json';
@@ -25,13 +24,14 @@ export interface AppSlice extends AppState {
         setAppStore: (data: Partial<AppSlice>) => void;
         setArtistIdsMode: (mode: 'and' | 'or') => void;
         setArtistSelectMode: (mode: 'multi' | 'single') => void;
-        setCommandPaletteSearchSectionExpanded: (sectionId: string, expanded: boolean) => void;
         setGenreIdsMode: (mode: 'and' | 'or') => void;
         setGenreSelectMode: (mode: 'multi' | 'single') => void;
         setGlobalExpanded: (value: GlobalExpandedState | null) => void;
         setLatestVersion: (version: null | string) => void;
         setPageSidebar: (key: string, value: boolean) => void;
         setPrivateMode: (enabled: boolean) => void;
+        setRecentSearches: (list: string[]) => void;
+        setSearchView: (view: 'cards' | 'rows') => void;
         setShowTimeRemaining: (enabled: boolean) => void;
         setSideBar: (options: Partial<SidebarProps>) => void;
         setTitleBar: (options: Partial<TitlebarProps>) => void;
@@ -52,8 +52,6 @@ export interface AppState {
     albumArtistSelectMode: 'multi' | 'single';
     artistIdsMode: 'and' | 'or';
     artistSelectMode: 'multi' | 'single';
-    commandPalette: CommandPaletteProps;
-    commandPaletteSearchSectionsExpanded: Record<string, boolean>;
     genreIdsMode: 'and' | 'or';
     genreSelectMode: 'multi' | 'single';
     globalExpanded: GlobalExpandedState | null;
@@ -62,6 +60,8 @@ export interface AppState {
     pageSidebar: Record<string, boolean>;
     platform: Platform;
     privateMode: boolean;
+    recentSearches: string[];
+    searchView: 'cards' | 'rows';
     showTimeRemaining: boolean;
     sidebar: SidebarProps;
     titlebar: TitlebarProps;
@@ -71,13 +71,6 @@ export interface GlobalExpandedState {
     item: ItemListStateItem;
     itemType: LibraryItem;
 }
-
-type CommandPaletteProps = {
-    close: () => void;
-    open: () => void;
-    opened: boolean;
-    toggle: () => void;
-};
 
 type SidebarProps = {
     collapsed: boolean;
@@ -144,11 +137,6 @@ export const useAppStore = createWithEqualityFn<AppSlice>()(
                             state.artistSelectMode = mode;
                         });
                     },
-                    setCommandPaletteSearchSectionExpanded: (sectionId, expanded) => {
-                        set((state) => {
-                            state.commandPaletteSearchSectionsExpanded[sectionId] = expanded;
-                        });
-                    },
                     setGenreIdsMode: (mode) => {
                         set((state) => {
                             state.genreIdsMode = mode;
@@ -177,6 +165,16 @@ export const useAppStore = createWithEqualityFn<AppSlice>()(
                     setPrivateMode: (privateMode) => {
                         set((state) => {
                             state.privateMode = privateMode;
+                        });
+                    },
+                    setRecentSearches: (list) => {
+                        set((state) => {
+                            state.recentSearches = list;
+                        });
+                    },
+                    setSearchView: (view) => {
+                        set((state) => {
+                            state.searchView = view;
                         });
                     },
                     setShowTimeRemaining: (showTimeRemaining) => {
@@ -208,25 +206,6 @@ export const useAppStore = createWithEqualityFn<AppSlice>()(
                 albumArtistSelectMode: 'multi',
                 artistIdsMode: 'and',
                 artistSelectMode: 'multi',
-                commandPalette: {
-                    close: () => {
-                        set((state) => {
-                            state.commandPalette.opened = false;
-                        });
-                    },
-                    open: () => {
-                        set((state) => {
-                            state.commandPalette.opened = true;
-                        });
-                    },
-                    opened: false,
-                    toggle: () => {
-                        set((state) => {
-                            state.commandPalette.opened = !state.commandPalette.opened;
-                        });
-                    },
-                },
-                commandPaletteSearchSectionsExpanded: {},
                 genreIdsMode: 'and',
                 genreSelectMode: 'multi',
                 globalExpanded: null,
@@ -238,6 +217,8 @@ export const useAppStore = createWithEqualityFn<AppSlice>()(
                 },
                 platform: Platform.WINDOWS,
                 privateMode: false,
+                recentSearches: [],
+                searchView: 'rows',
                 showTimeRemaining: false,
                 sidebar: {
                     collapsed: false,
@@ -273,6 +254,15 @@ export const useAppStore = createWithEqualityFn<AppSlice>()(
                     Object.assign(state.sidebar, migrateSidebarWidths(state.sidebar));
                 }
 
+                if (version < 7) {
+                    // The command palette is gone: its state goes, the search page's arrives.
+                    const old = state as unknown as Record<string, unknown>;
+                    delete old.commandPalette;
+                    delete old.commandPaletteSearchSectionsExpanded;
+                    state.recentSearches = [];
+                    state.searchView = 'rows';
+                }
+
                 return state;
             },
             name: 'store_app',
@@ -281,7 +271,7 @@ export const useAppStore = createWithEqualityFn<AppSlice>()(
                 const { globalExpanded: _, latestVersion: __, ...rest } = state;
                 return rest;
             },
-            version: 6,
+            version: 7,
         },
     ),
 );
@@ -295,19 +285,6 @@ export const useSidebarRightExpanded = () => useAppStore((state) => state.sideba
 export const useSetTitlebar = () => useAppStore((state) => state.actions.setTitleBar);
 
 export const useTitlebarStore = () => useAppStore((state) => state.titlebar);
-
-export const useCommandPalette = () => useAppStore((state) => state.commandPalette);
-
-export const useCommandPaletteState = () =>
-    useAppStore(
-        (state) => ({
-            close: state.commandPalette.close,
-            open: state.commandPalette.open,
-            opened: state.commandPalette.opened,
-            toggle: state.commandPalette.toggle,
-        }),
-        shallow,
-    );
 
 export const usePageSidebar = (key: string): [boolean, (value: boolean) => void] => {
     const isOpen = useAppStore((state) => state.pageSidebar[key] ?? false);

@@ -1,28 +1,21 @@
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 import styles from './top-bar.module.css';
 
+import { SearchBox } from '/@/renderer/features/search/components/search-box';
 import { useScanStatus } from '/@/renderer/features/shared/hooks/use-scan-status';
 import { AppMenu } from '/@/renderer/features/titlebar/components/app-menu';
-import { useCommandPalette, useHotkeySettings } from '/@/renderer/store';
+import { AppRoute } from '/@/renderer/router/routes';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { Icon } from '/@/shared/components/icon/icon';
-import { Kbd } from '/@/shared/components/kbd/kbd';
-import { TextInput } from '/@/shared/components/text-input/text-input';
-
-// `mod` is the command key on macOS and Ctrl elsewhere (Mantine's hotkey convention).
-const MOD_LABEL = /Mac/i.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
 
 export const TopBar = () => {
     const { t } = useTranslation();
     const navigate = useNavigate();
-    const { open } = useCommandPalette();
+    const { pathname } = useLocation();
     const { isScanning } = useScanStatus();
-    const { bindings } = useHotkeySettings();
-    // A rebound palette key would make the hint a lie, so it shows only for the default.
-    const showHint = bindings.globalSearch?.hotkey === 'mod+k';
 
     return (
         <div className={styles.topBar} id="top-bar">
@@ -46,22 +39,18 @@ export const TopBar = () => {
                     variant="subtle"
                 />
             </div>
-            <TextInput
-                aria-label={t('common.search')}
-                className={styles.search}
-                classNames={{ input: styles.searchInput }}
-                leftSection={<Icon icon="search" />}
-                onClick={open}
-                onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                        open();
-                    }
-                }}
-                placeholder={t('common.search')}
-                readOnly
-                rightSection={showHint ? <Kbd className={styles.hint}>{MOD_LABEL}</Kbd> : null}
-                rightSectionWidth={showHint ? 64 : undefined}
+            <div className={styles.spacer} />
+            <ActionIcon
+                aria-label={t('naviConnect.search.home')}
+                className={styles.home}
+                data-selected={pathname === AppRoute.HOME}
+                icon="house"
+                iconProps={{ size: 'lg' }}
+                onClick={() => navigate(AppRoute.HOME)}
+                size="compact-md"
+                variant="subtle"
             />
+            <SearchBox />
             <div className={styles.spacer} />
             <DropdownMenu position="bottom-end">
                 <DropdownMenu.Target>

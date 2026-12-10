@@ -168,9 +168,12 @@ test('non admin sees no admin actions', () => {
     );
     const groups = read('../../sidebar/components/sidebar-groups.tsx');
     assert.match(groups, /admin: allows\(roles, 'needsAttention'\)/);
-    const items = read('../../sidebar/components/navi-connect-items.ts');
-    // B-406 review L4: the role gate, then the sidebar's own offer (override routes or a to-fix).
-    assert.match(items, /allows\(roles, 'libraryMatches'\) &&\s*libraryMatchesOffered\(/);
+    // B-406 review L4: the role gate, then the sidebar's own offer (override routes or a to-fix). The
+    // Go to list that held a second copy of this gate went with the command palette (search round,
+    // 2026-12-10); the sidebar's `admin` flag (the same role as `libraryMatches`) is the one gate left.
+    const offered = read('../../sidebar/utils/sidebar-groups.ts');
+    assert.match(offered, /ctx\.admin !== false/);
+    assert.equal(ROLE_GATES.libraryMatches, ROLE_GATES.needsAttention);
     const matches = read('../../library-matches/routes/library-matches-route.tsx');
     // The route itself is gated (walk B7): absent for a non-admin, not "not offered here".
     assert.match(matches, /<RoleGatedRoute gate="libraryMatches">/);
@@ -224,14 +227,11 @@ test('non primary sees no listening or fingerprint', () => {
         form,
         /formKindsFor\(useStationMode\(\) === 'stations', allows\(useHubRoles\(\), 'yourMix'\)\)/,
     );
-    // Review I4: the command palette's Your mix too - and those two are the only ways to start it.
-    const palette = read('../../search/components/home-commands.tsx');
-    assert.match(palette, /const yourMixAllowed = allows\(useHubRoles\(\), 'yourMix'\);/);
-    assert.match(palette, /\{stationMode === 'stations' && yourMixAllowed && \(/);
+    // Review I4: Your mix had two starts, the Mixes page and the command palette's command. The palette
+    // is gone (search round, 2026-12-10), so the Mixes page is the only caller left, and it is gated above.
     const callers = walkRenderer().filter((file) => /\bplayYourMix\(/.test(readAbs(file)));
     assert.deepEqual(callers.map((f) => f.slice(f.indexOf('/features/') + 1)).sort(), [
         'features/mixes/routes/mixes-route.tsx',
-        'features/search/components/home-commands.tsx',
     ]);
     // Signed in to a hub, the fingerprint never takes the direct AudioMuse route.
     const muse = read('../../../../main/features/core/audiomuse/index.ts');

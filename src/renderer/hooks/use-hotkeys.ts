@@ -4,7 +4,7 @@ import {
 } from '@mantine/hooks';
 import { useMemo } from 'react';
 
-import { useAppStore } from '/@/renderer/store';
+import { useSearchFocused } from '/@/renderer/features/search/hooks/use-search-focused';
 import { withPhysicalKeys } from '/@/shared/utils/hotkeys';
 
 const EMPTY_HOTKEYS: MantineHotkeyItem[] = [];
@@ -14,11 +14,12 @@ export const useHotkeys = (
     tagsToIgnore?: string[],
     triggerOnContentEditable?: boolean,
 ) => {
-    const commandPaletteOpened = useAppStore((state) => state.commandPalette.opened);
+    // While the search field or its panel has focus, plain keys are text, not shortcuts.
+    const searchFocused = useSearchFocused();
     const physicalHotkeys = useMemo(() => withPhysicalKeys(hotkeys), [hotkeys]);
 
     useMantineHotkeys(
-        commandPaletteOpened ? EMPTY_HOTKEYS : physicalHotkeys,
+        searchFocused ? EMPTY_HOTKEYS : physicalHotkeys,
         tagsToIgnore,
         triggerOnContentEditable,
     );

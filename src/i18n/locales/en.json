@@ -587,7 +587,7 @@
         "appMenu": {
             "about": "About Worbus",
             "collapseSidebar": "Collapse sidebar",
-            "commandPalette": "Open command palette",
+            "search": "Search…",
             "expandSidebar": "Expand sidebar",
             "goBack": "Go back",
             "goForward": "Go forward",
@@ -761,7 +761,7 @@
             "empty": "No artists in your library yet. They appear here once your server has scanned your music.",
             "loadFailed": "Couldn't load your artists.",
             "loadPartialFailed": "Couldn't read the rest of your artists.",
-            "noneMatch": "None of your artists match \u201c{{text}}\u201d.",
+            "noneMatch": "None of your artists match “{{text}}”.",
             "checkedLibrary": "Checked: your library.",
             "checkedBoth": "Checked: your library and MusicBrainz.",
             "pasteLink": "Paste a Spotify, Deezer, Apple Music, TIDAL, Qobuz, YouTube Music or MusicBrainz link to open that album or artist.",
@@ -2290,6 +2290,28 @@
             "stillLooking_other": "Still looking - {{count}} searches so far",
             "title": "Wishlist",
             "waitingFirst": "Waiting for the first re-search"
+        },
+        "search": {
+            "placeholder": "Search songs, albums, artists",
+            "clear": "Clear search",
+            "home": "Home",
+            "browse": "Browse",
+            "inLibrary": "In your library",
+            "outside": "Not in your library",
+            "musicBrainz": "MusicBrainz",
+            "seeAll": "See all results for “{{query}}”",
+            "nothing": "Nothing found for “{{query}}”, in your library or on MusicBrainz",
+            "nothingInLibrary": "Nothing in your library for “{{query}}”",
+            "couldntReach": "Couldn’t reach MusicBrainz",
+            "couldntLoadAlbums": "Couldn’t load albums",
+            "couldntLoadArtists": "Couldn’t load artists",
+            "retry": "Retry",
+            "kindArtist": "Artist",
+            "kindAlbum": "Album",
+            "kindSong": "Song",
+            "kindPlaylist": "Playlist",
+            "badgeNotInLibrary": "Not in library",
+            "badgeSyncing": "Added, syncing"
         }
     }
 }

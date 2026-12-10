@@ -2,19 +2,14 @@ import isElectron from 'is-electron';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router';
 
-import { CommandPalette } from '/@/renderer/features/search/components/command-palette';
+import { useOpenSearch } from '/@/renderer/features/search/hooks/use-open-search';
 import { useGarbageCollection } from '/@/renderer/hooks/use-garbage-collection';
 import { HotkeyItem, useHotkeys } from '/@/renderer/hooks/use-hotkeys';
 import { useIsMobile } from '/@/renderer/hooks/use-is-mobile';
 import { DefaultLayout } from '/@/renderer/layouts/default-layout';
 import { MobileLayout } from '/@/renderer/layouts/mobile-layout/mobile-layout';
 import { AppRoute } from '/@/renderer/router/routes';
-import {
-    useCommandPaletteState,
-    useLayoutHotkeyBindings,
-    useSettingsStoreActions,
-    useZoomFactor,
-} from '/@/renderer/store';
+import { useLayoutHotkeyBindings, useSettingsStoreActions, useZoomFactor } from '/@/renderer/store';
 
 interface ResponsiveLayoutProps {
     shell?: boolean;
@@ -47,16 +42,8 @@ const LayoutHotkeys = () => {
     const zoomFactor = useZoomFactor();
     const { setSettings } = useSettingsStoreActions();
     const bindings = useLayoutHotkeyBindings();
-    const { close, open, opened, toggle } = useCommandPaletteState();
-
-    const handlers = useMemo(
-        () => ({
-            close,
-            open,
-            toggle,
-        }),
-        [close, open, toggle],
-    );
+    const openSearch = useOpenSearch();
+    const open = useCallback(() => openSearch(), [openSearch]);
 
     const updateZoom = useCallback(
         (increase: number) => {
@@ -95,17 +82,9 @@ const LayoutHotkeys = () => {
         [bindings, navigate, open, updateZoom],
     );
 
-    const modalProps = useMemo(
-        () => ({
-            handlers,
-            opened,
-        }),
-        [handlers, opened],
-    );
-
     useHotkeys(hotkeys);
 
-    return <CommandPalette modalProps={modalProps} />;
+    return null;
 };
 
 const GarbageCollection = () => {

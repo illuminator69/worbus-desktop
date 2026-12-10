@@ -3,9 +3,9 @@ import { useNavigate } from 'react-router';
 
 import styles from './action-bar.module.css';
 
+import { useOpenSearch } from '/@/renderer/features/search/hooks/use-open-search';
 import { useScanStatus } from '/@/renderer/features/shared/hooks/use-scan-status';
 import { AppMenu } from '/@/renderer/features/titlebar/components/app-menu';
-import { useCommandPalette } from '/@/renderer/store';
 import { Button } from '/@/shared/components/button/button';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { Grid } from '/@/shared/components/grid/grid';
@@ -15,7 +15,7 @@ import { TextInput } from '/@/shared/components/text-input/text-input';
 
 export const ActionBar = () => {
     const { t } = useTranslation();
-    const { open } = useCommandPalette();
+    const open = useOpenSearch();
     const { isScanning } = useScanStatus();
 
     return (
@@ -36,7 +36,7 @@ export const ActionBar = () => {
                 <Grid.Col span={7}>
                     <TextInput
                         leftSection={<Icon icon="search" />}
-                        onClick={open}
+                        onClick={() => open()}
                         onKeyDown={(e) => {
                             if (e.key === 'Enter' || e.key === ' ') {
                                 open();

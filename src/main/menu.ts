@@ -158,9 +158,9 @@ export default class MenuBuilder {
                 {
                     accelerator: accelerators?.globalSearch,
                     click: () => {
-                        this.mainWindow.webContents.send('renderer-open-command-palette');
+                        this.mainWindow.webContents.send('renderer-open-search');
                     },
-                    label: 'Command Palette...',
+                    label: 'Search...',
                 },
                 {
                     checked: sidebarCollapsed,

@@ -5,13 +5,13 @@ import { Link, useNavigate } from 'react-router';
 
 import styles from './app-menu.module.css';
 
+import { useOpenSearch } from '/@/renderer/features/search/hooks/use-open-search';
 import { openSettingsModal } from '/@/renderer/features/settings/utils/open-settings-modal';
 import { ServerSelector } from '/@/renderer/features/sidebar/components/server-selector';
 import { useSidebarFolded } from '/@/renderer/layouts/default-layout/use-shell-fit';
 import {
     useAppStore,
     useAppStoreActions,
-    useCommandPalette,
     useCurrentServer,
     useGeneralSettings,
     useLatestVersion,
@@ -90,7 +90,7 @@ export const AppMenu = () => {
     const { setSettings } = useSettingsStoreActions();
     const settings = useGeneralSettings();
     const currentServer = useCurrentServer();
-    const { open: openCommandPalette } = useCommandPalette();
+    const openSearch = useOpenSearch();
 
     const handleBrowserDevTools = () => {
         browser?.devtools();
@@ -161,9 +161,9 @@ export const AppMenu = () => {
         ...serverHeaderMenuItems,
         {
             icon: 'search',
-            id: 'command-palette',
-            label: t('page.appMenu.commandPalette'),
-            onClick: openCommandPalette,
+            id: 'search',
+            label: t('page.appMenu.search'),
+            onClick: openSearch,
             type: 'item',
         },
         {

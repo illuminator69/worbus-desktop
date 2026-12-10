@@ -28,7 +28,6 @@ const DIRECT = [
     'sidebar/components/sidebar-groups.tsx',
     'lbbot/routes/lbbot-downloads-route.tsx',
     'lbbot/hooks/use-fill-actions.ts',
-    'sidebar/components/navi-connect-items.ts',
 ];
 
 /**

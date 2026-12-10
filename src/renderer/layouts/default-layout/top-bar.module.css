@@ -35,22 +35,17 @@
     border-radius: 8px;
 }
 
-.search {
-    flex: 0 1 300px;
-    min-width: 0;
+.home {
+    flex-shrink: 0;
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    min-height: 40px;
+    border-radius: 50%;
 }
 
-.search-input {
-    height: 34px;
-    min-height: 34px;
-    cursor: pointer;
-    border-radius: 8px;
-}
-
-.hint {
-    font-size: 11.5px;
-    font-weight: 700;
-    white-space: nowrap;
+.home[data-selected='true'] {
+    background: alpha(var(--theme-colors-foreground), 0.14);
 }
 
 .spacer {

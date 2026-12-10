@@ -5,13 +5,13 @@ import { useTranslation } from 'react-i18next';
 
 import { useRemoteAwareStatus } from '/@/renderer/features/hub/hooks/use-remote-aware';
 import { openCreatePlaylistModal } from '/@/renderer/features/playlists/components/create-playlist-form';
+import { useOpenSearch } from '/@/renderer/features/search/hooks/use-open-search';
 import { ServerList } from '/@/renderer/features/servers/components/server-list';
 import { openSettingsModal } from '/@/renderer/features/settings/utils/open-settings-modal';
 import { useSidebarFolded } from '/@/renderer/layouts/default-layout/use-shell-fit';
 import {
     useAppStore,
     useAppStoreActions,
-    useCommandPalette,
     useCurrentServer,
     usePlayerHydrated,
     usePlayerRepeat,
@@ -29,7 +29,7 @@ export const useNativeMenuSync = () => {
     // for the window to widen: it would write the user's flag with nothing to see.
     const sidebarFolded = useSidebarFolded();
     const { setPrivateMode, setSideBar } = useAppStoreActions();
-    const { open: openCommandPalette } = useCommandPalette();
+    const openSearch = useOpenSearch();
     const server = useCurrentServer();
     const playerHydrated = usePlayerHydrated();
     const playerRepeat = usePlayerRepeat();
@@ -57,14 +57,14 @@ export const useNativeMenuSync = () => {
             return undefined;
         }
 
-        window.api.utils.rendererOpenCommandPalette(() => {
-            openCommandPalette();
+        window.api.utils.rendererOpenSearch(() => {
+            openSearch();
         });
 
         return () => {
-            ipc?.removeAllListeners('renderer-open-command-palette');
+            ipc?.removeAllListeners('renderer-open-search');
         };
-    }, [openCommandPalette]);
+    }, [openSearch]);
 
     useEffect(() => {
         if (!isElectron()) {

@@ -147,8 +147,8 @@ const rendererOpenSettings = (cb: () => void) => {
     ipcRenderer.on('renderer-open-settings', () => cb());
 };
 
-const rendererOpenCommandPalette = (cb: () => void) => {
-    ipcRenderer.on('renderer-open-command-palette', () => cb());
+const rendererOpenSearch = (cb: () => void) => {
+    ipcRenderer.on('renderer-open-search', () => cb());
 };
 
 const rendererOpenManageServers = (cb: () => void) => {
@@ -190,9 +190,9 @@ export const utils = {
     playerErrorListener,
     readLocalImage,
     readSongMetadataBatch,
-    rendererOpenCommandPalette,
     rendererOpenCreatePlaylist,
     rendererOpenManageServers,
+    rendererOpenSearch,
     rendererOpenSettings,
     rendererTogglePrivateMode,
     rendererToggleSidebar,
