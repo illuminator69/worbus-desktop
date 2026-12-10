@@ -61,7 +61,6 @@ export type SidebarGroupId = 'app' | 'libraryTools' | 'listening' | 'main' | 'yo
 
 export interface SidebarRoutes {
     activity: string;
-    fresh: string;
     home: string;
     library: string;
     libraryMatches: string;
@@ -104,7 +103,6 @@ export const sidebarGroups = (
         },
         ...extraRows(ctx),
     ];
-    if (lb) main.push({ id: 'fresh', label: 'Fresh', route: routes.fresh });
 
     const you: SidebarEntry[] = [];
     // B-374: one entry for the one page (/downloads). The attention count (B-406: the downloads

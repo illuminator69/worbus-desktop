@@ -16,7 +16,6 @@ import { attentionCount, sidebarGroups } from './sidebar-groups.ts';
 
 const routes = {
     activity: '/downloads',
-    fresh: '/fresh',
     home: '/',
     library: '/library',
     libraryMatches: '/library-matches',
@@ -93,10 +92,10 @@ test('noLbBotLeavesHomeLibrarySavedQueuesAndSettings', () => {
 // B-374 (the owner's ruling, 2026-11-09): Needs attention and Activity were two entries for one
 // page (/downloads, Needs attention its first section). One entry now, Activity, which carries
 // the attention badge (admins only) and is selected on its page like any other.
-test('lbBotAddsFreshAndOneActivityEntry', () => {
+test('lbBotAddsOneActivityEntryAndNoFresh', () => {
     const { groups } = sidebarGroups(ctx({ lbBotAvailable: true }));
     assert.deepEqual(shape(groups), [
-        'main: home, library, fresh',
+        'main: home, library',
         'you: activity',
         'listening: savedQueues',
         'app: settings',
@@ -106,7 +105,7 @@ test('lbBotAddsFreshAndOneActivityEntry', () => {
     const [activity] = you.entries;
     assert.equal(activity.route, '/downloads');
     assert.equal(activity.selectedRoute, undefined, 'selected on its page, as any entry');
-    assert.equal(group(groups, 'main')!.entries[2].route, '/fresh');
+    assert.ok(!group(groups, 'main')!.entries.some((e) => e.id === 'fresh'));
 });
 
 test('theBadgeAppearsOnlyAboveZero', () => {
@@ -186,8 +185,8 @@ test('nowPlayingAndSearchFollowLibraryAsPlainRows', () => {
         sidebarGroups(ctx({ lbBotAvailable: true, libraryItems: items })).groups,
         'main',
     )!.entries;
-    // In the stored order, after Library and before Fresh.
-    assert.deepEqual(ids(main), ['home', 'library', 'Search', 'Now Playing', 'fresh']);
+    // In the stored order, after Library.
+    assert.deepEqual(ids(main), ['home', 'library', 'Search', 'Now Playing']);
     assert.equal(main[2].route, '/search/songs');
     assert.equal('children' in main[2], false);
     assert.equal(main[3].route, '/now-playing');
@@ -284,7 +283,7 @@ test('sidebar_off_has_no_activity', () => {
         ctx({ downloadsShown: downloadsShown('off'), lbBotAvailable: true }),
     );
     assert.deepEqual(shape(groups), [
-        'main: home, library, fresh',
+        'main: home, library',
         'listening: savedQueues',
         'app: settings',
     ]);
@@ -316,7 +315,7 @@ test('sidebar_unknown_unchanged', () => {
         ctx({ downloadsShown: downloadsShown('unknown'), lbBotAvailable: true }),
     );
     assert.deepEqual(shape(unknown.groups), [
-        'main: home, library, fresh',
+        'main: home, library',
         'you: activity',
         'listening: savedQueues',
         'app: settings',

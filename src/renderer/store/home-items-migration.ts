@@ -15,7 +15,8 @@ export const OLD_DEFAULT_HOME_ORDER = [
     'playlists',
 ] as const;
 
-export const NEW_DEFAULT_HOME_ORDER = [
+/** Frozen: the version-38 step's output must not change when the default does. */
+export const V38_DEFAULT_HOME_ORDER = [
     'recentlyAdded',
     'fresh',
     'mixes',
@@ -29,6 +30,22 @@ export const NEW_DEFAULT_HOME_ORDER = [
     'genres',
 ] as const;
 
+/** The default Home from version 43: Fresh and Similar artists are Browse's, not Home's. */
+export const HOME_ORDER_V43 = [
+    'recentlyAdded',
+    'mixes',
+    'rediscovery',
+    'recentlyPlayed',
+    'mostPlayed',
+    'random',
+    'recentlyReleased',
+    'playlists',
+    'genres',
+] as const;
+
+/** The two rows the default Home no longer holds. Home still draws them where a user has them. */
+export const REMOVED_HOME_ITEMS: readonly string[] = ['fresh', 'similarArtists'];
+
 const NEW_ROWS = ['fresh', 'mixes', 'rediscovery', 'similarArtists'];
 
 export const migrateHomeItems = (stored: HomeItemRow[] | undefined): HomeItemRow[] => {
@@ -36,7 +53,7 @@ export const migrateHomeItems = (stored: HomeItemRow[] | undefined): HomeItemRow
     const rows = (stored ?? []).filter((row) => !seen.has(row.id) && seen.add(row.id));
 
     if (rows.length === 0) {
-        return NEW_DEFAULT_HOME_ORDER.map((id) => ({ disabled: false, id }));
+        return V38_DEFAULT_HOME_ORDER.map((id) => ({ disabled: false, id }));
     }
 
     const isOldDefault =
@@ -44,7 +61,7 @@ export const migrateHomeItems = (stored: HomeItemRow[] | undefined): HomeItemRow
         rows.every((row, index) => row.id === OLD_DEFAULT_HOME_ORDER[index]);
     if (isOldDefault) {
         const disabled = new Set(rows.filter((row) => row.disabled).map((row) => row.id));
-        return NEW_DEFAULT_HOME_ORDER.map((id) => ({ disabled: disabled.has(id), id }));
+        return V38_DEFAULT_HOME_ORDER.map((id) => ({ disabled: disabled.has(id), id }));
     }
 
     const added = NEW_ROWS.filter((id) => !seen.has(id)).map((id) => ({ disabled: false, id }));
@@ -56,3 +73,17 @@ export const homeFeatureShouldTurnOff = (general: {
     homeFeature?: boolean;
     homeFeatureStyle?: string;
 }): boolean => general.homeFeature === true && general.homeFeatureStyle === 'single';
+
+/**
+ * Settings version 43 (search/Browse round): the untouched default Home (the version-38 default, ids
+ * and order) takes the new default without Fresh and Similar artists, its other switches kept. Any
+ * other order is returned as it is, and the two rows keep rendering there. Pure.
+ */
+export const removeBrowseRows = (rows: HomeItemRow[]): HomeItemRow[] => {
+    const isDefault =
+        rows.length === V38_DEFAULT_HOME_ORDER.length &&
+        rows.every((row, index) => row.id === V38_DEFAULT_HOME_ORDER[index]);
+    if (!isDefault) return rows;
+    const disabled = new Set(rows.filter((row) => row.disabled).map((row) => row.id));
+    return HOME_ORDER_V43.map((id) => ({ disabled: disabled.has(id), id }));
+};

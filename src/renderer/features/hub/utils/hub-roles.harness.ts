@@ -86,7 +86,6 @@ const sidebar = (admin: boolean | undefined, listeningSupported = true) =>
         overridesSupported: true,
         routes: {
             activity: '/downloads',
-            fresh: '/fresh',
             home: '/',
             library: '/library',
             libraryMatches: '/library-matches',
@@ -143,10 +142,10 @@ test('non admin sees no admin actions', () => {
     const bob = rolesOf(BOB);
     for (const gate of ADMIN_GATES) assert.equal(allows(bob, gate as never), false, gate);
 
-    // The sidebar: no Needs attention, Activity or Library Matches; browse and the wishlist stay.
+    // The sidebar: no Needs attention, Activity or Library Matches; the wishlist stays (Fresh is Browse's now).
     const rows = sidebar(false);
     for (const id of ['needsAttention', 'libraryMatches']) assert.ok(!rows.includes(id), id);
-    for (const id of ['home', 'library', 'fresh', 'wishlist']) assert.ok(rows.includes(id), id);
+    for (const id of ['home', 'library', 'wishlist']) assert.ok(rows.includes(id), id);
 
     // Each site reads its gate (one assertion per gate, so a dropped one is named).
     const lb = read('../../lbbot/hooks/use-lbbot.ts');

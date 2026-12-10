@@ -35,7 +35,6 @@ import { useMediaQuery } from '/@/shared/hooks/use-media-query';
 
 const ROUTES: SidebarRoutes = {
     activity: AppRoute.DOWNLOADS,
-    fresh: AppRoute.FRESH,
     home: AppRoute.HOME,
     library: AppRoute.LIBRARY,
     libraryMatches: AppRoute.LIBRARY_MATCHES,
@@ -54,7 +53,6 @@ const LABEL_KEYS: Record<string, string> = {
     'Artists-all': 'page.sidebar.artists',
     Favorites: 'page.sidebar.favorites',
     Folders: 'page.sidebar.folders',
-    fresh: 'page.sidebar.fresh',
     Genres: 'page.sidebar.genres',
     home: 'page.sidebar.home',
     library: 'page.sidebar.library',

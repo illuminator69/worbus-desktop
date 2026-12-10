@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import {
+    HOME_ORDER_V43,
     homeFeatureShouldTurnOff,
     migrateHomeItems,
-    NEW_DEFAULT_HOME_ORDER,
     OLD_DEFAULT_HOME_ORDER,
+    removeBrowseRows,
+    REMOVED_HOME_ITEMS,
+    V38_DEFAULT_HOME_ORDER,
 } from './home-items-migration.ts';
+
+const NEW_DEFAULT_HOME_ORDER = V38_DEFAULT_HOME_ORDER;
+const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
 /**
  * F5:  node --test src/renderer/store/home-items-migration.harness.ts
@@ -87,4 +94,70 @@ test('homeFeatureTurnsOffOnlyForTheDefaultPair', () => {
         false,
     );
     assert.equal(homeFeatureShouldTurnOff({}), false);
+});
+
+/**
+ * D10 (search/Browse round): settings version 43. Fresh and Similar artists are Browse's now: the
+ * untouched default Home loses them, a customised Home keeps them and keeps drawing them.
+ */
+
+test('defaultLosesBrowseRows', () => {
+    assert.deepEqual(removeBrowseRows(rows(V38_DEFAULT_HOME_ORDER)), rows(HOME_ORDER_V43));
+    assert.deepEqual([...REMOVED_HOME_ITEMS], ['fresh', 'similarArtists']);
+    for (const id of REMOVED_HOME_ITEMS) assert.ok(!HOME_ORDER_V43.includes(id as never));
+    assert.equal(HOME_ORDER_V43.length, V38_DEFAULT_HOME_ORDER.length - 2);
+    // The default's other switches survive the step.
+    assert.deepEqual(
+        removeBrowseRows(rows(V38_DEFAULT_HOME_ORDER, ['random', 'fresh'])),
+        rows(HOME_ORDER_V43, ['random']),
+    );
+});
+
+test('v38OutputUnchanged', () => {
+    assert.deepEqual(
+        migrateHomeItems(rows(OLD_DEFAULT_HOME_ORDER)).map((r) => r.id),
+        [
+            'recentlyAdded',
+            'fresh',
+            'mixes',
+            'rediscovery',
+            'recentlyPlayed',
+            'mostPlayed',
+            'random',
+            'recentlyReleased',
+            'similarArtists',
+            'playlists',
+            'genres',
+        ],
+    );
+});
+
+test('customisedKeepsLayout', () => {
+    const custom = [
+        { disabled: false, id: 'mostPlayed' },
+        { disabled: true, id: 'fresh' },
+        { disabled: false, id: 'similarArtists' },
+        { disabled: false, id: 'genres' },
+    ];
+    assert.deepEqual(removeBrowseRows(custom), custom);
+    // A customised Home that holds the two rows still draws them.
+    const home = read('../features/home/routes/home-route.tsx');
+    assert.match(home, /\[HomeItem\.FRESH\]: \{ discoverId: 'fresh'/);
+    assert.match(home, /\[HomeItem\.SIMILAR_ARTISTS\]: \{/);
+});
+
+test('removingTwiceChangesNothing', () => {
+    const once = removeBrowseRows(rows(V38_DEFAULT_HOME_ORDER));
+    assert.deepEqual(removeBrowseRows(once), once);
+});
+
+test('importOldSettingsParses', () => {
+    // An imported old file runs the migration chain (`migrateSettings`), the enum keeps both ids, and
+    // the version-43 step is wired in.
+    const store = read('./settings.store.ts');
+    assert.match(store, /version < 43[\s\S]*?removeBrowseRows\(/);
+    assert.match(store, /version: 43,/);
+    assert.match(store, /HOME_ORDER_V43\.map\(/);
+    assert.match(store, /FRESH = 'fresh'/);
+    assert.match(store, /SIMILAR_ARTISTS = 'similarArtists'/);
 });

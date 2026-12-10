@@ -36,7 +36,6 @@ const ANSWER = {
 
 const routes = {
     activity: '/downloads',
-    fresh: '/fresh',
     home: '/',
     library: '/library',
     libraryMatches: '/library-matches',

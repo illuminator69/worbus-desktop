@@ -28,9 +28,10 @@ import { getEnvSettingsOverrides } from '/@/renderer/store/env-settings-override
 import { omitExportSecrets } from '/@/renderer/store/export-secrets';
 import { migrateBuiltInFont } from '/@/renderer/store/font-migration';
 import {
+    HOME_ORDER_V43,
     homeFeatureShouldTurnOff,
     migrateHomeItems,
-    NEW_DEFAULT_HOME_ORDER,
+    removeBrowseRows,
 } from '/@/renderer/store/home-items-migration';
 import { noteRestartOwedAfterReset } from '/@/renderer/store/reset-restart';
 import { migrateSongColumns } from '/@/renderer/store/song-columns-migration';
@@ -1315,8 +1316,8 @@ export const sidebarItems: SidebarItemType[] = [
     },
 ];
 
-// F5: the redesign's order (home-items-migration.ts moves the old default here).
-const homeItems = NEW_DEFAULT_HOME_ORDER.map((id) => ({
+// F5: the redesign's order, without Fresh and Similar artists since version 43 (home-items-migration.ts).
+const homeItems = HOME_ORDER_V43.map((id) => ({
     disabled: false,
     id: id as HomeItem,
 }));
@@ -3091,10 +3092,20 @@ export const useSettingsStore = createWithEqualityFn<SettingsSlice>()(
                     ) as typeof state.general.artistItems;
                 }
 
+                // Search/Browse round: the default Home leaves Fresh and Similar artists to Browse; a
+                // customised order is kept and keeps drawing them (home-items-migration.ts). Settings
+                // import runs this too.
+                if (version < 43 && state.general) {
+                    state.general.homeItems = removeBrowseRows(
+                        state.general.homeItems?.map((row) => ({ ...row, id: String(row.id) })) ??
+                            [],
+                    ) as typeof state.general.homeItems;
+                }
+
                 return persistedState;
             },
             name: 'store_settings',
-            version: 42,
+            version: 43,
         },
     ),
 );
