@@ -736,18 +736,19 @@ export const useIndexMirrorReady = (): void => {
  * answers 502 `retryable` when MusicBrainz did not answer) and it searches ANY
  * non-blank term: a two-character name such as "U2" is a real artist.
  */
-export const useLbBotArtistSearch = (term: string) => {
+export const useLbBotArtistSearch = (term: string, opts?: { images?: boolean }) => {
     const available = useLbBotAvailable();
     const q = term.trim();
+    const images = opts?.images === true;
     return useQuery<LbBotArtistCandidate[]>({
         enabled: !!lbBot && available && q.length > 0,
         gcTime: 10 * 60 * 1000,
         queryFn: async () => {
-            const result = await lbBot!.artistSearch(q);
+            const result = await lbBot!.artistSearch(q, { images });
             if (!result.ok || !result.data) throw new LbBotReadError(result);
             return result.data;
         },
-        queryKey: ['lbbot', 'artist-search', q],
+        queryKey: images ? ['lbbot', 'artist-search', q, 'images'] : ['lbbot', 'artist-search', q],
         refetchOnWindowFocus: false,
         retry: false,
         staleTime: 10 * 60 * 1000,
@@ -1746,6 +1747,29 @@ export const useLbBotAlbumLookup = (query: string, enabled = true) => {
         staleTime: 10 * 60 * 1000,
     });
     return useShownWithHub(result);
+};
+
+/**
+ * The result-shaped album lookup for search: a MusicBrainz outage (lb-bot answers 502 `retryable`)
+ * is an error, never an empty list, so the album half can say "Couldn't load albums" and offer Retry.
+ * An lb-bot without that change still answers 200 with an empty list, which reads as empty as today.
+ */
+export const useLbBotAlbumLookupChecked = (term: string) => {
+    const available = useLbBotAvailable();
+    const q = term.trim();
+    return useQuery<LbBotAlbumCandidate[]>({
+        enabled: !!lbBot && available && q.length >= LOOKUP_MIN_LENGTH,
+        gcTime: 10 * 60 * 1000,
+        queryFn: async () => {
+            const result = await lbBot!.albumLookupChecked(q);
+            if (!result.ok || !result.data) throw new LbBotReadError(result);
+            return result.data;
+        },
+        queryKey: ['lbbot', 'album-lookup-checked', q],
+        refetchOnWindowFocus: false,
+        retry: false,
+        staleTime: 10 * 60 * 1000,
+    });
 };
 
 /**

@@ -1,0 +1,186 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useCallback, useMemo } from 'react';
+
+import { useLbBotAvailable } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import {
+    useLbBotAlbumLookupChecked,
+    useLbBotArtistSearch,
+} from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { playlistsQueries } from '/@/renderer/features/playlists/api/playlists-api';
+import { searchQueries } from '/@/renderer/features/search/api/search-api';
+import { acceptAnswer } from '/@/renderer/features/search/model/query-keyed';
+import {
+    type Caps,
+    type Half,
+    type LibraryHalf,
+    type LibraryHits,
+    libraryPlaylistHits,
+    type OutsideHalves,
+    outsideRows,
+    type Row,
+} from '/@/renderer/features/search/model/search-model';
+import { useCurrentServerId } from '/@/renderer/store';
+import { useDebouncedValue } from '/@/shared/hooks/use-debounced-value';
+import {
+    type Album,
+    type AlbumArtist,
+    PlaylistListSort,
+    type Song,
+    SortOrder,
+} from '/@/shared/types/domain-types';
+import { LbBotAlbumCandidate, LbBotArtistCandidate } from '/@/shared/types/lbbot-types';
+
+/** The library half does not wait on a long pause: one search3 round trip after this. */
+export const LIBRARY_DEBOUNCE_MS = 60;
+/** The outside half costs lb-bot two MusicBrainz seconds a keystroke, so it waits longer. */
+export const OUTSIDE_DEBOUNCE_MS = 400;
+export const OUTSIDE_MIN_LENGTH = 3;
+
+export interface SearchData {
+    /** The library's own objects by row key, for the context menu and playing a row. */
+    entities: Record<string, Album | AlbumArtist | Song>;
+    library: LibraryHalf;
+    outside: OutsideHalves;
+    outsideAlbums: Half<LbBotAlbumCandidate>;
+    outsideArtists: Half<LbBotArtistCandidate>;
+    retryAlbums: () => void;
+    retryArtists: () => void;
+}
+
+const albumRow = (a: Album): Row => ({
+    id: a.id,
+    imageId: a.imageId,
+    imageUrl: a.imageUrl,
+    key: `album:${a.id}`,
+    kind: 'album',
+    rgid: a.mbzReleaseGroupId ?? undefined,
+    subtitle: a.albumArtists.map((x) => x.name).join(', '),
+    title: a.name,
+});
+
+const artistRow = (a: AlbumArtist): Row => ({
+    id: a.id,
+    imageId: a.imageId,
+    imageUrl: a.imageUrl,
+    key: `artist:${a.id}`,
+    kind: 'artist',
+    mbid: a.mbz ?? undefined,
+    subtitle: '',
+    title: a.name,
+});
+
+const songRow = (s: Song): Row => ({
+    durationMs: s.duration,
+    id: s.id,
+    imageId: s.imageId,
+    imageUrl: s.imageUrl,
+    key: `song:${s.id}`,
+    kind: 'song',
+    subtitle: [s.artists.map((x) => x.name).join(', '), s.album].filter(Boolean).join(' · '),
+    title: s.name,
+});
+
+/**
+ * The three halves of a search, each keyed by the query it answers:
+ *  - the library (one `search3` plus the cached playlist list filtered locally), after 60 ms;
+ *  - MusicBrainz artists and MusicBrainz albums (lb-bot), after 400 ms and 3 characters, each settling
+ *    and failing on its own.
+ * An outside half is `looking` from the first keystroke until its answer for THIS query lands, so a
+ * further keystroke keeps the placeholders and an answer for an older query is never drawn.
+ */
+export const useSearchData = (
+    query: string,
+    opts: { caps: Caps; enabled: boolean },
+): SearchData => {
+    const { caps, enabled } = opts;
+    const serverId = useCurrentServerId();
+    const lbAvailable = useLbBotAvailable();
+
+    const typed = query.trim();
+    const [libraryTerm = ''] = useDebouncedValue(typed, LIBRARY_DEBOUNCE_MS);
+    const [outsideTerm = ''] = useDebouncedValue(typed, OUTSIDE_DEBOUNCE_MS);
+
+    const libraryOn = enabled && libraryTerm !== '';
+    const search = useQuery({
+        ...searchQueries.search({
+            query: {
+                albumArtistLimit: caps.artists,
+                albumLimit: caps.albums,
+                query: libraryTerm,
+                songLimit: caps.songs,
+            },
+            serverId,
+        }),
+        enabled: libraryOn,
+        placeholderData: keepPreviousData,
+        staleTime: 30 * 1000,
+    });
+
+    const playlists = useQuery(
+        playlistsQueries.list({
+            options: { enabled: enabled && typed !== '', staleTime: 1000 * 60 * 5 },
+            query: { sortBy: PlaylistListSort.NAME, sortOrder: SortOrder.ASC, startIndex: 0 },
+            serverId,
+        }),
+    );
+
+    const outsideOn = enabled && lbAvailable && outsideTerm.length >= OUTSIDE_MIN_LENGTH;
+    const wantsOutside = enabled && lbAvailable && typed.length >= OUTSIDE_MIN_LENGTH;
+    const artistQuery = useLbBotArtistSearch(outsideOn ? outsideTerm : '', { images: true });
+    const albumQuery = useLbBotAlbumLookupChecked(outsideOn ? outsideTerm : '');
+
+    const entities = useMemo(() => {
+        const out: Record<string, Album | AlbumArtist | Song> = {};
+        for (const a of search.data?.albumArtists ?? []) out[`artist:${a.id}`] = a;
+        for (const a of search.data?.albums ?? []) out[`album:${a.id}`] = a;
+        for (const s of search.data?.songs ?? []) out[`song:${s.id}`] = s;
+        return out;
+    }, [search.data]);
+
+    const library = useMemo<LibraryHalf>(() => {
+        if (!enabled || typed === '') return { state: 'idle' };
+        if (search.isError && !search.data) return { state: 'failed' };
+        if (!search.data) return { state: 'looking' };
+        const hits: LibraryHits = {
+            albums: search.data.albums.map(albumRow),
+            artists: search.data.albumArtists.map(artistRow),
+            playlists: libraryPlaylistHits(playlists.data?.items ?? [], typed, caps.playlists),
+            songs: search.data.songs.map(songRow),
+        };
+        return { items: hits, state: 'done' };
+    }, [caps.playlists, enabled, playlists.data, search.data, search.isError, typed]);
+
+    // Each answer is dropped unless it was asked for what is typed now.
+    const outsideArtists = useMemo<Half<LbBotArtistCandidate>>(() => {
+        if (!wantsOutside) return { state: 'idle' };
+        if (!outsideOn || !acceptAnswer(typed, outsideTerm)) return { state: 'looking' };
+        if (artistQuery.isError) return { state: 'failed' };
+        if (artistQuery.data) return { items: artistQuery.data, state: 'done' };
+        return { state: 'looking' };
+    }, [artistQuery.data, artistQuery.isError, outsideOn, outsideTerm, typed, wantsOutside]);
+
+    const outsideAlbums = useMemo<Half<LbBotAlbumCandidate>>(() => {
+        if (!wantsOutside) return { state: 'idle' };
+        if (!outsideOn || !acceptAnswer(typed, outsideTerm)) return { state: 'looking' };
+        if (albumQuery.isError) return { state: 'failed' };
+        if (albumQuery.data) return { items: albumQuery.data, state: 'done' };
+        return { state: 'looking' };
+    }, [albumQuery.data, albumQuery.isError, outsideOn, outsideTerm, typed, wantsOutside]);
+
+    const outside = useMemo<OutsideHalves>(() => {
+        const albumRgids = new Set<string>();
+        const artistMbids = new Set<string>();
+        if (library.state === 'done') {
+            for (const a of library.items.albums) if (a.rgid) albumRgids.add(a.rgid);
+            for (const a of library.items.artists) if (a.mbid) artistMbids.add(a.mbid);
+        }
+        return outsideRows(outsideArtists, outsideAlbums, { albumRgids, artistMbids }, caps);
+    }, [caps, library, outsideAlbums, outsideArtists]);
+
+    const refetchArtists = artistQuery.refetch;
+    const refetchAlbums = albumQuery.refetch;
+    const retryArtists = useCallback(() => void refetchArtists(), [refetchArtists]);
+    const retryAlbums = useCallback(() => void refetchAlbums(), [refetchAlbums]);
+
+    return { entities, library, outside, outsideAlbums, outsideArtists, retryAlbums, retryArtists };
+};

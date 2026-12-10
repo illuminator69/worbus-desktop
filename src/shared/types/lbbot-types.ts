@@ -366,6 +366,8 @@ export interface LbBotAlbumTrackTag {
 export interface LbBotArtistCandidate {
     country: string;
     disambiguation: string;
+    /** A Deezer photo found by exact name, only when the lookup asked for `images` ("" or absent: none). */
+    imageUrl?: string;
     mbid: string;
     name: string;
     score: number;

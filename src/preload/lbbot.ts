@@ -317,8 +317,11 @@ const artistLookup = (q: string): Promise<LbBotArtistCandidate[]> =>
     ipcRenderer.invoke('lbbot-artist-lookup', { q });
 
 /** The picker's artist search, result-shaped: an error is not "no artists found". */
-const artistSearch = (q: string): Promise<LbBotResult<LbBotArtistCandidate[]>> =>
-    ipcRenderer.invoke('lbbot-artist-search', { q });
+const artistSearch = (
+    q: string,
+    opts?: { images?: boolean },
+): Promise<LbBotResult<LbBotArtistCandidate[]>> =>
+    ipcRenderer.invoke('lbbot-artist-search', { images: opts?.images === true, q });
 
 /** MusicBrainz album search, with each hit marked owned or not. Same empty-array
  *  contract as `artistLookup`. */

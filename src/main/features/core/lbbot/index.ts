@@ -1722,6 +1722,7 @@ ipcMain.handle(
                 {
                     country: str(r.country),
                     disambiguation: str(r.disambiguation),
+                    ...(str(r.imageUrl) ? { imageUrl: str(r.imageUrl) } : {}),
                     mbid,
                     name: str(r.name),
                     score: num(r.score),
@@ -1737,10 +1738,17 @@ ipcMain.handle(
 // found", which the fail-soft lookup above cannot tell apart.
 ipcMain.handle(
     'lbbot-artist-search',
-    async (_event, args: { q: string }): Promise<LbBotResult<LbBotArtistCandidate[]>> => {
+    async (
+        _event,
+        args: { images?: boolean; q: string },
+    ): Promise<LbBotResult<LbBotArtistCandidate[]>> => {
         const q = (args.q ?? '').trim();
         if (!q) return { data: [], error: '', ok: true, status: 200 };
-        const result = await request('GET', '/lb/artist/lookup', { params: { q } });
+        // `images` asks lb-bot for a Deezer photo per candidate (at most four lookups); an older lb-bot
+        // or hub ignores it and the candidates simply carry no `imageUrl`.
+        const result = await request('GET', '/lb/artist/lookup', {
+            params: args.images ? { images: '1', q } : { q },
+        });
         if (!result.ok)
             return failed<LbBotArtistCandidate[]>(result.status, result.error, false, {
                 code: result.code,
@@ -1758,6 +1766,7 @@ ipcMain.handle(
                     {
                         country: str(r.country),
                         disambiguation: str(r.disambiguation),
+                        ...(str(r.imageUrl) ? { imageUrl: str(r.imageUrl) } : {}),
                         mbid,
                         name: str(r.name),
                         score: num(r.score),
