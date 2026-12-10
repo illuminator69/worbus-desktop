@@ -2343,6 +2343,22 @@
             "soundPlay": "Play",
             "soundAddToQueue": "Add to queue",
             "soundNone": "No matches. Sound search may be switched off or your library is not analyzed yet."
+        },
+        "browse": {
+            "title": "Browse",
+            "genres": "Genres",
+            "genresLine": "All styles",
+            "charts": "Charts",
+            "chartsLine": "From Deezer’s chart",
+            "picks": "Editors’ picks",
+            "picksLine": "Picked by Deezer’s editors",
+            "fresh": "Fresh",
+            "freshLine": "New from artists you have",
+            "discover": "Discover",
+            "discoverLine": "Music you don’t have yet, and why it’s here",
+            "seeAll": "See all",
+            "inLibrary": "In library",
+            "notInLibrary": "Not in library"
         }
     }
 }

@@ -127,6 +127,8 @@ const LbBotExternalAlbumRoute = lazy(
 
 const SearchRoute = lazy(() => import('/@/renderer/features/search/routes/search-route'));
 
+const BrowseRoute = lazy(() => import('/@/renderer/features/browse/routes/browse-route'));
+
 const SoundSearchRoute = lazy(
     () => import('/@/renderer/features/search/routes/sound-search-route'),
 );
@@ -288,6 +290,7 @@ export const AppRouter = () => {
                                             element={<SearchRoute />}
                                             path={AppRoute.SEARCH_ALL}
                                         />
+                                        <Route element={<BrowseRoute />} path={AppRoute.BROWSE} />
                                         <Route
                                             element={<SoundSearchRoute />}
                                             path={AppRoute.SOUND_SEARCH}

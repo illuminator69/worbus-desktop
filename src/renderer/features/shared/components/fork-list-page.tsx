@@ -17,6 +17,7 @@ import { Stack } from '/@/shared/components/stack/stack';
  * scrolling content.
  */
 export const ForkListPage = ({
+    above,
     actions,
     children,
     count,
@@ -24,6 +25,8 @@ export const ForkListPage = ({
     filters,
     title,
 }: {
+    /** Drawn above the header (the Browse switcher on a Browse page). */
+    above?: ReactNode;
     actions?: ReactNode;
     children: ReactNode;
     count?: null | number;
@@ -33,6 +36,7 @@ export const ForkListPage = ({
 }) => (
     <AnimatedPage>
         <Stack gap={0}>
+            {above && <div style={{ padding: '12px 24px 0' }}>{above}</div>}
             <PageHeader>
                 <LibraryHeaderBar ignoreMaxWidth>
                     <LibraryHeaderBar.Title>{title}</LibraryHeaderBar.Title>

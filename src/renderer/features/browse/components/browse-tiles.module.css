@@ -1,0 +1,86 @@
+.row {
+    display: flex;
+    gap: 12px;
+    width: 100%;
+}
+
+.tile {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-width: 0;
+    height: 116px;
+    padding: 12px 14px;
+    overflow: hidden;
+    color: #fff;
+    text-align: start;
+    cursor: pointer;
+    background: linear-gradient(135deg, var(--tile-a), var(--tile-b));
+    border: 2px solid transparent;
+    border-radius: 12px;
+    transition:
+        height 320ms var(--motion-ease, ease),
+        filter 320ms var(--motion-ease, ease),
+        opacity 320ms var(--motion-ease, ease);
+}
+
+.tile:hover {
+    filter: brightness(1.12);
+}
+
+.compact .tile {
+    height: 72px;
+    padding: 8px 12px;
+}
+
+/* Coming from the hub, the row starts tall and eases to 72 px: one clock for the whole gesture. */
+.compress .tile {
+    @media (prefers-reduced-motion: no-preference) {
+        animation: compress 320ms var(--motion-ease, ease);
+    }
+}
+
+@keyframes compress {
+    from {
+        height: 116px;
+    }
+
+    to {
+        height: 72px;
+    }
+}
+
+.compact .tile[data-state='other'] {
+    opacity: 0.6;
+    filter: saturate(0.35);
+}
+
+.compact .tile[data-state='other']:hover {
+    opacity: 0.9;
+}
+
+.compact .tile[data-state='current'] {
+    border-color: var(--theme-colors-primary-filled);
+}
+
+.name {
+    overflow: hidden;
+    font-size: 16px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.line {
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    opacity: 0.85;
+}
+
+.compact .line {
+    display: none;
+}

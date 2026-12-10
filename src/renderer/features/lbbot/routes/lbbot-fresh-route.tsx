@@ -3,6 +3,7 @@ import { generatePath, useNavigate } from 'react-router';
 
 import styles from './lbbot-fresh-route.module.css';
 
+import { BrowseTiles } from '/@/renderer/features/browse/components/browse-tiles';
 import { DiscoverTile } from '/@/renderer/features/discover/components/discover-tile';
 import { SizedLabel } from '/@/renderer/features/lbbot/components/follow-control';
 import {
@@ -277,6 +278,7 @@ const LbBotFreshRoute = () => {
 
     return (
         <ForkListPage
+            above={<BrowseTiles current="fresh" />}
             actions={
                 // Shown with 0 follows too: the follows page says how to follow.
                 followsSupported ? (
