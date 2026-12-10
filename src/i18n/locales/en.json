@@ -2330,7 +2330,19 @@
             "removeRecent": "Remove {{query}} from recent searches",
             "emptyPage": "Type to search your library and MusicBrainz.",
             "pageNothing": "Nothing found for “{{query}}”",
-            "get": "Get"
+            "get": "Get",
+            "soundTitle": "Search by sound",
+            "soundRow": "Search by sound: “{{query}}”",
+            "soundSub": "Songs that sound like this · AudioMuse",
+            "soundNotAnalyzed": "Unavailable: your library hasn't been analyzed by AudioMuse yet",
+            "soundHubDown": "Unavailable: the hub isn't answering",
+            "soundUnreachable": "Unavailable: can't reach the server",
+            "soundOff": "Unavailable: sound search is switched off",
+            "soundCheckAgain": "Check again",
+            "soundPageSub": "Songs from your library, closest first",
+            "soundPlay": "Play",
+            "soundAddToQueue": "Add to queue",
+            "soundNone": "No matches. Sound search may be switched off or your library is not analyzed yet."
         }
     }
 }

@@ -1,0 +1,73 @@
+import { useTranslation } from 'react-i18next';
+
+import styles from './sound-row.module.css';
+
+import { useClapProbe } from '/@/renderer/features/search/hooks/use-clap-probe';
+import { type ClapReason, soundRowShown } from '/@/renderer/features/search/model/clap-reason';
+import { Icon } from '/@/shared/components/icon/icon';
+
+const REASON_KEY: Record<Exclude<ClapReason, 'not-configured' | 'ok'>, string> = {
+    'clap-off': 'naviConnect.search.soundOff',
+    'hub-unreachable': 'naviConnect.search.soundHubDown',
+    'not-analyzed': 'naviConnect.search.soundNotAnalyzed',
+    unreachable: 'naviConnect.search.soundUnreachable',
+};
+
+/** Whether the row is on screen (and so reachable by keyboard): after the probe answered, and set up. */
+export const useSoundRowShown = (): boolean => soundRowShown(useClapProbe().data?.reason);
+
+/**
+ * "Search by sound: “q”", pinned above the panel's footer and first on the page's All. When AudioMuse is
+ * set up but cannot answer, the row says why (two lines when it must) and "Check again" asks again.
+ */
+export const SoundRow = ({
+    highlighted,
+    onOpen,
+    query,
+}: {
+    highlighted?: boolean;
+    onOpen: () => void;
+    query: string;
+}) => {
+    const { t } = useTranslation();
+    const probe = useClapProbe();
+    const reason = probe.data?.reason;
+    if (!soundRowShown(reason)) return null;
+    const usable = reason === 'ok';
+
+    return (
+        <div
+            className={styles.row}
+            data-highlighted={highlighted}
+            data-usable={usable}
+            onClick={usable ? onOpen : () => void probe.refetch()}
+            role="option"
+        >
+            <span className={styles.icon}>
+                <Icon icon="mediaPlay" size="md" />
+            </span>
+            <span className={styles.text}>
+                <span className={styles.title}>
+                    {t('naviConnect.search.soundRow', { query: query.trim() })}
+                </span>
+                <span className={styles.sub}>
+                    {usable
+                        ? t('naviConnect.search.soundSub')
+                        : t(REASON_KEY[reason as keyof typeof REASON_KEY])}
+                </span>
+            </span>
+            {!usable && (
+                <button
+                    className={styles.again}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        void probe.refetch();
+                    }}
+                    type="button"
+                >
+                    {t('naviConnect.search.soundCheckAgain')}
+                </button>
+            )}
+        </div>
+    );
+};

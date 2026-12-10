@@ -7,6 +7,7 @@ import styles from './search-page.module.css';
 import { RecentSearches } from '/@/renderer/features/search/components/recent-searches';
 import { SearchGroups } from '/@/renderer/features/search/components/search-groups';
 import { searchRowPath } from '/@/renderer/features/search/components/search-row-path';
+import { SoundRow } from '/@/renderer/features/search/components/sound-row';
 import { useSearchData } from '/@/renderer/features/search/hooks/use-search-data';
 import { pushRecent } from '/@/renderer/features/search/model/recent';
 import {
@@ -19,6 +20,7 @@ import {
 } from '/@/renderer/features/search/model/search-model';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { useIsMobile } from '/@/renderer/hooks/use-is-mobile';
+import { AppRoute } from '/@/renderer/router/routes';
 import { useAppStore, useAppStoreActions } from '/@/renderer/store';
 import { Button } from '/@/shared/components/button/button';
 import { Icon } from '/@/shared/components/icon/icon';
@@ -164,12 +166,27 @@ export const SearchPage = () => {
                                 {t('naviConnect.search.pageNothing', { query: query.trim() })}
                             </div>
                         ) : (
-                            <SearchGroups
-                                data={data}
-                                groups={groups}
-                                pathFor={pathFor}
-                                view={view}
-                            />
+                            <>
+                                {type === 'all' && (
+                                    <SoundRow
+                                        onOpen={() =>
+                                            navigate({
+                                                pathname: AppRoute.SOUND_SEARCH,
+                                                search: createSearchParams({
+                                                    query: query.trim(),
+                                                }).toString(),
+                                            })
+                                        }
+                                        query={query}
+                                    />
+                                )}
+                                <SearchGroups
+                                    data={data}
+                                    groups={groups}
+                                    pathFor={pathFor}
+                                    view={view}
+                                />
+                            </>
                         )}
                     </>
                 )}

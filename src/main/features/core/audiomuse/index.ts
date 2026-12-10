@@ -3,6 +3,7 @@ import { ipcMain } from 'electron';
 import { getHubConfig, hubAuth, hubEvents } from '../hub';
 import { fingerprintRequest } from './fingerprint-request';
 
+import { type ClapProbe, clapReason, type ClapReason } from '/@/shared/utils/clap-reason';
 import { type FingerprintAnswer, fingerprintRefusal } from '/@/shared/utils/fingerprint-refusal';
 
 /**
@@ -269,9 +270,8 @@ ipcMain.handle(
 // /api/clap/stats merges get_cache_stats() ({loaded, song_count, ...}) with
 // clap_enabled. Available = feature on AND the embedding index is loaded
 // (song_count>0, or the explicit loaded flag).
-const statsAvailable = (stats: Record<string, unknown>): boolean =>
-    stats.clap_enabled === true &&
-    (stats.loaded === true || (toFiniteNumber(stats.song_count) ?? 0) > 0);
+const statsAnalysed = (stats: Record<string, unknown>): boolean =>
+    stats.loaded === true || (toFiniteNumber(stats.song_count) ?? 0) > 0;
 
 const fetchClapStats = async (ep: Endpoint): Promise<null | Record<string, unknown>> => {
     try {
@@ -292,9 +292,32 @@ const fetchClapStats = async (ep: Endpoint): Promise<null | Record<string, unkno
 // Fail-soft: false on any error.
 ipcMain.handle(
     'audiomuse-clap-stats',
-    async (_event, args: { baseUrl: string; token: string }): Promise<{ available: boolean }> => {
+    async (
+        _event,
+        args: { baseUrl: string; token: string },
+    ): Promise<{ available: boolean; reason: ClapReason }> => {
+        const answer = (probe: ClapProbe) => {
+            const reason = clapReason(probe);
+            return { available: reason === 'ok', reason };
+        };
+        const fromStats = (
+            stats: Record<string, unknown>,
+            links: { hubReachable: boolean | null; upstreamReachable: boolean | null },
+        ): ClapProbe => ({
+            analysed: statsAnalysed(stats),
+            clapEnabled: stats.clap_enabled === true,
+            configured: true,
+            ...links,
+        });
+        const none: ClapProbe = {
+            analysed: null,
+            clapEnabled: null,
+            configured: false,
+            hubReachable: null,
+            upstreamReachable: null,
+        };
         const ep = endpoint(args);
-        if (!ep) return { available: false };
+        if (!ep) return answer(none);
         const stats = await fetchClapStats(ep);
         // Two ways the hub route can be useless: it reports no AudioMuse configured, or
         // it doesn't answer with anything parseable at all — unreachable, or too old to
@@ -304,18 +327,36 @@ ipcMain.handle(
         // Tier 2 silently dead, because endpoint() always prefers the hub.
         if (ep.viaHub && (!stats || stats.configured === false)) {
             hubDemotedAt = Date.now();
-            if (!args.baseUrl || !args.token) return { available: false };
+            if (!args.baseUrl || !args.token) {
+                // The hub said no AudioMuse is set up (row hidden), or did not answer at all.
+                return answer(stats ? none : { ...none, configured: true, hubReachable: false });
+            }
             const direct = await fetchClapStats({
                 base: trimBase(args.baseUrl),
                 token: args.token,
                 viaHub: false,
             });
-            return { available: direct ? statsAvailable(direct) : false };
+            return answer(
+                direct
+                    ? fromStats(direct, { hubReachable: null, upstreamReachable: true })
+                    : { ...none, configured: true, upstreamReachable: false },
+            );
         }
-        if (!stats) return { available: false };
-        if (ep.viaHub && stats.upstreamReachable === false) return { available: false };
+        if (!stats) {
+            return answer({
+                ...none,
+                configured: true,
+                hubReachable: ep.viaHub ? false : null,
+                upstreamReachable: ep.viaHub ? null : false,
+            });
+        }
         if (ep.viaHub && stats.configured === true) hubDemotedAt = 0;
-        return { available: statsAvailable(stats) };
+        return answer(
+            fromStats(stats, {
+                hubReachable: ep.viaHub ? true : null,
+                upstreamReachable: ep.viaHub && stats.upstreamReachable === false ? false : true,
+            }),
+        );
     },
 );
 

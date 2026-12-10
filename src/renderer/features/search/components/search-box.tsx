@@ -6,7 +6,10 @@ import styles from './search-box.module.css';
 
 import { QuickPanel } from '/@/renderer/features/search/components/quick-panel';
 import { searchRowPath } from '/@/renderer/features/search/components/search-row-path';
+import { SoundRow } from '/@/renderer/features/search/components/sound-row';
+import { useClapProbe } from '/@/renderer/features/search/hooks/use-clap-probe';
 import { useSearchData } from '/@/renderer/features/search/hooks/use-search-data';
+import { soundRowShown } from '/@/renderer/features/search/model/clap-reason';
 import { type PanelKey, panelKeys } from '/@/renderer/features/search/model/panel-keys';
 import { buildPanelModel } from '/@/renderer/features/search/model/panel-rows';
 import { pushRecent } from '/@/renderer/features/search/model/recent';
@@ -56,6 +59,8 @@ export const SearchBox = () => {
     const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
     const inputRef = useRef<HTMLInputElement | null>(null);
 
+    const probe = useClapProbe();
+    const soundShown = soundRowShown(probe.data?.reason);
     const data = useSearchData(value, { caps: PANEL_CAPS, enabled: !onPage && trimmed !== '' });
 
     const model = useMemo(
@@ -65,9 +70,9 @@ export const SearchBox = () => {
                     albums: PANEL_CAPS.outsideAlbums,
                     artists: PANEL_CAPS.outsideArtists,
                 },
-                sound: false,
+                sound: soundShown,
             }),
-        [data.library, data.outside],
+        [data.library, data.outside, soundShown],
     );
 
     const visible = open && !onPage && trimmed !== '' && model.visible;
@@ -120,6 +125,18 @@ export const SearchBox = () => {
         [data.entities, data.library],
     );
 
+    const openSound = useCallback(() => {
+        if (probe.data?.reason !== 'ok') {
+            void probe.refetch();
+            return;
+        }
+        setOpen(false);
+        navigate({
+            pathname: AppRoute.SOUND_SEARCH,
+            search: createSearchParams({ query: trimmed }).toString(),
+        });
+    }, [navigate, probe, trimmed]);
+
     const openRow = useCallback(
         (row: Row) => {
             const path = pathFor(row);
@@ -168,6 +185,7 @@ export const SearchBox = () => {
             case 'open': {
                 const item = model.items.find((i) => i.key === result.highlighted);
                 if (item?.kind === 'row') openRow(item.row);
+                else if (item?.kind === 'sound') openSound();
                 else openPage();
                 break;
             }
@@ -248,6 +266,15 @@ export const SearchBox = () => {
                     }}
                     query={value}
                     refreshing={false}
+                    soundSlot={
+                        soundShown ? (
+                            <SoundRow
+                                highlighted={highlighted === 'sound'}
+                                onOpen={openSound}
+                                query={value}
+                            />
+                        ) : undefined
+                    }
                 />
             )}
         </div>

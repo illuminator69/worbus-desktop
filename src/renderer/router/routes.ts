@@ -68,6 +68,8 @@ export enum AppRoute {
     SEARCH_ALL = '/search',
     SERVERS = '/servers',
     SETTINGS = '/settings',
+    /** Search by sound: the AudioMuse text-to-audio results for `?query=`. */
+    SOUND_SEARCH = '/search/sound',
     /** navi-connect: albums nobody was sharing, kept for lb-bot's slow
      *  periodic re-search. Reached from Downloads, where the failure that puts
      *  an album here is reported. */

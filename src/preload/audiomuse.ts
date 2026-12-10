@@ -1,3 +1,4 @@
+import type { ClapReason } from '/@/shared/utils/clap-reason';
 import type { FingerprintAnswer } from '/@/shared/utils/fingerprint-refusal';
 
 import { ipcRenderer } from 'electron';
@@ -58,7 +59,10 @@ const clapSearch = (
 ): Promise<ClapResult[]> =>
     ipcRenderer.invoke('audiomuse-clap-search', { baseUrl, limit, query, token });
 
-const clapStats = (baseUrl: string, token: string): Promise<{ available: boolean }> =>
+const clapStats = (
+    baseUrl: string,
+    token: string,
+): Promise<{ available: boolean; reason: ClapReason }> =>
     ipcRenderer.invoke('audiomuse-clap-stats', { baseUrl, token });
 
 export const audioMuse = {

@@ -3,6 +3,7 @@ import isElectron from 'is-electron';
 import i18n from '/@/i18n/i18n';
 import { hubSetUpNow } from '/@/renderer/store/hub-set-up';
 import { ServerListItem } from '/@/shared/types/domain-types';
+import { type ClapReason } from '/@/shared/utils/clap-reason';
 import { refusalLine } from '/@/shared/utils/fingerprint-refusal';
 
 // navi-connect Tier 2: AudioMuse-AI core API, for what the hub's stations do not cover: CLAP
@@ -101,10 +102,16 @@ export const fetchClapSearch = async (
     return api.clapSearch(settings.url, settings.token, query.trim(), limit);
 };
 
-// Probe whether CLAP search is usable on the server (enabled + embeddings loaded).
-export const fetchClapAvailable = async (settings: AudioMuseSettings): Promise<boolean> => {
+// Probe CLAP search: usable or not, and why not (the hub, the server, the switch, the analysis).
+export const fetchClapProbe = async (
+    settings: AudioMuseSettings,
+): Promise<{ available: boolean; reason: ClapReason }> => {
     const api = bridge();
-    if (!api || !audioMuseConfigured(settings)) return false;
-    const { available } = await api.clapStats(settings.url, settings.token);
-    return available;
+    if (!api || !audioMuseConfigured(settings))
+        return { available: false, reason: 'not-configured' };
+    return api.clapStats(settings.url, settings.token);
 };
+
+// Probe whether CLAP search is usable on the server (enabled + embeddings loaded).
+export const fetchClapAvailable = async (settings: AudioMuseSettings): Promise<boolean> =>
+    (await fetchClapProbe(settings)).available;
