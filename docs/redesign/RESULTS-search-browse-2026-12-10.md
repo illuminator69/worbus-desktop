@@ -73,3 +73,101 @@ Heavy commands go through `~/standins/p7/heavy run search-D -- ...`. The stand-i
 - real MusicBrainz and Deezer answers (the plan's stand-ins stand in for both);
 - a real old-settings import through `migrateSettings` (source guard only);
 - the four AudioMuse unavailable reasons against a real hub.
+
+## 6. Walk on the VM (2026-12-10)
+
+Section 3 has now been run, in part. Read sections 1 to 5 as written before the walk; this section says what was
+watched. Everything here was seen on the sandbox VM (GNOME on Wayland, the window locked and occluded, a nested
+software renderer), never on the owner's GPU. Fixes the walk forced are in `13b0cda9` (W1, W2 below) and the review
+fixes in `b5f733d6`.
+
+**Desktop stack for the Discover page (design section 6).** After the owner's ruling the desktop stack is **four
+sources (fresh, similar, chart, picks), dealt f1 s1 c1 p1 f2 ...**, plus **one row above it**, "Your weekly playlists
+and the albums from them" (ListenBrainz playlists first, then the weekly-missing albums as Not in library + Get;
+nothing when both are empty). Catalogue id `weekly-playlists` replaces `listenbrainz` and `weekly-missing`.
+
+### Builds and stand-ins
+
+- Desktop: `electron-vite dev` from `~/src/wt/search-D` (CDP 4967), its own `XDG_CONFIG_HOME`, cast discovery stubbed,
+  Chromium's outside network refused (proxy `:9`, loopback bypassed).
+- Navidrome: the scratch `nd-p2` (4950). Fake MusicBrainz and ListenBrainz (4960), fake Deezer (4961, modes ok / fail /
+  empty; genre 106's editorial selection is empty), fake AudioMuse (4962), lb-bot lane S `edc6fa9` (4963, its Deezer
+  pointed at 4961), a relay between hub and lb-bot (4966, status and delay overrides), hub lane H `76d39ae` (4964).
+- Old side for the matrix: lb-bot `45c5189` and hub `f3f6351`, both `git archive` copies run as the same stack.
+- The stand-in Deezer first served SVG art without a CORS header; the app rejects an `xml` content type as "not an
+  image" and `fetch` needs CORS, so no photo could land. That was the stand-in, not the app. It now serves a PNG with
+  `Access-Control-Allow-Origin: *`. Real Deezer's CDN headers are NOT VERIFIED (see section 5).
+
+### States, verdicts and frames
+
+Frames are DSF 1 at 1280 x 800 (a 1214 x 731 viewport) under `~/standins/designs-2026-11-14/search-browse-D/shots/`.
+
+| Board | State | Verdict | Seen |
+|---|---|---|---|
+| 8c | panel: library only, outside looking, one half failed, both failed, nothing in the library, nothing anywhere, short query | PASS | `8c-*.png`. After W2 an owned artist is no longer listed twice. |
+| 8d | page: groups, scope outside + songs, albums delayed (placeholders), both failed with an empty library, nothing | PASS | `8d-*.png`; a failed half keeps its group with a Retry; Retry returns to "looking". |
+| 8e | rows / cards, both halves failed and an empty library | PASS | `8e-*.png`. Counts below. |
+| 8g | Browse hub: previews of six, a rank badge on Charts | PASS | `8g-browse-hub.png` (338 nodes). |
+| 8o | hub to a page compresses the tile row 116 to 72 px, one history entry | PASS | `8o-charts-from-hub.png`; 116 at 0 ms, 73 at 400 ms, 72 at 900 ms (page clock). |
+| 8i | Charts failing (Rock): "Couldn't load this list." with Retry | PASS | `8i-fail-charts-rock.png`. |
+| 8i | Picks failing (Rock) | PARTIAL | reads "Nothing here for this genre.", not the failure line: lb-bot's `deezer_editorial` swallows a Deezer error and answers 200 with no albums, so the client cannot tell an outage from an empty selection. Server side, lane S. |
+| 8i | empty genre 106 / Rap chart empty | PASS | "Nothing here for this genre." (`8i-empty-*.png`) |
+| 8j | ListenBrainz-only chart | PARTIAL | the empty wording ("Nothing on this chart right now.") only; the fake ListenBrainz chart has no rows, so a filled one was not drawn. |
+| 8h | Discover: the weekly row on top, then the four-source stack | PASS | `8h-discover-weekly-row.png`: two playlists, then two "Not owned" album tiles. The Get control is a hover state and was not captured; `albumsCarryGet` covers it as a harness test. |
+| 8k | artist photos | PASS | `8k-artists-photos-top.png`: the placeholders and the photos fill the same 207.5 px squares (no box moved), 30 artists in 3 requests of at most 20 names on the first scroll, none on a second visit. |
+| 8m | Navidrome only (lb-bot and relay stopped) | PASS | `8m-browse-lbbot-down.png`: Browse offers Genres only, no hole; the panel still answers from the library. |
+| 8n | old hub + old lb-bot | PASS | `8n-old-browse.png`, `8n-old-artists-no-photos.png`: Genres only, no picture request is made, Navidrome's own star placeholder stays, the panel has no Search by sound row and no outside half. |
+| reduced motion | `prefers-reduced-motion: reduce` | PASS | panel animation 0.11 s becomes 0 (1e-05 s); Browse had 15 animated or transitioned nodes, now 0. |
+| keys | Tab closes the panel, Escape closes it then clears, Ctrl K focuses the field, IME composing is ignored | PASS (Tab, Escape, Ctrl K); IME NOT VERIFIED in a running app (harness only) |
+
+Walk defects found and fixed: **W1** the window opened blank because `NativeMenuSyncEffect` sits above the router and
+used `useNavigate` (now `openSearchPage()`, with a guard harness); **W2** `search3` artists carry `musicBrainzId`, which
+the Subsonic normaliser dropped, so outside artists could not be matched to library ones (now kept, with a harness).
+
+### DOM node counts (nd-p2; the plan asked for 50 rows per group)
+
+| Surface | Nodes |
+|---|---|
+| quick panel, 9 rows ("hollow") | 100 (about 11 per row, so about 290 at the 26-row cap) |
+| Browse hub | 338 |
+| search page, rows view, 37 rows ("kiosk": 4 + 14 + 19) | 1,295 (about 35 per row) |
+| search page, cards view, the same 37 | 478 (about 12 per row) |
+| search page, rows view, 71 rows (earlier run) | 2,817 |
+
+**50 rows in every group (150 rows) could not be built: nd-p2's largest group is 19.** Extrapolated at the measured
+per-row cost, rows would be about 5,000 nodes and cards about 1,800. The rows view is over the review's budget at that
+size; this is a concern, not a measured number.
+
+### Timings (VM, page clock, MutationObserver; not the owner's GPU)
+
+Last keystroke to the first library row naming the query, fresh queries: 102, 95, 105, 101 ms (a fifth, 14 ms, was
+already cached). The panel's own debounce is 60 ms. Panel fade: 0.11 s. The first screenshot of a locked, occluded window
+takes 10 to 70 s; `requestAnimationFrame` never fires there, so no frame-based figure was taken.
+
+### Old and new (section 4 now run)
+
+| Server | Seen |
+|---|---|
+| old hub + old lb-bot | no photos, no picture request, Browse Genres only, panel without the outside half, no error anywhere |
+| new lb-bot, new hub, lb-bot down | Browse Genres only, panel from the library only |
+| album outage (relay returning 502 for the album lookup) | the albums half reads empty with its failed-half Retry on the page, as today's wording; see 8d |
+
+Mixed pairs (new lb-bot with old hub, old lb-bot with new hub) were not run.
+
+### NOT VERIFIED
+
+**Watched running:**
+- the owner's GPU timings and the feel of the compress and the panel fade (the VM window is occluded; its transitions can
+  be late);
+- the Get button on a weekly Not owned tile (hover state; harness only);
+- the 300-artist scroll (nd-p2 has 30), and the request bound for it;
+- recent searches (8f) and the four Search by sound unavailable reasons (8p): the AudioMuse reason probe is cached, and
+  the walk ran out of time before these two;
+- the mixed old/new pairs, and Genres opened from Browse (8i in the walk script);
+- 150 rows on the search page (above).
+
+**Reasoned from code, never run here:**
+- the real Navidrome star on a collaboration credit;
+- real MusicBrainz and real Deezer answers, and whether Deezer's image CDN sends a CORS header the app's `fetch` accepts;
+- a real old-settings import through `migrateSettings` (v43 `homeItems?` guard) and the `app.store` v7 `dropCommandPalette` migration;
+- IME composition against a real input method.
