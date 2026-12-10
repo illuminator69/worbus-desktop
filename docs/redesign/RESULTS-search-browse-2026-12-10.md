@@ -171,3 +171,15 @@ Mixed pairs (new lb-bot with old hub, old lb-bot with new hub) were not run.
 - real MusicBrainz and real Deezer answers, and whether Deezer's image CDN sends a CORS header the app's `fetch` accepts;
 - a real old-settings import through `migrateSettings` (v43 `homeItems?` guard) and the `app.store` v7 `dropCommandPalette` migration;
 - IME composition against a real input method.
+
+### 6a. Walk addendum (2026-12-11)
+
+| Board | State | Verdict | Seen |
+|---|---|---|---|
+| 8i | Genres opened from Browse | PASS | `8i-genres-from-browse.png`: the tile switcher is on top, Library is not selected in the sidebar. The Library frame's own chip row (Artists, Albums, ...) still sits above the switcher, as the lane report's backlog line says. |
+| 8f | recent searches | PASS | `8f-recent-searches.png`: entries listed newest first, each with a remove control and a Clear all. The "hollowhollow" entries come from my driver script appending to a field it did not clear, not from the app. |
+| 8k | artist grid, D9 | PASS, count limited | the first scroll through the 30 library artists made 3 requests to `/api/artist/pictures` (20, 8 and 6 names, none over 20); a second visit made none (the persisted picture cache). The 300-artist figure was not run: nd-p2 holds 30. |
+
+Not run, still NOT VERIFIED: the four Search by sound unavailable reasons (8p: the AudioMuse probe is cached for the session
+and the walk stopped short of restarting the app per reason), the mixed old/new pairs, the Get button on a weekly tile
+(hover state), and 150 rows on the search page.
