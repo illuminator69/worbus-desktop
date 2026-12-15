@@ -248,6 +248,7 @@ export const SearchPage = () => {
                                                 })
                                             }
                                             query={query}
+                                            standalone
                                         />
                                     )}
                                     <SearchGroups

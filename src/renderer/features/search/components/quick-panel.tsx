@@ -50,17 +50,38 @@ export const QuickPanel = (props: QuickPanelProps) => {
     const listRef = useRef<HTMLDivElement | null>(null);
     const panelRef = useRef<HTMLDivElement | null>(null);
 
-    // The panel stays under the field when the window is resized (the anchor's rect is read each render).
+    // The panel stays under the field when the window resizes or the field's own box changes
+    // (the anchor's rect is read each render).
     const [, setResized] = useState(0);
+    const { anchor } = props;
     useEffect(() => {
         const onResize = () => setResized((n) => n + 1);
         window.addEventListener('resize', onResize);
-        return () => window.removeEventListener('resize', onResize);
-    }, []);
+        const observer = anchor ? new ResizeObserver(onResize) : null;
+        if (anchor) observer?.observe(anchor);
+        return () => {
+            window.removeEventListener('resize', onResize);
+            observer?.disconnect();
+        };
+    }, [anchor]);
 
-    // The highlighted row stays in view; it never moves because something arrived above it.
+    // A highlight set by the pointer never scrolls the list under it; a still pointer whose row moved
+    // (layout shift) does not move the highlight either (pointermove with no change of position).
+    const pointerKey = useRef<null | string>(null);
+    const lastPointer = useRef<null | { x: number; y: number }>(null);
+    const onPointer = (key: string) => (event: React.PointerEvent) => {
+        const last = lastPointer.current;
+        lastPointer.current = { x: event.clientX, y: event.clientY };
+        if (last && last.x === event.clientX && last.y === event.clientY) return;
+        if (key !== props.highlighted) pointerKey.current = key;
+        props.onHighlight(key);
+    };
+
+    // The highlighted row stays in view when the keyboard moved it.
     useEffect(() => {
-        if (!props.highlighted) return;
+        const byPointer = pointerKey.current === props.highlighted;
+        pointerKey.current = null;
+        if (!props.highlighted || byPointer) return;
         listRef.current
             ?.querySelector(`[data-key="${CSS.escape(props.highlighted)}"]`)
             ?.scrollIntoView({ block: 'nearest' });
@@ -103,7 +124,9 @@ export const QuickPanel = (props: QuickPanelProps) => {
                     <div className={styles.header} key={item.key} role="presentation">
                         {item.label === 'inLibrary'
                             ? t('naviConnect.search.inLibrary')
-                            : t('naviConnect.search.outside')}
+                            : props.model.outsideHeader === 'alsoInLibrary'
+                              ? t('naviConnect.search.alsoInLibrary')
+                              : t('naviConnect.search.outside')}
                         {item.label === 'outside' && (
                             <span className={styles.headerNote}>
                                 {t('naviConnect.search.musicBrainz')}
@@ -154,7 +177,7 @@ export const QuickPanel = (props: QuickPanelProps) => {
                         id={optionId(item.key)}
                         key={item.key}
                         onClick={() => props.onRetry(item.which)}
-                        onPointerMove={() => props.onHighlight(item.key)}
+                        onPointerMove={onPointer(item.key)}
                         role="option"
                     >
                         <span>
@@ -184,7 +207,7 @@ export const QuickPanel = (props: QuickPanelProps) => {
                         key={item.key}
                         onClick={() => props.onOpenRow(row)}
                         onContextMenu={(e) => props.onContextMenu(e, row)}
-                        onPointerMove={() => props.onHighlight(item.key)}
+                        onPointerMove={onPointer(item.key)}
                         role="option"
                     >
                         <div className={styles.image} data-round={row.kind === 'artist'}>
@@ -266,11 +289,7 @@ export const QuickPanel = (props: QuickPanelProps) => {
                 </Fold>
             </div>
             {props.soundSlot && (
-                <div
-                    className={styles.pinned}
-                    data-key="sound"
-                    onPointerMove={() => props.onHighlight('sound')}
-                >
+                <div className={styles.pinned} data-key="sound" onPointerMove={onPointer('sound')}>
                     {props.soundSlot}
                 </div>
             )}
@@ -282,7 +301,7 @@ export const QuickPanel = (props: QuickPanelProps) => {
                     data-key="footer"
                     id={optionId('footer')}
                     onClick={props.onOpenPage}
-                    onPointerMove={() => props.onHighlight('footer')}
+                    onPointerMove={onPointer('footer')}
                     role="option"
                 >
                     <span aria-hidden className={styles.footerKey}>

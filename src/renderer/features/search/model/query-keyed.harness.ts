@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { acceptAnswer, carriedTerm, outsideHalf } from './query-keyed.ts';
+import { acceptAnswer, mayKeepRows, outsideHalf, termsSinceClear } from './query-keyed.ts';
 
 /**
  * Answers are keyed by the query they were asked for (Task D2): an answer for an older query must never
@@ -64,9 +64,18 @@ test('outsideHalfMapsTheAnswerForTheTypedTerm', () => {
     });
 });
 
-test('carriedTermIsEmptyOnlyForACleanField', () => {
-    assert.equal(carriedTerm('wrens', ''), '');
-    assert.equal(carriedTerm('wrens', '  '), '');
-    assert.equal(carriedTerm('', 'm'), 'm');
-    assert.equal(carriedTerm('mot', ' Moth '), 'moth');
+test('rowsOfAClearedWordAreNotKept', () => {
+    let terms = termsSinceClear(new Set(), 'moth');
+    terms = termsSinceClear(terms, '');
+    terms = termsSinceClear(terms, 'w');
+    assert.equal(mayKeepRows(terms, 'moth'), false);
+    assert.equal(mayKeepRows(terms, 'w'), true);
+});
+
+test('rowsOfAnEarlierKeystrokeOfTheSameSearchAreKept', () => {
+    let terms = termsSinceClear(new Set(), 'mot');
+    terms = termsSinceClear(terms, ' Moth ');
+    assert.equal(mayKeepRows(terms, 'mot'), true);
+    assert.equal(mayKeepRows(terms, 'MOT'), true);
+    assert.equal(termsSinceClear(terms, '  ').size, 0);
 });

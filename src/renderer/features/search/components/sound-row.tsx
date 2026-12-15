@@ -25,26 +25,45 @@ export const SoundRow = ({
     highlighted,
     onOpen,
     query,
+    standalone,
 }: {
     highlighted?: boolean;
     onOpen: () => void;
     query: string;
+    /** On the search page, outside the panel's one highlight: a button with its own hover. */
+    standalone?: boolean;
 }) => {
     const { t } = useTranslation();
     const probe = useClapProbe();
     const reason = probe.data?.reason;
     if (!soundRowShown(reason)) return null;
     const usable = reason === 'ok';
+    const act = usable ? onOpen : () => void probe.refetch();
 
     return (
         <div
-            aria-selected={!!highlighted}
+            aria-selected={standalone ? undefined : !!highlighted}
             className={styles.row}
             data-highlighted={highlighted}
+            data-standalone={standalone ? 'true' : undefined}
             data-usable={usable}
-            id={optionId('sound')}
-            onClick={usable ? onOpen : () => void probe.refetch()}
-            role="option"
+            id={standalone ? undefined : optionId('sound')}
+            onClick={act}
+            onKeyDown={
+                standalone
+                    ? (e) => {
+                          if (
+                              e.target === e.currentTarget &&
+                              (e.key === 'Enter' || e.key === ' ')
+                          ) {
+                              e.preventDefault();
+                              act();
+                          }
+                      }
+                    : undefined
+            }
+            role={standalone ? 'button' : 'option'}
+            tabIndex={standalone ? 0 : undefined}
         >
             <span className={styles.icon}>
                 <Icon icon="mediaPlay" size="md" />

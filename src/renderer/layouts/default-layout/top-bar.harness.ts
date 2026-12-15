@@ -52,7 +52,9 @@ test('home is 40 px under a selector as deep as the icon button size rule', () =
 });
 
 test('the side groups are equal columns around the centred field', () => {
-    assert.match(topBar, /grid-template-columns: 1fr auto 1fr;/);
+    assert.match(topBar, /grid-template-columns: 1fr minmax\(0, 568px\) 1fr;/);
+    assert.match(block(topBar, '.centre'), /width: 100%;/);
+    assert.match(block(searchBox, '.wrap'), /flex: 1 1 520px;/);
 });
 
 test('leftover field text goes when the page changes', () => {

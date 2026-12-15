@@ -13,6 +13,10 @@
     background: alpha(var(--theme-colors-foreground), 0.08);
 }
 
+.row[data-standalone='true']:hover {
+    background: alpha(var(--theme-colors-foreground), 0.08);
+}
+
 .row[data-usable='false'] {
     cursor: default;
 }

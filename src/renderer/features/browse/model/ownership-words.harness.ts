@@ -55,3 +55,20 @@ test('the_words_are_the_two_phrases', () => {
     assert.equal(en.naviConnect.browse.notInLibrary, 'Not in library');
     assert.equal(en.naviConnect.browse.inLibrary, 'In your library');
 });
+
+test('no_search_or_browse_string_says_in_library_owned_or_not_owned', () => {
+    const en = JSON.parse(read('src/i18n/locales/en.json')) as {
+        naviConnect: Record<string, Record<string, unknown>>;
+    };
+    const bad: string[] = [];
+    const walk = (node: unknown, trail: string) => {
+        if (typeof node === 'string') {
+            if (['In library', 'Not owned', 'Owned'].includes(node)) bad.push(`${trail} = ${node}`);
+        } else if (node && typeof node === 'object') {
+            for (const [k, v] of Object.entries(node)) walk(v, `${trail}.${k}`);
+        }
+    };
+    walk(en.naviConnect.search, 'naviConnect.search');
+    walk(en.naviConnect.browse, 'naviConnect.browse');
+    assert.deepEqual(bad, []);
+});

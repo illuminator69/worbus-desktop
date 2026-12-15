@@ -1,6 +1,6 @@
 import { type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 import styles from './browse-tiles.module.css';
 
@@ -31,12 +31,14 @@ const LINE: Record<Tile, string> = {
 /**
  * The five Browse tiles, mounted once by the Browse frame. `current === null` is the hub: 116 px, full
  * colour. On a Browse page the same tiles are a switcher: 72 px, the chosen one ringed, the others
- * dimmed. A switch is a `navigate()`, so every switch is a history entry and Back walks back through
+ * dimmed. On a sub-page of a tile (`/fresh/following`) its tile stays ringed but is still a way back to the
+ * tile's own page. A switch is a `navigate()`, so every switch is a history entry and Back walks back through
  * the pages and then to the hub; the row's height eases between the two states.
  */
 export const BrowseTiles = ({ current }: { current: null | Tile }) => {
     const { t } = useTranslation();
     const navigate = useNavigate();
+    const { pathname } = useLocation();
     const tiles = browseTiles(useBrowseCaps());
     const compact = current !== null;
 
@@ -46,11 +48,11 @@ export const BrowseTiles = ({ current }: { current: null | Tile }) => {
                 const [a, b] = TILE_HUE[tile];
                 return (
                     <button
-                        aria-current={current === tile ? 'page' : undefined}
+                        aria-current={pathname === TILE_PATH[tile] ? 'page' : undefined}
                         className={styles.tile}
                         data-state={compact ? (current === tile ? 'current' : 'other') : 'hub'}
                         key={tile}
-                        onClick={() => current !== tile && navigate(TILE_PATH[tile])}
+                        onClick={() => pathname !== TILE_PATH[tile] && navigate(TILE_PATH[tile])}
                         style={
                             {
                                 '--tile-a': `hsl(${a} 55% 38%)`,

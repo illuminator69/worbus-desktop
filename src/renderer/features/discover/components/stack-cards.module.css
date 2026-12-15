@@ -41,27 +41,18 @@
     border: 0;
 }
 
-/* The art and the pill laid over its top-end: the pill is the 72 px cover's, so it is small and tucked in. */
-.art-wrap {
-    position: relative;
-    flex: 0 0 72px;
-    width: 72px;
-    height: 72px;
+/* The title and the ownership pill share a line: the title gives way, the pill is never cut. */
+.title-row {
+    display: flex;
+    gap: var(--theme-spacing-sm);
+    align-items: center;
+    min-width: 0;
 }
 
 .pill {
-    position: absolute;
-    inset: 3px 3px auto;
     display: flex;
-    pointer-events: none;
-
-    & > * {
-        max-width: 100%;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        font-size: 9px;
-        white-space: nowrap;
-    }
+    flex: 0 0 auto;
+    margin-inline-start: auto;
 }
 
 .art {

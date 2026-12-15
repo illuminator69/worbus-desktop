@@ -9,9 +9,9 @@ import {
 import { playlistsQueries } from '/@/renderer/features/playlists/api/playlists-api';
 import { searchQueries } from '/@/renderer/features/search/api/search-api';
 import {
-    carriedTerm,
-    normaliseQuery,
+    mayKeepRows,
     outsideHalf,
+    termsSinceClear,
 } from '/@/renderer/features/search/model/query-keyed';
 import {
     artistKey,
@@ -109,13 +109,9 @@ export const useSearchData = (
     // The terms typed since the field was last clear. Rows stay between keystrokes of one search (never
     // blank), so the previous answer is the placeholder only when it was asked for one of these terms:
     // after a clear, the next word never shows the earlier word's rows.
-    const carried = useRef('');
-    const typedSinceClear = useRef(new Set<string>());
+    const typedSinceClear = useRef<ReadonlySet<string>>(new Set());
     useEffect(() => {
-        const next = carriedTerm(carried.current, typed);
-        if (next === '') typedSinceClear.current.clear();
-        else typedSinceClear.current.add(next);
-        carried.current = next;
+        typedSinceClear.current = termsSinceClear(typedSinceClear.current, typed);
     }, [typed]);
 
     const libraryOn = enabled && libraryTerm !== '';
@@ -132,7 +128,7 @@ export const useSearchData = (
         enabled: libraryOn,
         placeholderData: (previous, previousQuery) => {
             const askedFor = (previousQuery?.queryKey[3] as undefined | { query?: string })?.query;
-            return askedFor !== undefined && typedSinceClear.current.has(normaliseQuery(askedFor))
+            return askedFor !== undefined && mayKeepRows(typedSinceClear.current, askedFor)
                 ? previous
                 : undefined;
         },

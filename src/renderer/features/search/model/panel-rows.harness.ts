@@ -92,3 +92,31 @@ test('theLibrarySectionDrawsOnlyTheArtistCap', () => {
     const m = buildPanelModel({ items: { ...empty, artists }, state: 'done' }, idle, opts);
     assert.equal(m.items.filter((i) => i.kind === 'row').length, 3);
 });
+
+test('outsideHeaderSaysAlsoInLibraryOnlyWhenEveryOutsideRowIsInTheLibrary', () => {
+    const row = (key: string, badge?: 'inLibrary' | 'notInLibrary') => ({
+        id: key,
+        key,
+        kind: 'artist' as const,
+        subtitle: '',
+        title: key,
+        ...(badge ? { badge } : {}),
+    });
+    const lib = { items: empty, state: 'done' as const };
+    const half = (items: ReturnType<typeof row>[]) => ({ items, state: 'done' as const });
+    const none = { items: [], state: 'done' as const };
+    const header = (a: ReturnType<typeof row>[], b: ReturnType<typeof row>[]) =>
+        buildPanelModel(lib, { albums: half(b), artists: half(a) }, opts).outsideHeader;
+    assert.equal(header([row('a', 'inLibrary')], [row('b', 'inLibrary')]), 'alsoInLibrary');
+    assert.equal(header([row('a', 'inLibrary')], []), 'alsoInLibrary');
+    assert.equal(header([row('a', 'inLibrary')], [row('b', 'notInLibrary')]), 'outside');
+    assert.equal(header([row('a', 'notInLibrary')], []), 'outside');
+    assert.equal(header([], []), 'outside');
+    void none;
+    // Still looking: no row is drawn yet, so the plain header.
+    const looking = {
+        albums: { state: 'looking' as const },
+        artists: half([row('a', 'inLibrary')]),
+    };
+    assert.equal(buildPanelModel(lib, looking, opts).outsideHeader, 'outside');
+});

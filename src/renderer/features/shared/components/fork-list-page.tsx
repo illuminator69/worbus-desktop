@@ -37,24 +37,32 @@ export const ForkListPage = ({
     // ScrollArea is its own viewport; the persist hook reads the first child of the ref'd node
     // (OverlayScrollbars' viewport), so the page uses NativeScrollArea (Task 1, option 2).
     const { inFrame } = useBrowseFrame();
+    const hasCount = count !== undefined || countLoading;
     const scrollAreaRef = useRef<HTMLDivElement>(null);
     useNativeScrollPersist({ enabled: true, scrollRef: scrollAreaRef });
 
     return (
         <AnimatedPage>
             <Stack gap={0}>
-                {(title !== undefined || actions) && (
+                {(title !== undefined || actions || hasCount) && (
                     <PageHeader>
                         {title !== undefined && (
                             <LibraryHeaderBar ignoreMaxWidth>
                                 <LibraryHeaderBar.Title>{title}</LibraryHeaderBar.Title>
-                                {(count !== undefined || countLoading) && (
+                                {hasCount && (
                                     <LibraryHeaderBar.Badge
                                         isLoading={countLoading || count === null}
                                     >
                                         {count}
                                     </LibraryHeaderBar.Badge>
                                 )}
+                            </LibraryHeaderBar>
+                        )}
+                        {title === undefined && hasCount && (
+                            <LibraryHeaderBar ignoreMaxWidth>
+                                <LibraryHeaderBar.Badge isLoading={countLoading || count === null}>
+                                    {count}
+                                </LibraryHeaderBar.Badge>
                             </LibraryHeaderBar>
                         )}
                         {actions && (

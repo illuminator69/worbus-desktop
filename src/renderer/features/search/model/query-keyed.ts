@@ -12,11 +12,18 @@ export const acceptAnswer = (current: string, answeredFor: string): boolean =>
     normaliseQuery(current) === normaliseQuery(answeredFor);
 
 /**
- * The term a search carries between keystrokes: the normalised typed text, and nothing once the field
- * is clear. A clear ends the search, so the next word starts without the earlier word's rows
- * (`carried` is the term before this change; it is kept for the call's readability and not read).
+ * The terms typed since the field was last clear. A clear ends the search: the set restarts, so the
+ * next word never inherits the earlier word's rows.
  */
-export const carriedTerm = (_carried: string, typed: string): string => normaliseQuery(typed);
+export const termsSinceClear = (prev: ReadonlySet<string>, typed: string): Set<string> => {
+    const next = normaliseQuery(typed);
+    if (next === '') return new Set();
+    return new Set(prev).add(next);
+};
+
+/** Whether the previous answer (asked for `previousAnswerTerm`) may stand in while the new one loads. */
+export const mayKeepRows = (terms: ReadonlySet<string>, previousAnswerTerm: string): boolean =>
+    terms.has(normaliseQuery(previousAnswerTerm));
 
 /**
  * One outside half (MusicBrainz artists or albums) from the answer of its query. The answer belongs to

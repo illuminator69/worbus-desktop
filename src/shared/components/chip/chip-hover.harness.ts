@@ -368,7 +368,6 @@ const NOT_CHIPS: Record<string, string> = {
     // same state the arrow keys move) and `[data-highlighted='true']` paints it, so a CSS `:hover` would
     // draw a second one beside it (search/fix round, Task 8).
     'src/renderer/features/search/components/quick-panel.module.css .row': 'one highlight',
-    'src/renderer/features/search/components/sound-row.module.css .row': 'one highlight',
     // The detail pages' hero buttons (Play's row): buttons, not chips; B-461 waits for the owner.
     'src/renderer/features/shared/components/hero-actions.module.css .button': 'hero buttons',
     'src/renderer/features/shared/components/hero-actions.module.css .play': 'hero buttons',

@@ -2,8 +2,12 @@
     display: grid;
     grid-area: top-bar;
 
-    /* Equal side columns: Home and the field are centred on the window as one group. */
-    grid-template-columns: 1fr auto 1fr;
+    /*
+     * Equal side columns: Home and the field are centred on the window as one group. The middle
+     * track takes the group's natural width (Home 40 + gap 8 + the field's 520 basis) and only
+     * gives way when the sides need their content.
+     */
+    grid-template-columns: 1fr minmax(0, 568px) 1fr;
     gap: 8px;
     align-items: center;
     min-width: 0;
@@ -35,6 +39,7 @@
     display: flex;
     gap: 8px;
     align-items: center;
+    width: 100%;
     min-width: 0;
 }
 

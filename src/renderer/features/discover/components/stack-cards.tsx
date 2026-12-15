@@ -123,26 +123,26 @@ export const StackCards = ({ entries }: { entries: StackEntry[] }) => {
                                     type="itemCard"
                                 />
                             ) : (
-                                <span className={styles.artWrap}>
-                                    <ItemImage
-                                        className={styles.art}
-                                        containerClassName={styles.art}
-                                        id={null}
-                                        itemType={LibraryItem.ALBUM}
-                                        src={artOf(e)}
-                                        type="itemCard"
-                                    />
-                                    {e.action === 'get' && (
+                                <ItemImage
+                                    className={styles.art}
+                                    containerClassName={styles.art}
+                                    id={null}
+                                    itemType={LibraryItem.ALBUM}
+                                    src={artOf(e)}
+                                    type="itemCard"
+                                />
+                            )}
+                            <span className={styles.text}>
+                                <span className={styles.titleRow}>
+                                    <Text className={styles.line} fw={600}>
+                                        {e.title}
+                                    </Text>
+                                    {e.target.kind !== 'artist' && e.action === 'get' && (
                                         <span className={styles.pill}>
                                             <OwnershipBadge owned={false} />
                                         </span>
                                     )}
                                 </span>
-                            )}
-                            <span className={styles.text}>
-                                <Text className={styles.line} fw={600}>
-                                    {e.title}
-                                </Text>
                                 <Text className={styles.line} isMuted size="sm">
                                     {e.isArtist
                                         ? t('naviConnect.browse.stackArtist')

@@ -24,6 +24,8 @@ export const OUTSIDE_RESERVED = 2;
 
 export interface PanelModel {
     items: PanelItem[];
+    /** The outside section's title: "Also in your library" when every row drawn in it is already owned. */
+    outsideHeader: 'alsoInLibrary' | 'outside';
     /** Either outside half is still looking: the progress line runs. */
     outsideLooking: boolean;
     /** Whether the panel should be on screen at all (it waits for the first library answer). */
@@ -38,11 +40,12 @@ export const buildPanelModel = (
     opts: { artistCap: number; sound: boolean },
 ): PanelModel => {
     if (library.state === 'idle' || library.state === 'looking') {
-        return { items: [], outsideLooking: false, visible: false };
+        return { items: [], outsideHeader: 'outside', outsideLooking: false, visible: false };
     }
     const phase = searchPhase(library, outside);
     const outsideLooking =
         outside.artists.state === 'looking' || outside.albums.state === 'looking';
+    let outsideHeader: PanelModel['outsideHeader'] = 'outside';
     const perHalf = OUTSIDE_RESERVED / 2;
     const items: PanelItem[] = [];
 
@@ -54,7 +57,7 @@ export const buildPanelModel = (
                 : { key: 'nothingInLibrary', kind: 'nothingInLibrary', selectable: false },
         );
         items.push({ key: 'footer', kind: 'footer', selectable: true });
-        return { items, outsideLooking, visible: true };
+        return { items, outsideHeader, outsideLooking, visible: true };
     }
 
     if (library.state === 'failed') {
@@ -84,6 +87,10 @@ export const buildPanelModel = (
     const albumRows = outsideItems(b);
     const bothEmpty =
         a.state === 'done' && b.state === 'done' && artistRows.length + albumRows.length === 0;
+    const drawn = [...artistRows, ...albumRows];
+    if (!outsideLooking && drawn.length > 0 && drawn.every((r) => r.badge === 'inLibrary')) {
+        outsideHeader = 'alsoInLibrary';
+    }
     if (anyOutside && !bothEmpty) {
         items.push({ key: 'h:outside', kind: 'header', label: 'outside', selectable: false });
         if (a.state === 'looking') {
@@ -114,5 +121,5 @@ export const buildPanelModel = (
 
     if (opts.sound) items.push({ key: 'sound', kind: 'sound', selectable: true });
     items.push({ key: 'footer', kind: 'footer', selectable: true });
-    return { items, outsideLooking, visible: true };
+    return { items, outsideHeader, outsideLooking, visible: true };
 };

@@ -149,7 +149,7 @@ export const SearchBox = () => {
     const openRow = useCallback(
         (row: Row) => {
             const path = pathFor(row);
-            // Opening a result closes the panel and keeps the text, so Back returns to the same search.
+            // Opening a result closes the panel and clears the field (the recent search is kept in the list).
             setOpen(false);
             setRecentSearches(pushRecent(recents, trimmed));
             if (path) navigate(path);
