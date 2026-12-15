@@ -3,6 +3,7 @@ import type { FeedAlbum, FeedTile } from '/@/renderer/features/browse/model/feed
 import { useTranslation } from 'react-i18next';
 import { generatePath, useNavigate } from 'react-router';
 
+import { OwnershipBadge, RankChip } from '/@/renderer/features/browse/components/ownership-badge';
 import { DiscoverTile } from '/@/renderer/features/discover/components/discover-tile';
 import { AcquireButton } from '/@/renderer/features/lbbot/components/acquire-button';
 import { useResolveBrowseAlbum } from '/@/renderer/features/lbbot/hooks/use-lbbot';
@@ -17,8 +18,8 @@ import { toast } from '/@/shared/components/toast/toast';
 import { LibraryItem } from '/@/shared/types/domain-types';
 
 /**
- * The grid of a Charts or Editors' picks page: one tile per album, a rank on a chart, "In library"
- * or "Not in library" on the cover, and the same tap as the rows on Browse (the library's album when
+ * The grid of a Charts or Editors' picks page: one tile per album, a rank on a chart, the "Not in library"
+ * pill on the cover of an album the library lacks, and the same tap as the rows on Browse (the library's album when
  * we hold it, else the outside album page). An unowned album with an id gets the one-tap acquire.
  */
 export const FeedGrid = <T extends FeedAlbum>({
@@ -79,13 +80,14 @@ export const FeedGrid = <T extends FeedAlbum>({
                         )
                     }
                     badge={
-                        <Text size="xs">
-                            {rank !== null ? `${rank}. ` : ''}
-                            {badge === 'inLibrary'
-                                ? t('naviConnect.browse.inLibrary')
-                                : t('naviConnect.browse.notInLibrary')}
-                        </Text>
+                        rank !== null || badge !== 'inLibrary' ? (
+                            <>
+                                {rank !== null && <RankChip rank={rank} />}
+                                {badge !== 'inLibrary' && <OwnershipBadge owned={false} />}
+                            </>
+                        ) : undefined
                     }
+                    badgePlacement="corners"
                     imageUrl={album.coverUrl}
                     isBusy={pending === `${album.artist}-${album.title}`}
                     isStale={dimmed}

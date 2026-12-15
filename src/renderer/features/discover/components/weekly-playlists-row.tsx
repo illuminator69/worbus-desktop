@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query';
-import clsx from 'clsx';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, useNavigate } from 'react-router';
@@ -8,6 +7,7 @@ import { DiscoverRow } from './discover-row';
 import styles from './discover-row.module.css';
 import { DiscoverTile } from './discover-tile';
 
+import { OwnershipBadge } from '/@/renderer/features/browse/components/ownership-badge';
 import {
     weeklyMissingAlbums,
     weeklyRowItems,
@@ -122,15 +122,8 @@ export const WeeklyPlaylistsRow = ({ title }: { title: string }) => {
                                     />
                                 ) : undefined
                             }
-                            badge={
-                                <span
-                                    className={clsx(styles.ownedBadge, styles.notOwned)}
-                                    data-owned-badge="not-owned"
-                                >
-                                    {t('common.notOwned')}
-                                </span>
-                            }
-                            badgePlacement="top-start"
+                            badge={<OwnershipBadge owned={false} />}
+                            badgePlacement="corners"
                             imageUrl={album.coverUrl}
                             isUnowned
                             itemType={LibraryItem.ALBUM}
@@ -142,7 +135,7 @@ export const WeeklyPlaylistsRow = ({ title }: { title: string }) => {
                     id: item.key,
                 };
             }),
-        [items, navigate, openMenu, t],
+        [items, navigate, openMenu],
     );
 
     return (

@@ -1,10 +1,13 @@
+import clsx from 'clsx';
+
+import styles from './genre-chips.module.css';
+
 import {
     useDiscoverGenre,
     useSetDiscoverGenre,
 } from '/@/renderer/features/discover/discover-genre.store';
 import { useLbBotDeezerGenres } from '/@/renderer/features/lbbot/hooks/use-lbbot';
-import { Button } from '/@/shared/components/button/button';
-import { Group } from '/@/shared/components/group/group';
+import chipStyles from '/@/shared/components/chip/chip.module.css';
 
 /** Deezer's genre chips, the one genre both Deezer pages and rows share. Nothing when the hub has none. */
 export const GenreChips = () => {
@@ -13,17 +16,18 @@ export const GenreChips = () => {
     const genres = useLbBotDeezerGenres().data?.genres ?? [];
     if (genres.length === 0) return null;
     return (
-        <Group gap="xs" wrap="wrap">
+        <div className={styles.chips}>
             {genres.map((row) => (
-                <Button
+                <button
+                    aria-pressed={row.id === genre}
+                    className={clsx(chipStyles.chip, styles.chip)}
                     key={row.id}
                     onClick={() => setGenre(row.id)}
-                    size="compact-sm"
-                    variant={row.id === genre ? 'filled' : 'subtle'}
+                    type="button"
                 >
                     {row.name}
-                </Button>
+                </button>
             ))}
-        </Group>
+        </div>
     );
 };

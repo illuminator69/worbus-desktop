@@ -1,4 +1,3 @@
-import clsx from 'clsx';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, useNavigate } from 'react-router';
@@ -8,6 +7,7 @@ import { DiscoverRow } from './discover-row';
 import styles from './discover-row.module.css';
 import { DiscoverTile } from './discover-tile';
 
+import { OwnershipBadge } from '/@/renderer/features/browse/components/ownership-badge';
 import { AcquireButton } from '/@/renderer/features/lbbot/components/acquire-button';
 import {
     useLbBotAvailable,
@@ -45,7 +45,16 @@ import { LibraryItem } from '/@/shared/types/domain-types';
  *  chart and never says "already in your library" (lb-bot's rule that the two
  *  scopes are never conflated). A filter leaving nothing renders nothing. */
 /** The Browse hub's preview shows the first `PREVIEW_TILES` and leaves "See all" to the hub. */
-export const FreshRow = ({ preview = false, title }: { preview?: boolean; title: string }) => {
+export const FreshRow = ({
+    preview = false,
+    seeAllTo,
+    title,
+}: {
+    preview?: boolean;
+    /** Where "See all" goes; a non-preview row defaults to the Fresh page. */
+    seeAllTo?: string;
+    title: string;
+}) => {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const openMenu = useLibraryContextMenu();
@@ -105,19 +114,9 @@ export const FreshRow = ({ preview = false, title }: { preview?: boolean; title:
                                 ) : undefined
                             }
                             badge={
-                                <span
-                                    className={clsx(
-                                        styles.ownedBadge,
-                                        release.releaseOwned ? styles.owned : styles.notOwned,
-                                    )}
-                                    data-owned-badge={release.releaseOwned ? 'owned' : 'not-owned'}
-                                >
-                                    {release.releaseOwned
-                                        ? t('common.owned')
-                                        : t('common.notOwned')}
-                                </span>
+                                release.releaseOwned ? undefined : <OwnershipBadge owned={false} />
                             }
-                            badgePlacement="top-start"
+                            badgePlacement="corners"
                             imageUrl={freshCoverUrl(release)}
                             isStale={switching}
                             isUnowned={!release.releaseOwned}
@@ -154,7 +153,7 @@ export const FreshRow = ({ preview = false, title }: { preview?: boolean; title:
                     id: `${release.releaseGroupMbid || release.releaseMbid}-${release.artist}`,
                 };
             }),
-        [navigate, openMenu, preview, releases, switching, t],
+        [navigate, openMenu, preview, releases, switching],
     );
 
     return (
@@ -163,7 +162,15 @@ export const FreshRow = ({ preview = false, title }: { preview?: boolean; title:
             cards={cards}
             isEmpty={cards.length === 0}
             isLoading={loading || (scope === 'following' && followsPending)}
-            seeAll={preview ? undefined : { label: 'See all', to: AppRoute.FRESH }}
+            preview={preview}
+            seeAll={
+                (seeAllTo ?? (preview ? undefined : AppRoute.FRESH))
+                    ? {
+                          label: t('naviConnect.browse.seeAll'),
+                          to: seeAllTo ?? AppRoute.FRESH,
+                      }
+                    : undefined
+            }
             title={title}
         />
     );

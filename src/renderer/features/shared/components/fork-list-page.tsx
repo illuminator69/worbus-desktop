@@ -3,6 +3,7 @@ import { type ReactNode, useRef } from 'react';
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
 import { useNativeScrollPersist } from '/@/renderer/components/native-scroll-area/use-native-scroll-persist';
 import { PageHeader } from '/@/renderer/components/page-header/page-header';
+import { useBrowseFrame } from '/@/renderer/features/browse/hooks/use-browse-frame';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { FilterBar } from '/@/renderer/features/shared/components/filter-bar';
 import { LibraryHeaderBar } from '/@/renderer/features/shared/components/library-header-bar';
@@ -35,6 +36,7 @@ export const ForkListPage = ({
 }) => {
     // ScrollArea is its own viewport; the persist hook reads the first child of the ref'd node
     // (OverlayScrollbars' viewport), so the page uses NativeScrollArea (Task 1, option 2).
+    const { inFrame } = useBrowseFrame();
     const scrollAreaRef = useRef<HTMLDivElement>(null);
     useNativeScrollPersist({ enabled: true, scrollRef: scrollAreaRef });
 
@@ -69,7 +71,7 @@ export const ForkListPage = ({
                 ref={scrollAreaRef}
                 style={{ flex: 1, height: 'auto', minHeight: 0 }}
             >
-                <Stack gap="md" p="md">
+                <Stack gap="md" px={inFrame ? '1.5rem' : 'md'} py="md">
                     {children}
                 </Stack>
             </NativeScrollArea>

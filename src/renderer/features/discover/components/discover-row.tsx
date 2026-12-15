@@ -1,7 +1,8 @@
 import { ReactNode, useEffect, useState } from 'react';
-import { Link } from 'react-router';
 
 import styles from './discover-row.module.css';
+import { PreviewGrid } from './preview-grid';
+import { RowHeader } from './row-header';
 
 import {
     GridCarousel,
@@ -9,8 +10,6 @@ import {
 } from '/@/renderer/components/grid-carousel/grid-carousel-v2';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
 import { Stack } from '/@/shared/components/stack/stack';
-import { TextTitle } from '/@/shared/components/text-title/text-title';
-import { Text } from '/@/shared/components/text/text';
 
 /**
  * The shell every Discover row renders inside.
@@ -72,6 +71,11 @@ interface DiscoverRowProps {
      * it; a disabled query must not.
      */
     isLoading?: boolean;
+    /**
+     * The Browse hub's preview: a header over one row of whole tiles (as many as fit, at most the
+     * cards given) with no carousel and no arrows.
+     */
+    preview?: boolean;
     /** Optional "see all" target, e.g. the full Fresh feed. */
     seeAll?: { label: string; to: string };
     title: string;
@@ -81,6 +85,9 @@ const noop = () => {};
 
 /** Enough to fill the widest carousel page; `GridCarousel` shows as many as fit. */
 const SKELETON_COUNT = 8;
+
+/** A preview's skeleton: the hub's six. */
+const PREVIEW_SKELETONS = 6;
 
 /**
  * How long a skeleton may stand in for a row. react-query retries a failing
@@ -130,7 +137,7 @@ const rememberRow = (title: string, hadCards: boolean) => {
  * A `DiscoverTile`'s silhouette - a square cover and two text lines on the same
  * poster card - so swapping it for the real tile moves nothing.
  */
-const DiscoverTileSkeleton = () => (
+export const DiscoverTileSkeleton = () => (
     <div className={styles.wrapper}>
         <div aria-hidden className={styles.tile}>
             <div className={styles.cover}>
@@ -159,6 +166,7 @@ export const DiscoverRow = ({
     containerQuery,
     isEmpty,
     isLoading,
+    preview = false,
     seeAll,
     title,
 }: DiscoverRowProps) => {
@@ -186,28 +194,22 @@ export const DiscoverRow = ({
     const waiting = wantsSkeleton && !expired;
     if (isEmpty && !waiting) return null;
 
-    const header = (
-        <div className={styles.header}>
-            <div className={styles.headerTitle}>
-                <TextTitle fw={700} isNoSelect order={3}>
-                    {title}
-                </TextTitle>
-                {seeAll && (
-                    <Text isMuted size="sm">
-                        <Link to={seeAll.to}>{seeAll.label}</Link>
-                    </Text>
-                )}
-            </div>
-            <Text isMuted size="sm">
-                {because}
-            </Text>
-            {/* Inside the header rather than wrapped around the carousel: the
-                header occupies GridCarousel's own title slot, so this is the
-                one place a control can sit under the reason line and above the
-                shelf it scopes without moving every other row's spacing. */}
-            {aside}
-        </div>
-    );
+    const header = <RowHeader aside={aside} seeAll={seeAll} subtitle={because} title={title} />;
+
+    if (preview && (waiting || cards)) {
+        // Skeleton or tiles, in the same grid: the row keeps its height when the answer lands.
+        const shown = waiting ? SKELETON_CARDS.slice(0, PREVIEW_SKELETONS) : cards;
+        return (
+            <Stack gap="xs">
+                {header}
+                <PreviewGrid max={shown?.length ?? 0}>
+                    {shown?.map((card) => (
+                        <div key={card.id}>{card.content}</div>
+                    ))}
+                </PreviewGrid>
+            </Stack>
+        );
+    }
 
     if (waiting) {
         // Keyed apart from the real shelf so it does not inherit the page the

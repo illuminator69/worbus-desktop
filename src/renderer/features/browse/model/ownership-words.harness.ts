@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+
+/**
+ * Task 7 of the 2026-12-15 fix round:  node --test src/renderer/features/browse/model/ownership-words.harness.ts
+ *
+ * Ownership is spoken in two phrases on Browse, search, Fresh and Discover: "Not in library" and
+ * "In your library". The old "Owned" / "Not owned" keys are not used there, and every surface that
+ * draws a feed tile draws the one shared badge.
+ */
+
+const ROOT = path.resolve(import.meta.dirname, '../../../../..');
+const read = (file: string) => readFileSync(path.join(ROOT, file), 'utf8');
+
+const SURFACES = [
+    'src/renderer/features/browse',
+    'src/renderer/features/search',
+    'src/renderer/features/discover',
+    'src/renderer/features/lbbot/routes/lbbot-fresh-route.tsx',
+];
+
+const surfaceFiles = (): string[] =>
+    execFileSync('git', ['ls-files', ...SURFACES], { cwd: ROOT, encoding: 'utf8' })
+        .split('\n')
+        .filter((file) => /\.tsx?$/.test(file) && !/\.harness\.ts$/.test(file));
+
+test('no_surface_translates_an_owned_or_not_owned_key', () => {
+    const bad: string[] = [];
+    for (const file of surfaceFiles()) {
+        for (const call of read(file).matchAll(/\bt\(\s*['"`]([^'"`]+)['"`]/g)) {
+            if (/(^|\.)(notOwned|owned)$/.test(call[1])) bad.push(`${file}: ${call[1]}`);
+        }
+    }
+    assert.deepEqual(bad, []);
+});
+
+test('every_feed_surface_draws_the_shared_badge', () => {
+    for (const file of [
+        'src/renderer/features/browse/components/feed-grid.tsx',
+        'src/renderer/features/discover/components/browse-row.tsx',
+        'src/renderer/features/discover/components/fresh-row.tsx',
+        'src/renderer/features/discover/components/stack-cards.tsx',
+    ]) {
+        assert.match(read(file), /components\/ownership-badge'/, `${file} imports ownership-badge`);
+    }
+});
+
+test('the_words_are_the_two_phrases', () => {
+    const en = JSON.parse(read('src/i18n/locales/en.json')) as {
+        naviConnect: { browse: Record<string, string> };
+    };
+    assert.equal(en.naviConnect.browse.notInLibrary, 'Not in library');
+    assert.equal(en.naviConnect.browse.inLibrary, 'In your library');
+});

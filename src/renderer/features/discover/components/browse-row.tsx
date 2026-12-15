@@ -6,7 +6,9 @@ import { useDiscoverGenre, useSetDiscoverGenre } from '../discover-genre.store';
 import { DiscoverRow } from './discover-row';
 import styles from './discover-row.module.css';
 import { DiscoverTile } from './discover-tile';
+import { RowHeader } from './row-header';
 
+import { OwnershipBadge, RankChip } from '/@/renderer/features/browse/components/ownership-badge';
 import { AcquireButton } from '/@/renderer/features/lbbot/components/acquire-button';
 import {
     useLbBotDeezerChart,
@@ -70,9 +72,11 @@ interface BrowseRowProps {
      */
     /**
      * The Browse hub's preview: the first `PREVIEW_TILES` albums only (no artists), a rank on a chart,
-     * and no "See all" of its own, because the hub draws one under the row.
+     * as one row of whole tiles with no arrows.
      */
     preview?: boolean;
+    /** The header's "See all": a preview has one too (the hub passes the page's path). */
+    seeAllTo?: string;
     showGenres?: boolean;
     title: string;
 }
@@ -84,7 +88,13 @@ const BECAUSE: Record<BrowseRowProps['feed'], string> = {
     editorial: "Deezer's own editorial picks, marked against what your library already holds",
 };
 
-export const BrowseRow = ({ feed, preview = false, showGenres, title }: BrowseRowProps) => {
+export const BrowseRow = ({
+    feed,
+    preview = false,
+    seeAllTo,
+    showGenres,
+    title,
+}: BrowseRowProps) => {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const openMenu = useLibraryContextMenu();
@@ -203,11 +213,14 @@ export const BrowseRow = ({ feed, preview = false, showGenres, title }: BrowseRo
                         )
                     }
                     badge={
-                        preview && feed === 'chart' ? (
-                            <span className={styles.rankBadge}>{index + 1}</span>
+                        (preview && feed === 'chart') || !album.releaseOwned ? (
+                            <>
+                                {preview && feed === 'chart' && <RankChip rank={index + 1} />}
+                                {!album.releaseOwned && <OwnershipBadge owned={false} />}
+                            </>
                         ) : undefined
                     }
-                    badgePlacement="top-start"
+                    badgePlacement="corners"
                     imageUrl={album.coverUrl}
                     // The row the search is running for, so the tile it was
                     // started from is the one that looks busy.
@@ -323,7 +336,12 @@ export const BrowseRow = ({ feed, preview = false, showGenres, title }: BrowseRo
             // A genre switch keeps the previous genre's tiles on screen, dimmed;
             // counted as loading too for the case with none to keep.
             isLoading={isLoading || switching}
+            preview={preview}
+            seeAll={seeAllTo ? { label: t('naviConnect.browse.seeAll'), to: seeAllTo } : undefined}
             title={title}
         />
     );
 };
+
+/** The header every Browse section wears (see `row-header.tsx`). */
+export { RowHeader };

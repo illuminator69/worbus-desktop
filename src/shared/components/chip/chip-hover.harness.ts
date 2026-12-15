@@ -193,6 +193,7 @@ const SITES: { file: string; local: string[] }[] = [
         file: 'src/renderer/features/discography/components/filter-bar.tsx',
         local: ['chip', 'iconChip'],
     },
+    { file: 'src/renderer/features/browse/components/genre-chips.tsx', local: ['chip'] },
     { file: 'src/renderer/features/songs/components/top-rated-chip.tsx', local: ['chip'] },
     {
         file: 'src/renderer/features/search/components/search-page.tsx',
@@ -349,6 +350,8 @@ const NOT_CHIPS: Record<string, string> = {
     'src/renderer/features/albums/components/album-detail-content.module.css .chip-tag': 'tags',
     'src/renderer/features/discography/components/discography.module.css .section-toggle':
         'section heading',
+    // Inside a Discover stack card whose own `.card:hover` lightens it.
+    'src/renderer/features/discover/components/stack-cards.module.css .open': 'card hover',
     // Inside a card that wears the chip class (Continue listening).
     'src/renderer/features/home/components/continue-listening-row.module.css .main': 'in a chip',
     // Text, not a control surface: an underlined link and a folding section heading.

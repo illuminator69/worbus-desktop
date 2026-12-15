@@ -4,6 +4,7 @@ import { generatePath, useNavigate } from 'react-router';
 import styles from './stack-cards.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
+import { OwnershipBadge } from '/@/renderer/features/browse/components/ownership-badge';
 import { reasonLine, type StackEntry } from '/@/renderer/features/discover/model/discover-stack';
 import { AcquireButton } from '/@/renderer/features/lbbot/components/acquire-button';
 import {
@@ -107,19 +108,8 @@ export const StackCards = ({ entries }: { entries: StackEntry[] }) => {
                     <div className={`${styles.card} ${busy ? styles.busy : ''}`} key={e.key}>
                         <button
                             aria-label={`${e.title}. ${reasonLine(e.reason)}`}
+                            className={styles.open}
                             onClick={() => void open(e)}
-                            style={{
-                                background: 'none',
-                                border: 0,
-                                color: 'inherit',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                flex: 1,
-                                gap: 'var(--theme-spacing-md)',
-                                minWidth: 0,
-                                padding: 0,
-                                textAlign: 'left',
-                            }}
                             type="button"
                         >
                             {e.target.kind === 'artist' ? (
@@ -133,14 +123,21 @@ export const StackCards = ({ entries }: { entries: StackEntry[] }) => {
                                     type="itemCard"
                                 />
                             ) : (
-                                <ItemImage
-                                    className={styles.art}
-                                    containerClassName={styles.art}
-                                    id={null}
-                                    itemType={LibraryItem.ALBUM}
-                                    src={artOf(e)}
-                                    type="itemCard"
-                                />
+                                <span className={styles.artWrap}>
+                                    <ItemImage
+                                        className={styles.art}
+                                        containerClassName={styles.art}
+                                        id={null}
+                                        itemType={LibraryItem.ALBUM}
+                                        src={artOf(e)}
+                                        type="itemCard"
+                                    />
+                                    {e.action === 'get' && (
+                                        <span className={styles.pill}>
+                                            <OwnershipBadge owned={false} />
+                                        </span>
+                                    )}
+                                </span>
                             )}
                             <span className={styles.text}>
                                 <Text className={styles.line} fw={600}>
@@ -177,7 +174,7 @@ export const StackCards = ({ entries }: { entries: StackEntry[] }) => {
                                     />
                                 ) : null
                             ) : (
-                                <Icon icon="arrowRight" />
+                                <Icon icon="arrowRightS" />
                             )}
                         </span>
                     </div>

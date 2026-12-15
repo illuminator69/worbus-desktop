@@ -2354,7 +2354,7 @@
         "browse": {
             "title": "Browse",
             "genres": "Genres",
-            "genresLine": "Genres in your library",
+            "genresLine": "In your library, by genre",
             "charts": "Charts",
             "chartsLine": "From Deezer’s chart",
             "picks": "Editors’ picks",
@@ -2364,7 +2364,7 @@
             "discover": "Discover",
             "discoverLine": "Music you don’t have yet, and why it’s here",
             "seeAll": "See all",
-            "inLibrary": "In library",
+            "inLibrary": "In your library",
             "notInLibrary": "Not in library",
             "chartsDeezer": "Deezer",
             "chartsListenBrainz": "ListenBrainz",

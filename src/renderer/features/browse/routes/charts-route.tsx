@@ -2,23 +2,36 @@ import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
+import styles from './charts-route.module.css';
+
 import { FeedFailed, FeedGrid } from '/@/renderer/features/browse/components/feed-grid';
 import { GenreChips } from '/@/renderer/features/browse/components/genre-chips';
 import { useBrowseCaps } from '/@/renderer/features/browse/hooks/use-browse-caps';
 import { feedState, feedTiles, lbChartTiles } from '/@/renderer/features/browse/model/feed';
+import { DiscoverTileSkeleton } from '/@/renderer/features/discover/components/discover-row';
 import { useDiscoverGenre } from '/@/renderer/features/discover/discover-genre.store';
 import {
     useLbBotDeezerChart,
     useLbBotListenBrainzChart,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { ForkCardGrid } from '/@/renderer/features/shared/components/fork-card-grid';
 import { ForkListPage } from '/@/renderer/features/shared/components/fork-list-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
-import { Button } from '/@/shared/components/button/button';
-import { Group } from '/@/shared/components/group/group';
+import { SegmentedControl } from '/@/shared/components/segmented-control/segmented-control';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Text } from '/@/shared/components/text/text';
+import { Tooltip } from '/@/shared/components/tooltip/tooltip';
 
 type Source = 'deezer' | 'listenbrainz';
+
+/** The grid's own cells, in the first two rows, until the chart answers: nothing moves when it lands. */
+const ChartsSkeleton = () => (
+    <ForkCardGrid maxRows={2}>
+        {Array.from({ length: 16 }, (_, index) => (
+            <DiscoverTileSkeleton key={index} />
+        ))}
+    </ForkCardGrid>
+);
 
 const ChartsRoute = () => {
     const { t } = useTranslation();
@@ -58,38 +71,37 @@ const ChartsRoute = () => {
             { replace: true },
         );
 
+    const caption = isLb
+        ? t('naviConnect.browse.chartsListenBrainzLine')
+        : t('naviConnect.browse.chartsDeezerLine');
+
+    // Chips at the left, the source switch at the right; the caption is the switch's tooltip.
     const filters = (
-        <Group gap="md" wrap="wrap">
+        <div className={styles.band}>
+            {!isLb ? <GenreChips /> : <span />}
             {both && (
-                <Group aria-label={t('naviConnect.browse.sourceLabel')} gap="xs" role="group">
-                    {(['deezer', 'listenbrainz'] as const).map((s) => (
-                        <Button
-                            aria-pressed={s === source}
-                            key={s}
-                            onClick={() => pick(s)}
-                            size="compact-sm"
-                            variant={s === source ? 'filled' : 'subtle'}
-                        >
-                            {s === 'deezer'
-                                ? t('naviConnect.browse.chartsDeezer')
-                                : t('naviConnect.browse.chartsListenBrainz')}
-                        </Button>
-                    ))}
-                </Group>
+                <Tooltip label={caption} position="bottom">
+                    <SegmentedControl
+                        aria-label={t('naviConnect.browse.sourceLabel')}
+                        data={[
+                            { label: t('naviConnect.browse.chartsDeezer'), value: 'deezer' },
+                            {
+                                label: t('naviConnect.browse.chartsListenBrainz'),
+                                value: 'listenbrainz',
+                            },
+                        ]}
+                        onChange={(value) => pick(value === 'listenbrainz' ? value : 'deezer')}
+                        value={source}
+                    />
+                </Tooltip>
             )}
-            {!isLb && <GenreChips />}
-        </Group>
+        </div>
     );
 
     return (
         <ForkListPage filters={both || !isLb ? filters : undefined}>
-            <Text isMuted size="sm">
-                {isLb
-                    ? t('naviConnect.browse.chartsListenBrainzLine')
-                    : t('naviConnect.browse.chartsDeezerLine')}
-            </Text>
             {state === 'loading' ? (
-                <Spinner container />
+                <ChartsSkeleton />
             ) : state === 'failed' ? (
                 <FeedFailed onRetry={() => void active.refetch()} />
             ) : preparing ? (

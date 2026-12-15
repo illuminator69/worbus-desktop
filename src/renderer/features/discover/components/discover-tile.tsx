@@ -42,8 +42,8 @@ interface DiscoverTileProps {
      * progress), the way a library card carries its rating badge.
      */
     badge?: ReactNode;
-    /** Where the badge sits: the bottom stack (default), or a chip at the cover's top-left corner. */
-    badgePlacement?: 'bottom' | 'top-start';
+    /** Where the badge sits: the bottom stack (default), a chip at the cover's top-left corner, or both top corners (a rank and the ownership pill). */
+    badgePlacement?: 'bottom' | 'corners' | 'top-start';
     /** A third, smaller line under the subtitle (a date and a release type). */
     caption?: string;
     /**
@@ -159,7 +159,9 @@ export const DiscoverTile = ({
                 <div className={styles.badged}>
                     {shaded}
                     <div
-                        className={badgePlacement === 'top-start' ? styles.badgeTop : styles.badge}
+                        className={
+                            badgePlacement === 'corners' ? styles.badgeCorners : styles.badge
+                        }
                     >
                         {badge}
                     </div>

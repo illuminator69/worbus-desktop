@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 
 import clsx from 'clsx';
+import { Children } from 'react';
 
 import styles from './fork-card-grid.module.css';
 
@@ -14,7 +15,14 @@ import { useGridCarouselContainerQuery } from '/@/renderer/components/grid-carou
  * grids were `repeat(auto-fill, minmax(150px, 1fr))`: about 13 columns of small covers
  * on a wide screen where the app's own rows show eight.
  */
-export const ForkCardGrid = ({ children }: { children: ReactNode }) => {
+export const ForkCardGrid = ({
+    children,
+    maxRows,
+}: {
+    children: ReactNode;
+    /** Draw only the first `maxRows` rows of cells (a loading skeleton stands in for two rows). */
+    maxRows?: number;
+}) => {
     const cq = useGridCarouselContainerQuery();
     const columns = cq.is3xl
         ? 8
@@ -36,7 +44,9 @@ export const ForkCardGrid = ({ children }: { children: ReactNode }) => {
             ref={cq.ref}
             style={{ '--columns': columns } as CSSProperties}
         >
-            {children}
+            {maxRows === undefined
+                ? children
+                : Children.toArray(children).slice(0, columns * maxRows)}
         </div>
     );
 };

@@ -1,0 +1,5 @@
+.grid {
+    display: grid;
+    grid-template-columns: repeat(var(--preview-columns, 1), minmax(0, 1fr));
+    gap: 16px;
+}
