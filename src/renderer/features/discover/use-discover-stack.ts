@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { useDiscoverGenre } from './discover-genre.store';
 import { discoverStack, type StackEntry } from './model/discover-stack';
@@ -23,11 +23,14 @@ import {
 import { followedMbids, followsReadPending } from '/@/renderer/features/lbbot/utils/follows';
 import { freshScopeInEffect, freshShelf } from '/@/renderer/features/lbbot/utils/fresh-order';
 
+/** How long the stack waits for its slowest source before it shows what the others brought. */
+const STACK_SETTLE_MS = 4000;
+
 /**
  * The four sources of the Discover stack, read through the hooks the rows already use (so a visit to
  * a row and to the stack fetch nothing twice), dealt by the pure `discoverStack`. `loading` is true
- * while any source with nothing yet is still on its way, so the page shows skeletons rather than
- * "nothing to suggest" before the first answer.
+ * while a source is still on its way (for at most `STACK_SETTLE_MS` once there are cards to show), so
+ * the page shows skeletons rather than "nothing to suggest", or a stack that is about to be re-dealt.
  */
 export const useDiscoverStack = (limit = 20): { entries: StackEntry[]; loading: boolean } => {
     const available = useLbBotAvailable();
@@ -97,13 +100,22 @@ export const useDiscoverStack = (limit = 20): { entries: StackEntry[]; loading: 
         ],
     );
 
-    const loading =
-        entries.length === 0 &&
-        (freshQuery.isLoading ||
-            seedPending ||
-            similarQuery.isLoading ||
-            chartQuery.isLoading ||
-            picksQuery.isLoading);
+    const anyLoading =
+        freshQuery.isLoading ||
+        seedPending ||
+        similarQuery.isLoading ||
+        related.isLoading ||
+        chartQuery.isLoading ||
+        picksQuery.isLoading;
+    // The sources answer at different times and are dealt into one order, so cards drawn after the
+    // first answer were reshuffled (and the stack grew, moving the page under it) at every later one.
+    // The skeleton stands until all of them are in, or for STACK_SETTLE_MS when one is slow.
+    const [waitedOut, setWaitedOut] = useState(false);
+    useEffect(() => {
+        const timer = window.setTimeout(() => setWaitedOut(true), STACK_SETTLE_MS);
+        return () => window.clearTimeout(timer);
+    }, []);
+    const loading = anyLoading && (entries.length === 0 || !waitedOut);
 
     return { entries, loading };
 };

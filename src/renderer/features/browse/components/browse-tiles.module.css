@@ -27,6 +27,7 @@
         transition:
             height var(--fold-ms) var(--fold-ease),
             padding var(--fold-ms) var(--fold-ease),
+            border-radius var(--fold-ms) var(--fold-ease),
             filter var(--fold-ms) var(--fold-ease);
     }
 }
@@ -79,6 +80,10 @@
     line-height: 1.2;
     overflow-wrap: anywhere;
     -webkit-box-orient: vertical;
+
+    @media (prefers-reduced-motion: no-preference) {
+        transition: font-size var(--fold-ms) var(--fold-ease);
+    }
 }
 
 .line {
@@ -100,4 +105,23 @@
     .tile[data-state='hub'] .line {
         display: none;
     }
+}
+
+/* The notch (the page under the row is scrolled): a thin row of pills, the name alone, in every state. */
+.row[data-notch='true'] .tile {
+    justify-content: center;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 10px;
+}
+
+.row[data-notch='true'] .line {
+    display: none;
+}
+
+.row[data-notch='true'] .name {
+    display: block;
+    text-overflow: ellipsis;
+    font-size: 13px;
+    white-space: nowrap;
 }

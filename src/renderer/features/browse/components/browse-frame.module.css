@@ -13,6 +13,19 @@
     flex: none;
     min-width: 0;
     padding: 12px 24px 0;
+    border-bottom: 1px solid transparent;
+
+    @media (prefers-reduced-motion: no-preference) {
+        transition:
+            padding var(--fold-ms) var(--fold-ease),
+            border-color var(--fold-ms) var(--fold-ease);
+    }
+}
+
+/* The notch: the page is scrolled under a thin row, with a line where it passes under. */
+.head[data-notch='true'] {
+    padding: 8px 24px;
+    border-bottom-color: var(--theme-colors-border);
 }
 
 .body {
@@ -20,6 +33,10 @@
     flex: 1;
     flex-direction: column;
     min-height: 0;
+
+    /* A page rises 8 px into place: clipped here, or the content column behind the frame overflows for
+       those 200 ms, shows its scrollbar, and the page is drawn 12 px narrower until it goes. */
+    overflow: clip;
 }
 
 /* The page's name, said aloud: the ringed tile names it on screen. */

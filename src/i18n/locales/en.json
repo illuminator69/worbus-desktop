@@ -2309,6 +2309,7 @@
             "couldntLoadAlbums": "Couldn’t load albums",
             "couldntLoadArtists": "Couldn’t load artists",
             "retry": "Retry",
+            "retrying": "Retrying…",
             "kindArtist": "Artist",
             "kindAlbum": "Album",
             "kindSong": "Song",

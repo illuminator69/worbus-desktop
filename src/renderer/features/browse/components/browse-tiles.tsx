@@ -32,10 +32,17 @@ const LINE: Record<Tile, string> = {
  * The five Browse tiles, mounted once by the Browse frame. `current === null` is the hub: 116 px, full
  * colour. On a Browse page the same tiles are a switcher: 72 px, the chosen one ringed, the others
  * dimmed. On a sub-page of a tile (`/fresh/following`) its tile stays ringed but is still a way back to the
- * tile's own page. A switch is a `navigate()`, so every switch is a history entry and Back walks back through
+ * tile's own page. With `notch` (the page is scrolled) every tile is a 36 px pill with its name alone.
+ * A switch is a `navigate()`, so every switch is a history entry and Back walks back through
  * the pages and then to the hub; the row's height eases between the two states.
  */
-export const BrowseTiles = ({ current }: { current: null | Tile }) => {
+export const BrowseTiles = ({
+    current,
+    notch = false,
+}: {
+    current: null | Tile;
+    notch?: boolean;
+}) => {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const { pathname } = useLocation();
@@ -43,7 +50,7 @@ export const BrowseTiles = ({ current }: { current: null | Tile }) => {
     const compact = current !== null;
 
     return (
-        <div className={styles.row} data-browse-tiles>
+        <div className={styles.row} data-browse-tiles data-notch={notch}>
             {tiles.map((tile) => {
                 const [a, b] = TILE_HUE[tile];
                 return (

@@ -17,6 +17,7 @@ import {
 import { ForkCardGrid } from '/@/renderer/features/shared/components/fork-card-grid';
 import { ForkListPage } from '/@/renderer/features/shared/components/fork-list-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
+import { useRetry } from '/@/renderer/features/shared/hooks/use-retry';
 import { SegmentedControl } from '/@/shared/components/segmented-control/segmented-control';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Text } from '/@/shared/components/text/text';
@@ -52,11 +53,13 @@ const ChartsRoute = () => {
         : feedTiles(deezer.data?.albums ?? [], 'chart');
     const active = isLb ? lb : deezer;
     const stale = !isLb && deezer.isPlaceholderData;
+    const { retry, retrying } = useRetry(active.refetch);
     const state = feedState({
         data: active.data,
         isError: active.isError,
         isLoading: active.isLoading,
         isPlaceholderData: stale,
+        retrying,
         tiles: tiles.length,
     });
     const preparing = isLb && lb.data?.ready === false;
@@ -83,6 +86,7 @@ const ChartsRoute = () => {
                 <Tooltip label={caption} position="bottom">
                     <SegmentedControl
                         aria-label={t('naviConnect.browse.sourceLabel')}
+                        className={styles.source}
                         data={[
                             { label: t('naviConnect.browse.chartsDeezer'), value: 'deezer' },
                             {
@@ -103,7 +107,7 @@ const ChartsRoute = () => {
             {state === 'loading' ? (
                 <ChartsSkeleton />
             ) : state === 'failed' ? (
-                <FeedFailed onRetry={() => void active.refetch()} />
+                <FeedFailed onRetry={retry} />
             ) : preparing ? (
                 <Text isMuted>{t('naviConnect.browse.chartsPreparing')}</Text>
             ) : state === 'empty' ? (

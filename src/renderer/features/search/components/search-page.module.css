@@ -338,3 +338,9 @@
 .link-button:hover {
     color: var(--theme-colors-foreground);
 }
+
+/* In the Retry button's place while the retry is out. */
+.retrying {
+    font-size: 13px;
+    color: var(--theme-colors-foreground-muted);
+}

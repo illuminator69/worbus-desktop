@@ -8,6 +8,7 @@ import { useDiscoverGenre } from '/@/renderer/features/discover/discover-genre.s
 import { useLbBotDeezerEditorial } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { ForkListPage } from '/@/renderer/features/shared/components/fork-list-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
+import { useRetry } from '/@/renderer/features/shared/hooks/use-retry';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Text } from '/@/shared/components/text/text';
 
@@ -18,8 +19,16 @@ const PicksRoute = () => {
         50,
         genre,
     );
+    const { retry, retrying } = useRetry(refetch);
     const tiles = feedTiles(data?.albums ?? [], 'editorial');
-    const state = feedState({ data, isError, isLoading, isPlaceholderData, tiles: tiles.length });
+    const state = feedState({
+        data,
+        isError,
+        isLoading,
+        isPlaceholderData,
+        retrying,
+        tiles: tiles.length,
+    });
 
     return (
         <ForkListPage filters={<GenreChips />}>
@@ -29,7 +38,7 @@ const PicksRoute = () => {
             {state === 'loading' ? (
                 <Spinner container />
             ) : state === 'failed' ? (
-                <FeedFailed onRetry={() => void refetch()} />
+                <FeedFailed onRetry={retry} />
             ) : state === 'empty' ? (
                 <Text isMuted>{t('naviConnect.browse.feedEmptyGenre')}</Text>
             ) : (

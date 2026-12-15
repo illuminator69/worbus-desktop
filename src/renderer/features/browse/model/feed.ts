@@ -67,9 +67,11 @@ export const feedState = (q: {
     isError: boolean;
     isLoading: boolean;
     isPlaceholderData: boolean;
+    /** Retry was pressed and its answer is not in yet. */
+    retrying?: boolean;
     tiles: number;
 }): FeedState => {
-    if (q.isLoading) return 'loading';
+    if (q.isLoading || q.retrying) return 'loading';
     if (q.data === null || q.isError) return 'failed';
     if (q.tiles === 0 && !q.isPlaceholderData) return 'empty';
     return 'tiles';

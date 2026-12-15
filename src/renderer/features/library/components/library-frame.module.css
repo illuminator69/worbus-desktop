@@ -74,6 +74,9 @@
     flex: 1;
     flex-direction: column;
     min-height: 0;
+
+    /* The section switch rises 8 px: clipped here so the column behind the frame never overflows. */
+    overflow: clip;
 }
 
 /*

@@ -46,3 +46,9 @@
     font-size: 12px;
     opacity: 0.85;
 }
+
+/* A tile's place while the library answers. */
+.placeholder {
+    cursor: default;
+    background: var(--theme-colors-surface);
+}

@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { StackCards, StackSkeleton } from '../components/stack-cards';
@@ -18,6 +18,8 @@ import { Text } from '/@/shared/components/text/text';
 const DiscoverRoute = () => {
     const { t } = useTranslation();
     const { entries, loading } = useDiscoverStack(20);
+    // Cards that replace the skeleton arrive; cards the cache already held are the page's own arrival.
+    const [bornLoading] = useState(loading);
 
     return (
         <ForkListPage>
@@ -30,7 +32,7 @@ const DiscoverRoute = () => {
             ) : entries.length === 0 ? (
                 <Text isMuted>{t('naviConnect.browse.discoverEmpty')}</Text>
             ) : (
-                <StackCards entries={entries} />
+                <StackCards arrive={bornLoading} entries={entries} />
             )}
         </ForkListPage>
     );

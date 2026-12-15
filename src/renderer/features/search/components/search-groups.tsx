@@ -35,7 +35,8 @@ const formatDuration = (ms: number): string => {
 };
 
 export interface SearchRowsProps {
-    data: Partial<Pick<SearchData, 'retryAlbums' | 'retryArtists'>> & Pick<SearchData, 'entities'>;
+    data: Partial<Pick<SearchData, 'retryAlbums' | 'retryArtists' | 'retrying'>> &
+        Pick<SearchData, 'entities'>;
     groups: Array<Group & { more?: number }>;
     /** A result was opened or played from here: the page saves the query as a recent search. */
     onOpened?: () => void;
@@ -116,21 +117,30 @@ const SongTail = ({ song }: { song: Song }) => {
 
 const FailedNote = ({ data, group }: { data: SearchRowsProps['data']; group: Group }) => {
     const { t } = useTranslation();
-    if (group.outside.state !== 'failed') return null;
+    // The line stays where it is while a pressed Retry is out and says so: the answer may be the same
+    // failure, and a line that only blinked (or did nothing) never showed that it was asked again.
+    const retrying =
+        (group.type === 'albums' && data.retrying?.albums) ||
+        (group.type === 'artists' && data.retrying?.artists);
+    if (group.outside.state !== 'failed' && !retrying) return null;
     return (
-        <div className={styles.note}>
+        <div aria-live="polite" className={styles.note}>
             {t(
                 group.type === 'albums'
                     ? 'naviConnect.search.couldntLoadAlbums'
                     : 'naviConnect.search.couldntLoadArtists',
             )}
-            <button
-                className={styles.linkButton}
-                onClick={group.type === 'albums' ? data.retryAlbums : data.retryArtists}
-                type="button"
-            >
-                {t('naviConnect.search.retry')}
-            </button>
+            {retrying ? (
+                <span className={styles.retrying}>{t('naviConnect.search.retrying')}</span>
+            ) : (
+                <button
+                    className={styles.linkButton}
+                    onClick={group.type === 'albums' ? data.retryAlbums : data.retryArtists}
+                    type="button"
+                >
+                    {t('naviConnect.search.retry')}
+                </button>
+            )}
         </div>
     );
 };

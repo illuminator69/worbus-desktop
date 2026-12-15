@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 
 import { useLbBotAvailable } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import {
@@ -25,6 +25,7 @@ import {
     outsideRows,
     type Row,
 } from '/@/renderer/features/search/model/search-model';
+import { useRetry } from '/@/renderer/features/shared/hooks/use-retry';
 import { useCurrentServerId } from '/@/renderer/store';
 import { useDebouncedValue } from '/@/shared/hooks/use-debounced-value';
 import {
@@ -51,6 +52,8 @@ export interface SearchData {
     outsideArtists: Half<LbBotArtistCandidate>;
     retryAlbums: () => void;
     retryArtists: () => void;
+    /** A pressed Retry whose answer is not in yet, per outside half. */
+    retrying: { albums: boolean; artists: boolean };
 }
 
 const albumRow = (a: Album): Row => ({
@@ -148,6 +151,9 @@ export const useSearchData = (
     const artistQuery = useLbBotArtistSearch(outsideOn ? outsideTerm : '', { images: true });
     const albumQuery = useLbBotAlbumLookupChecked(outsideOn ? outsideTerm : '');
 
+    const { retry: retryArtists, retrying: retryingArtists } = useRetry(artistQuery.refetch);
+    const { retry: retryAlbums, retrying: retryingAlbums } = useRetry(albumQuery.refetch);
+
     const entities = useMemo(() => {
         const out: Record<string, Album | AlbumArtist | Song> = {};
         for (const a of search.data?.albumArtists ?? []) out[`artist:${a.id}`] = a;
@@ -173,25 +179,49 @@ export const useSearchData = (
     const outsideArtists = useMemo<Half<LbBotArtistCandidate>>(
         () =>
             outsideHalf({
-                answer: { data: artistQuery.data, isError: artistQuery.isError },
+                answer: {
+                    data: artistQuery.data,
+                    isError: artistQuery.isError,
+                    retrying: retryingArtists,
+                },
                 on: outsideOn,
                 outsideTerm,
                 typed,
                 wants: wantsOutside,
             }),
-        [artistQuery.data, artistQuery.isError, outsideOn, outsideTerm, typed, wantsOutside],
+        [
+            artistQuery.data,
+            artistQuery.isError,
+            outsideOn,
+            outsideTerm,
+            retryingArtists,
+            typed,
+            wantsOutside,
+        ],
     );
 
     const outsideAlbums = useMemo<Half<LbBotAlbumCandidate>>(
         () =>
             outsideHalf({
-                answer: { data: albumQuery.data, isError: albumQuery.isError },
+                answer: {
+                    data: albumQuery.data,
+                    isError: albumQuery.isError,
+                    retrying: retryingAlbums,
+                },
                 on: outsideOn,
                 outsideTerm,
                 typed,
                 wants: wantsOutside,
             }),
-        [albumQuery.data, albumQuery.isError, outsideOn, outsideTerm, typed, wantsOutside],
+        [
+            albumQuery.data,
+            albumQuery.isError,
+            outsideOn,
+            outsideTerm,
+            retryingAlbums,
+            typed,
+            wantsOutside,
+        ],
     );
 
     const outside = useMemo<OutsideHalves>(() => {
@@ -214,10 +244,19 @@ export const useSearchData = (
         );
     }, [caps, library, outsideAlbums, outsideArtists]);
 
-    const refetchArtists = artistQuery.refetch;
-    const refetchAlbums = albumQuery.refetch;
-    const retryArtists = useCallback(() => void refetchArtists(), [refetchArtists]);
-    const retryAlbums = useCallback(() => void refetchAlbums(), [refetchAlbums]);
+    const retrying = useMemo(
+        () => ({ albums: retryingAlbums, artists: retryingArtists }),
+        [retryingAlbums, retryingArtists],
+    );
 
-    return { entities, library, outside, outsideAlbums, outsideArtists, retryAlbums, retryArtists };
+    return {
+        entities,
+        library,
+        outside,
+        outsideAlbums,
+        outsideArtists,
+        retryAlbums,
+        retryArtists,
+        retrying,
+    };
 };

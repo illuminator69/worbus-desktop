@@ -1,3 +1,5 @@
+import clsx from 'clsx';
+import { type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, useNavigate } from 'react-router';
 
@@ -13,6 +15,7 @@ import {
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { externalAlbumPathFor } from '/@/renderer/features/lbbot/utils/external-paths';
 import { freshCoverUrl } from '/@/renderer/features/lbbot/utils/fresh-order';
+import arrival from '/@/renderer/features/motion/arrival.module.css';
 import { ArtistPhoto } from '/@/renderer/features/photos/components/artist-photo';
 import { AppRoute } from '/@/renderer/router/routes';
 import { Icon } from '/@/shared/components/icon/icon';
@@ -49,7 +52,14 @@ export const StackSkeleton = ({ count = 10 }: { count?: number }) => (
  * in the body colour. Get on albums (the acquire control reviews before it fetches); a chevron on
  * artists, which only open.
  */
-export const StackCards = ({ entries }: { entries: StackEntry[] }) => {
+export const StackCards = ({
+    arrive = false,
+    entries,
+}: {
+    /** The cards replace a skeleton: each rises and fades in, staggered. */
+    arrive?: boolean;
+    entries: StackEntry[];
+}) => {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const { isPending: pendingArtist, open: openArtist } = useOpenLbBotArtist();
@@ -92,7 +102,7 @@ export const StackCards = ({ entries }: { entries: StackEntry[] }) => {
 
     return (
         <div className={styles.grid}>
-            {entries.map((e) => {
+            {entries.map((e, index) => {
                 const rgid = rgidOf(e);
                 const busy =
                     e.target.kind === 'artist'
@@ -105,7 +115,15 @@ export const StackCards = ({ entries }: { entries: StackEntry[] }) => {
                         : e.target.kind === 'browse' &&
                           pending === `${e.target.album.artist}-${e.target.album.title}`;
                 return (
-                    <div className={`${styles.card} ${busy ? styles.busy : ''}`} key={e.key}>
+                    <div
+                        className={clsx(styles.card, busy && styles.busy, arrive && arrival.arrive)}
+                        key={e.key}
+                        style={
+                            arrive
+                                ? ({ '--arrive-delay': `${index * 30}ms` } as CSSProperties)
+                                : undefined
+                        }
+                    >
                         <button
                             aria-label={`${e.title}. ${reasonLine(e.reason)}`}
                             className={styles.open}

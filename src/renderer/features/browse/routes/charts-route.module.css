@@ -1,9 +1,12 @@
-/* The filter band: genre chips at the left, the source switch at the right. Its inline padding makes the
-   chips' left edge the grid's (the filter bar adds its own small padding around it). */
+/* The first row of the page: genre chips at the left, the source switch at the right. The switch keeps
+   its width whatever the chips wrap to. */
 .band {
     display: flex;
     gap: var(--theme-spacing-md);
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
-    padding-inline: calc(1.5rem - var(--theme-spacing-xs));
+}
+
+.source {
+    flex: none;
 }

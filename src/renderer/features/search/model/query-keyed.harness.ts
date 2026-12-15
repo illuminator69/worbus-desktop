@@ -79,3 +79,16 @@ test('rowsOfAnEarlierKeystrokeOfTheSameSearchAreKept', () => {
     assert.equal(mayKeepRows(terms, 'MOT'), true);
     assert.equal(termsSinceClear(terms, '  ').size, 0);
 });
+
+test('outsideHalfLooksWhileARetryIsOut', () => {
+    const base = { on: true, outsideTerm: 'moth', typed: 'moth', wants: true };
+    // The failed query stays failed while it refetches: the pressed Retry must still change the half.
+    assert.deepEqual(
+        outsideHalf({ ...base, answer: { data: undefined, isError: true, retrying: true } }),
+        { state: 'looking' },
+    );
+    assert.deepEqual(
+        outsideHalf({ ...base, answer: { data: undefined, isError: true, retrying: false } }),
+        { state: 'failed' },
+    );
+});

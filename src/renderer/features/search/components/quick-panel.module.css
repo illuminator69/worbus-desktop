@@ -17,23 +17,33 @@
     box-shadow: 2px 2px 10px 2px rgb(0 0 0 / 40%);
 }
 
-/* MusicBrainz is still answering: a 2 px line along the panel's top edge (SbPanelStates). */
+/* MusicBrainz is still answering: a 2 px line along the panel's top edge (SbPanelStates). The moving
+   part is its own box moved by a transform, so the compositor runs it: a background position animated
+   on the line itself repainted every frame on the main thread and stuttered while results rendered. */
 .progress {
     position: absolute;
     inset: 0 0 auto;
     z-index: 1;
     height: 2px;
+    overflow: hidden;
     pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--arrive-ms) var(--arrive-ease);
+}
+
+.progress::before {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 40%;
+    content: '';
     background: linear-gradient(
         90deg,
         transparent,
         var(--theme-colors-primary-filled),
         transparent
     );
-    background-repeat: no-repeat;
-    background-size: 40% 100%;
-    opacity: 0;
-    transition: opacity var(--arrive-ms) var(--arrive-ease);
+    transform: translateX(-100%);
+    will-change: transform;
 }
 
 .progress[data-on='true'] {
@@ -41,18 +51,25 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .progress[data-on='true'] {
+    .progress[data-on='true']::before {
         animation: progress-sweep calc(var(--fold-ms-tall) * 3) linear infinite;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .progress::before {
+        width: 100%;
+        transform: none;
     }
 }
 
 @keyframes progress-sweep {
     from {
-        background-position: -40% 0;
+        transform: translateX(-100%);
     }
 
     to {
-        background-position: 140% 0;
+        transform: translateX(250%);
     }
 }
 

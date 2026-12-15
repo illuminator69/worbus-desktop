@@ -80,6 +80,9 @@ test('failedFetchIsNotAnEmptyFeed', () => {
     assert.equal(feedState({ ...base, data: { albums: [] }, tiles: 0 }), 'empty');
     assert.equal(feedState({ ...base, data: { albums: [{}] }, tiles: 3 }), 'tiles');
     assert.equal(feedState({ ...base, data: undefined, isLoading: true }), 'loading');
+    // A pressed Retry is drawn as loading, over a failure of either kind, until its answer is in.
+    assert.equal(feedState({ ...base, data: null, retrying: true }), 'loading');
+    assert.equal(feedState({ ...base, data: undefined, isError: true, retrying: true }), 'loading');
     // The previous genre's tiles stay (dimmed) while the next one loads.
     assert.equal(
         feedState({ ...base, data: { albums: [{}] }, isPlaceholderData: true, tiles: 3 }),

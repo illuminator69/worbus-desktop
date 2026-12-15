@@ -54,3 +54,23 @@ export const tileForPath = (pathname: string): null | Tile => {
     if (pathname === '/explore') return 'discover';
     return null;
 };
+
+/** Past this scroll offset the tile row folds to its notch; back under `NOTCH_OUT` it opens again. */
+export const NOTCH_IN = 48;
+export const NOTCH_OUT = 8;
+/** The least a page must be able to scroll before the row may fold: folding hands the page up to 80 px. */
+export const NOTCH_ROOM = 200;
+
+/**
+ * Whether the tile row is the notch after a scroll of the page. `room` is how far the page can scroll
+ * (0 for a carousel scrolling sideways: ignored). The two thresholds and the room rule keep it from
+ * flapping: folding makes the page taller, which must never scroll it back over the way out.
+ */
+export const notchAfterScroll = (
+    notch: boolean,
+    scroll: { room: number; scrollTop: number },
+): boolean => {
+    if (scroll.room <= 0) return notch;
+    if (notch) return scroll.scrollTop > NOTCH_OUT;
+    return scroll.scrollTop > NOTCH_IN && scroll.room >= NOTCH_ROOM;
+};

@@ -1,5 +1,7 @@
 import { type ReactNode, useRef } from 'react';
 
+import styles from './fork-list-page.module.css';
+
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
 import { useNativeScrollPersist } from '/@/renderer/components/native-scroll-area/use-native-scroll-persist';
 import { PageHeader } from '/@/renderer/components/page-header/page-header';
@@ -41,6 +43,41 @@ export const ForkListPage = ({
     const scrollAreaRef = useRef<HTMLDivElement>(null);
     useNativeScrollPersist({ enabled: true, scrollRef: scrollAreaRef });
 
+    // A Browse page with no title of its own: the frame's tile row is the header, so the filters, the
+    // count and the page's buttons ride at the top of the scrolling content, on the grid's left edge,
+    // and leave with it; nothing but the tile row stays over the list.
+    if (inFrame && title === undefined) {
+        const aside = (hasCount || actions) && (
+            <Group gap="sm" ml="auto" wrap="nowrap">
+                {hasCount && (
+                    <LibraryHeaderBar.Badge isLoading={countLoading || count === null}>
+                        {count}
+                    </LibraryHeaderBar.Badge>
+                )}
+                {actions}
+            </Group>
+        );
+        return (
+            <AnimatedPage>
+                <NativeScrollArea
+                    noHeader
+                    ref={scrollAreaRef}
+                    style={{ flex: 1, height: 'auto', minHeight: 0 }}
+                >
+                    <Stack gap="md" px="1.5rem" py="md">
+                        {(filters || aside) && (
+                            <div className={styles.bar}>
+                                {filters && <div className={styles.filters}>{filters}</div>}
+                                {aside}
+                            </div>
+                        )}
+                        {children}
+                    </Stack>
+                </NativeScrollArea>
+            </AnimatedPage>
+        );
+    }
+
     return (
         <AnimatedPage>
             <Stack gap={0}>
@@ -56,13 +93,6 @@ export const ForkListPage = ({
                                         {count}
                                     </LibraryHeaderBar.Badge>
                                 )}
-                            </LibraryHeaderBar>
-                        )}
-                        {title === undefined && hasCount && (
-                            <LibraryHeaderBar ignoreMaxWidth>
-                                <LibraryHeaderBar.Badge isLoading={countLoading || count === null}>
-                                    {count}
-                                </LibraryHeaderBar.Badge>
                             </LibraryHeaderBar>
                         )}
                         {actions && (

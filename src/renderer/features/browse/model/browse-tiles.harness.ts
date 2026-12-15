@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import {
     browseTiles,
+    notchAfterScroll,
     previewOrder,
     type Tile,
     TILE_HUE,
@@ -76,4 +77,17 @@ test('tileHuesAreSeparated', () => {
             assert.ok(Math.min(d, 360 - d) >= 40, `${firsts[i]} and ${firsts[j]} are too close`);
         }
     }
+});
+
+test('theTileRowFoldsOnScrollAndDoesNotFlap', () => {
+    // Folds past 48 px on a page with room, opens only back at the top.
+    assert.equal(notchAfterScroll(false, { room: 900, scrollTop: 40 }), false);
+    assert.equal(notchAfterScroll(false, { room: 900, scrollTop: 60 }), true);
+    assert.equal(notchAfterScroll(true, { room: 900, scrollTop: 30 }), true);
+    assert.equal(notchAfterScroll(true, { room: 900, scrollTop: 4 }), false);
+    // A page that can barely scroll keeps the full row: folding would take its scroll away.
+    assert.equal(notchAfterScroll(false, { room: 120, scrollTop: 60 }), false);
+    // A carousel scrolling sideways (no vertical room) changes nothing.
+    assert.equal(notchAfterScroll(true, { room: 0, scrollTop: 0 }), true);
+    assert.equal(notchAfterScroll(false, { room: 0, scrollTop: 0 }), false);
 });

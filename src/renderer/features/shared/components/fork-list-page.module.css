@@ -1,0 +1,12 @@
+/* A Browse page's filters, count and buttons: the first row of the scrolling content. */
+.bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--theme-spacing-sm) var(--theme-spacing-md);
+    align-items: flex-start;
+}
+
+.filters {
+    flex: 1 1 0;
+    min-width: min(100%, 320px);
+}

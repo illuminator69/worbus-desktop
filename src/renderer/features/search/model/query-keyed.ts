@@ -30,7 +30,8 @@ export const mayKeepRows = (terms: ReadonlySet<string>, previousAnswerTerm: stri
  * `outsideTerm`; while the typed text has moved on, it is `looking`, never the old answer.
  */
 export const outsideHalf = <T>(args: {
-    answer: { data: T[] | undefined; isError: boolean };
+    /** `retrying`: Retry was pressed and its answer is not in yet; the half is looking, not failed. */
+    answer: { data: T[] | undefined; isError: boolean; retrying?: boolean };
     on: boolean;
     outsideTerm: string;
     typed: string;
@@ -39,6 +40,7 @@ export const outsideHalf = <T>(args: {
     const { answer, on, outsideTerm, typed, wants } = args;
     if (!wants) return { state: 'idle' };
     if (!on || !acceptAnswer(typed, outsideTerm)) return { state: 'looking' };
+    if (answer.retrying) return { state: 'looking' };
     if (answer.isError) return { state: 'failed' };
     if (answer.data) return { items: answer.data, state: 'done' };
     return { state: 'looking' };

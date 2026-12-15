@@ -1,4 +1,4 @@
-import { Suspense, useRef } from 'react';
+import { Suspense, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
@@ -24,6 +24,7 @@ import { Stack } from '/@/shared/components/stack/stack';
 const DiscoverPreview = ({ seeAllTo }: { seeAllTo: string }) => {
     const { t } = useTranslation();
     const { entries, loading } = useDiscoverStack(6);
+    const [bornLoading] = useState(loading);
     if (!loading && entries.length === 0) return null;
     return (
         <Stack gap="xs">
@@ -32,7 +33,11 @@ const DiscoverPreview = ({ seeAllTo }: { seeAllTo: string }) => {
                 subtitle={t('naviConnect.browse.discoverPreviewLine')}
                 title={t('naviConnect.browse.discover')}
             />
-            {loading ? <StackSkeleton count={6} /> : <StackCards entries={entries} />}
+            {loading ? (
+                <StackSkeleton count={6} />
+            ) : (
+                <StackCards arrive={bornLoading} entries={entries} />
+            )}
         </Stack>
     );
 };

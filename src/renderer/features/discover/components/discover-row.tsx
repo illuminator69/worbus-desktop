@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState } from 'react';
+import { type CSSProperties, ReactNode, useEffect, useState } from 'react';
 
 import styles from './discover-row.module.css';
 import { PreviewGrid } from './preview-grid';
@@ -8,6 +8,7 @@ import {
     GridCarousel,
     useGridCarouselContainerQuery,
 } from '/@/renderer/components/grid-carousel/grid-carousel-v2';
+import arrival from '/@/renderer/features/motion/arrival.module.css';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
 import { Stack } from '/@/shared/components/stack/stack';
 
@@ -171,7 +172,9 @@ export const DiscoverRow = ({
     title,
 }: DiscoverRowProps) => {
     const hasCards = !!cards && cards.length > 0;
-    const wantsSkeleton = !!isLoading && !hasCards && rowsWithCardsSet().has(title);
+    // The hub's preview always holds its row: its tile says the feed is served, and a row that is not
+    // there yet would push every row under it down when it lands.
+    const wantsSkeleton = !!isLoading && !hasCards && (preview || rowsWithCardsSet().has(title));
     // Reset whenever the row starts or stops waiting (React's "adjust state on a
     // prop change" pattern), so each wait gets its own allowance.
     const [expired, setExpired] = useState(false);
@@ -192,6 +195,11 @@ export const DiscoverRow = ({
     }, [settled, hasCards, title]);
 
     const waiting = wantsSkeleton && !expired;
+    // What the row was when it mounted. Cards that replace a skeleton, or a row that was not there,
+    // arrive (a rise and a fade, staggered); a row born with its cards is the page's own arrival.
+    const [born] = useState<'absent' | 'cards' | 'skeleton'>(() =>
+        hasCards ? 'cards' : waiting ? 'skeleton' : 'absent',
+    );
     if (isEmpty && !waiting) return null;
 
     const header = <RowHeader aside={aside} seeAll={seeAll} subtitle={because} title={title} />;
@@ -200,11 +208,17 @@ export const DiscoverRow = ({
         // Skeleton or tiles, in the same grid: the row keeps its height when the answer lands.
         const shown = waiting ? SKELETON_CARDS.slice(0, PREVIEW_SKELETONS) : cards;
         return (
-            <Stack gap="xs">
+            <Stack className={!waiting && born === 'absent' ? arrival.arrive : undefined} gap="xs">
                 {header}
                 <PreviewGrid max={shown?.length ?? 0}>
-                    {shown?.map((card) => (
-                        <div key={card.id}>{card.content}</div>
+                    {shown?.map((card, index) => (
+                        <div
+                            className={!waiting && born === 'skeleton' ? arrival.arrive : undefined}
+                            key={card.id}
+                            style={{ '--arrive-delay': `${index * 30}ms` } as CSSProperties}
+                        >
+                            {card.content}
+                        </div>
                     ))}
                 </PreviewGrid>
             </Stack>
