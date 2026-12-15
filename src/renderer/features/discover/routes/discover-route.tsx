@@ -5,7 +5,6 @@ import { StackCards, StackSkeleton } from '../components/stack-cards';
 import { WeeklyPlaylistsRow } from '../components/weekly-playlists-row';
 import { useDiscoverStack } from '../use-discover-stack';
 
-import { BrowseTiles } from '/@/renderer/features/browse/components/browse-tiles';
 import { ForkListPage } from '/@/renderer/features/shared/components/fork-list-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import { Spinner } from '/@/shared/components/spinner/spinner';
@@ -21,10 +20,7 @@ const DiscoverRoute = () => {
     const { entries, loading } = useDiscoverStack(20);
 
     return (
-        <ForkListPage
-            above={<BrowseTiles current="discover" />}
-            title={t('naviConnect.browse.discover')}
-        >
+        <ForkListPage>
             <Text isMuted size="sm">
                 {t('naviConnect.browse.discoverLine')}
             </Text>

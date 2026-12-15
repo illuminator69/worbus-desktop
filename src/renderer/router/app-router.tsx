@@ -44,6 +44,8 @@ const NoNetworkRoute = lazy(
 
 const HomeRoute = lazy(() => import('/@/renderer/features/home/routes/home-route'));
 
+const BrowseFrame = lazy(() => import('/@/renderer/features/browse/components/browse-frame'));
+
 const LibraryFrame = lazy(() => import('/@/renderer/features/library/components/library-frame'));
 
 const LibraryArtistsRoute = lazy(
@@ -130,6 +132,8 @@ const SearchRoute = lazy(() => import('/@/renderer/features/search/routes/search
 const BrowseRoute = lazy(() => import('/@/renderer/features/browse/routes/browse-route'));
 
 const BrowseChartsRoute = lazy(() => import('/@/renderer/features/browse/routes/charts-route'));
+
+const BrowseGenresRoute = lazy(() => import('/@/renderer/features/browse/routes/genres-route'));
 
 const BrowsePicksRoute = lazy(() => import('/@/renderer/features/browse/routes/picks-route'));
 
@@ -294,15 +298,6 @@ export const AppRouter = () => {
                                             element={<SearchRoute />}
                                             path={AppRoute.SEARCH_ALL}
                                         />
-                                        <Route element={<BrowseRoute />} path={AppRoute.BROWSE} />
-                                        <Route
-                                            element={<BrowseChartsRoute />}
-                                            path={AppRoute.BROWSE_CHARTS}
-                                        />
-                                        <Route
-                                            element={<BrowsePicksRoute />}
-                                            path={AppRoute.BROWSE_PICKS}
-                                        />
                                         <Route
                                             element={<SoundSearchRoute />}
                                             path={AppRoute.SOUND_SEARCH}
@@ -411,18 +406,37 @@ export const AppRouter = () => {
                                             element={<LbBotWishlistRoute />}
                                             path={AppRoute.WISHLIST}
                                         />
-                                        <Route
-                                            element={<DiscoverRoute />}
-                                            path={AppRoute.EXPLORE}
-                                        />
-                                        <Route
-                                            element={<LbBotFreshRoute />}
-                                            path={AppRoute.FRESH}
-                                        />
-                                        <Route
-                                            element={<LbBotFollowsRoute />}
-                                            path={AppRoute.FRESH_FOLLOWING}
-                                        />
+                                        {/* Browse: one frame owns the tile row; no path moves. */}
+                                        <Route element={<BrowseFrame />}>
+                                            <Route
+                                                element={<BrowseRoute />}
+                                                path={AppRoute.BROWSE}
+                                            />
+                                            <Route
+                                                element={<BrowseChartsRoute />}
+                                                path={AppRoute.BROWSE_CHARTS}
+                                            />
+                                            <Route
+                                                element={<BrowsePicksRoute />}
+                                                path={AppRoute.BROWSE_PICKS}
+                                            />
+                                            <Route
+                                                element={<BrowseGenresRoute />}
+                                                path={AppRoute.BROWSE_GENRES}
+                                            />
+                                            <Route
+                                                element={<DiscoverRoute />}
+                                                path={AppRoute.EXPLORE}
+                                            />
+                                            <Route
+                                                element={<LbBotFreshRoute />}
+                                                path={AppRoute.FRESH}
+                                            />
+                                            <Route
+                                                element={<LbBotFollowsRoute />}
+                                                path={AppRoute.FRESH_FOLLOWING}
+                                            />
+                                        </Route>
                                         <Route
                                             element={<LibraryMatchesRoute />}
                                             path={AppRoute.LIBRARY_MATCHES}

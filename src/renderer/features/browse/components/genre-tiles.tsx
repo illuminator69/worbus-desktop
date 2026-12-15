@@ -14,7 +14,7 @@ import { GenreListSort, SortOrder } from '/@/shared/types/domain-types';
  * The library's genres as one line each, "Name / N albums", the biggest first. The hub shows the
  * first `limit` with "Show all N genres" under them, which opens the full Genres page.
  */
-export const GenreTiles = ({ limit }: { limit: number }) => {
+export const GenreTiles = ({ limit }: { limit?: number }) => {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const serverId = useCurrentServerId();
@@ -31,7 +31,7 @@ export const GenreTiles = ({ limit }: { limit: number }) => {
     );
     const all = data?.items ?? [];
     if (all.length === 0) return null;
-    const shown = all.slice(0, limit);
+    const shown = limit === undefined ? all : all.slice(0, limit);
 
     return (
         <Group gap="xs" wrap="wrap">
@@ -54,7 +54,7 @@ export const GenreTiles = ({ limit }: { limit: number }) => {
             ))}
             {all.length > shown.length && (
                 <Button
-                    onClick={() => navigate(`${AppRoute.LIBRARY_GENRES}?from=browse`)}
+                    onClick={() => navigate(AppRoute.BROWSE_GENRES)}
                     size="compact-md"
                     variant="transparent"
                 >

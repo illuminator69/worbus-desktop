@@ -18,7 +18,6 @@ import { Stack } from '/@/shared/components/stack/stack';
  * scrolling content.
  */
 export const ForkListPage = ({
-    above,
     actions,
     children,
     count,
@@ -26,14 +25,13 @@ export const ForkListPage = ({
     filters,
     title,
 }: {
-    /** Drawn above the header (the Browse switcher on a Browse page). */
-    above?: ReactNode;
     actions?: ReactNode;
     children: ReactNode;
     count?: null | number;
     countLoading?: boolean;
     filters?: ReactNode;
-    title: string;
+    /** Absent on a Browse page: the frame's ringed tile names the page. */
+    title?: string;
 }) => {
     // ScrollArea is its own viewport; the persist hook reads the first child of the ref'd node
     // (OverlayScrollbars' viewport), so the page uses NativeScrollArea (Task 1, option 2).
@@ -43,22 +41,27 @@ export const ForkListPage = ({
     return (
         <AnimatedPage>
             <Stack gap={0}>
-                {above && <div style={{ padding: '12px 24px 0' }}>{above}</div>}
-                <PageHeader>
-                    <LibraryHeaderBar ignoreMaxWidth>
-                        <LibraryHeaderBar.Title>{title}</LibraryHeaderBar.Title>
-                        {(count !== undefined || countLoading) && (
-                            <LibraryHeaderBar.Badge isLoading={countLoading || count === null}>
-                                {count}
-                            </LibraryHeaderBar.Badge>
+                {(title !== undefined || actions) && (
+                    <PageHeader>
+                        {title !== undefined && (
+                            <LibraryHeaderBar ignoreMaxWidth>
+                                <LibraryHeaderBar.Title>{title}</LibraryHeaderBar.Title>
+                                {(count !== undefined || countLoading) && (
+                                    <LibraryHeaderBar.Badge
+                                        isLoading={countLoading || count === null}
+                                    >
+                                        {count}
+                                    </LibraryHeaderBar.Badge>
+                                )}
+                            </LibraryHeaderBar>
                         )}
-                    </LibraryHeaderBar>
-                    {actions && (
-                        <Group gap="sm" wrap="nowrap">
-                            {actions}
-                        </Group>
-                    )}
-                </PageHeader>
+                        {actions && (
+                            <Group gap="sm" ml="auto" wrap="nowrap">
+                                {actions}
+                            </Group>
+                        )}
+                    </PageHeader>
+                )}
                 {filters && <FilterBar>{filters}</FilterBar>}
             </Stack>
             <NativeScrollArea

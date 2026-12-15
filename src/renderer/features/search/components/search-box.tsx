@@ -31,12 +31,11 @@ import { type Song } from '/@/shared/types/domain-types';
 
 const MOD_LABEL = /Mac/i.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
 
-/** Browse is selected on its own pages, on Fresh and Explore (now Browse pages) and on Genres via Browse. */
-export const isBrowsePath = (pathname: string, search: string): boolean =>
+/** Browse is selected on its own pages (Genres is one of them) and on Fresh and Explore. */
+export const isBrowsePath = (pathname: string): boolean =>
     pathname.startsWith('/browse') ||
     pathname === AppRoute.EXPLORE ||
-    pathname.startsWith('/fresh') ||
-    (pathname === AppRoute.LIBRARY_GENRES && new URLSearchParams(search).get('from') === 'browse');
+    pathname.startsWith('/fresh');
 
 /**
  * The top bar's field and the quick panel under it. The text is the page's query on the search page
@@ -45,7 +44,7 @@ export const isBrowsePath = (pathname: string, search: string): boolean =>
 export const SearchBox = () => {
     const { t } = useTranslation();
     const navigate = useNavigate();
-    const { pathname, search } = useLocation();
+    const { pathname } = useLocation();
     const [params, setParams] = useSearchParams();
     const { bindings } = useHotkeySettings();
     const openMenu = useLibraryContextMenu();
@@ -279,7 +278,7 @@ export const SearchBox = () => {
                         <ActionIcon
                             aria-label={t('naviConnect.search.browse')}
                             className={styles.round}
-                            data-selected={isBrowsePath(pathname, search)}
+                            data-selected={isBrowsePath(pathname)}
                             icon="browse"
                             onClick={() => navigate(AppRoute.BROWSE)}
                             size="compact-md"

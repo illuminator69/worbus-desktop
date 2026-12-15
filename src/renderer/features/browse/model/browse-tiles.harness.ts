@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { browseTiles, previewOrder } from './browse-tiles.ts';
+import {
+    browseTiles,
+    previewOrder,
+    type Tile,
+    TILE_HUE,
+    TILE_PATH,
+    tileForPath,
+} from './browse-tiles.ts';
 
 /**
  * The Browse hub's tiles (Task D6): Worbus for Android's capability rule, in the owner's order, with a missing tile
@@ -42,4 +49,31 @@ test('previewDiscoverFirst', () => {
         'genres',
     ]);
     assert.deepEqual(previewOrder(['genres', 'fresh']), ['fresh', 'genres']);
+});
+
+test('tileForPath', () => {
+    assert.equal(tileForPath('/browse'), null);
+    assert.equal(tileForPath('/browse/charts'), 'charts');
+    assert.equal(tileForPath('/browse/picks'), 'picks');
+    assert.equal(tileForPath('/browse/genres'), 'genres');
+    assert.equal(tileForPath('/fresh'), 'fresh');
+    assert.equal(tileForPath('/fresh/following'), 'fresh');
+    assert.equal(tileForPath('/explore'), 'discover');
+    assert.equal(tileForPath('/library/genres'), null);
+});
+
+test('everyTileLeadsToItsOwnPage', () => {
+    for (const tile of Object.keys(TILE_PATH) as Tile[]) {
+        assert.equal(tileForPath(TILE_PATH[tile]), tile);
+    }
+});
+
+test('tileHuesAreSeparated', () => {
+    const firsts = Object.values(TILE_HUE).map(([a]) => a);
+    for (let i = 0; i < firsts.length; i++) {
+        for (let j = i + 1; j < firsts.length; j++) {
+            const d = Math.abs(firsts[i] - firsts[j]);
+            assert.ok(Math.min(d, 360 - d) >= 40, `${firsts[i]} and ${firsts[j]} are too close`);
+        }
+    }
 });

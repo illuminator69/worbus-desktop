@@ -4,6 +4,7 @@ export enum AppRoute {
     BROWSE = '/browse',
     /** Browse: Deezer's chart or ListenBrainz's most played. */
     BROWSE_CHARTS = '/browse/charts',
+    BROWSE_GENRES = '/browse/genres',
     /** Browse: Deezer's editors' picks. */
     BROWSE_PICKS = '/browse/picks',
     /** navi-connect: albums lb-bot is fetching from Soulseek, in flight and finished. */

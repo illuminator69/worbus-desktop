@@ -2,7 +2,6 @@ import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
-import { BrowseTiles } from '/@/renderer/features/browse/components/browse-tiles';
 import { FeedFailed, FeedGrid } from '/@/renderer/features/browse/components/feed-grid';
 import { GenreChips } from '/@/renderer/features/browse/components/genre-chips';
 import { useBrowseCaps } from '/@/renderer/features/browse/hooks/use-browse-caps';
@@ -83,11 +82,7 @@ const ChartsRoute = () => {
     );
 
     return (
-        <ForkListPage
-            above={<BrowseTiles current="charts" />}
-            filters={both || !isLb ? filters : undefined}
-            title={t('naviConnect.browse.charts')}
-        >
+        <ForkListPage filters={both || !isLb ? filters : undefined}>
             <Text isMuted size="sm">
                 {isLb
                     ? t('naviConnect.browse.chartsListenBrainzLine')

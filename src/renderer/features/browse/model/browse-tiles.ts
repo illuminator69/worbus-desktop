@@ -26,3 +26,31 @@ const PREVIEW: Tile[] = ['discover', 'fresh', 'charts', 'picks', 'genres'];
 
 /** The preview rows under the tiles: Discover first (owner, 2026-12-10), only for the tiles present. */
 export const previewOrder = (tiles: Tile[]): Tile[] => PREVIEW.filter((t) => tiles.includes(t));
+
+/** Where each tile leads. String literals: this module runs under `node --test`, which cannot import the AppRoute enum. */
+export const TILE_PATH: Record<Tile, string> = {
+    charts: '/browse/charts',
+    discover: '/explore',
+    fresh: '/fresh',
+    genres: '/browse/genres',
+    picks: '/browse/picks',
+};
+
+/** Two hues per tile (gradient start and end): five separated families, fixed rather than hashed from the name. */
+export const TILE_HUE: Record<Tile, [number, number]> = {
+    charts: [18, 38],
+    discover: [330, 350],
+    fresh: [200, 220],
+    genres: [265, 285],
+    picks: [150, 170],
+};
+
+/** The tile a Browse address belongs to; the hub (and anything else) is null. */
+export const tileForPath = (pathname: string): null | Tile => {
+    if (pathname === '/browse/charts') return 'charts';
+    if (pathname === '/browse/picks') return 'picks';
+    if (pathname === '/browse/genres') return 'genres';
+    if (pathname === '/fresh' || pathname.startsWith('/fresh/')) return 'fresh';
+    if (pathname === '/explore') return 'discover';
+    return null;
+};

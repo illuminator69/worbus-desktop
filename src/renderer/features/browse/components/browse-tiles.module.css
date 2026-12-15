@@ -4,6 +4,8 @@
     width: 100%;
 }
 
+/* One row for the frame's whole life: height is a transition on the state, so hub to page and back
+   is the same motion run in the two directions. */
 .tile {
     position: relative;
     display: flex;
@@ -20,67 +22,82 @@
     background: linear-gradient(135deg, var(--tile-a), var(--tile-b));
     border: 2px solid transparent;
     border-radius: 12px;
-    transition:
-        height 320ms var(--motion-ease, ease),
-        filter 320ms var(--motion-ease, ease),
-        opacity 320ms var(--motion-ease, ease);
+
+    @media (prefers-reduced-motion: no-preference) {
+        transition:
+            height var(--fold-ms) var(--fold-ease),
+            padding var(--fold-ms) var(--fold-ease),
+            filter var(--fold-ms) var(--fold-ease);
+    }
 }
 
 .tile:hover {
     filter: brightness(1.12);
 }
 
-.compact .tile {
+.tile:focus-visible {
+    outline: 2px solid var(--theme-colors-primary);
+    outline-offset: 2px;
+}
+
+.tile[data-state='current'],
+.tile[data-state='other'] {
     height: 72px;
     padding: 8px 12px;
 }
 
-/* Coming from the hub, the row starts tall and eases to 72 px: one clock for the whole gesture. */
-.compress .tile {
-    @media (prefers-reduced-motion: no-preference) {
-        animation: compress 320ms var(--motion-ease, ease);
-    }
+.tile[data-state='other'] {
+    filter: saturate(0.35) brightness(0.7);
 }
 
-@keyframes compress {
-    from {
-        height: 116px;
-    }
-
-    to {
-        height: 72px;
-    }
+.tile[data-state='other']:hover {
+    filter: saturate(0.6) brightness(0.9);
 }
 
-.compact .tile[data-state='other'] {
-    opacity: 0.6;
-    filter: saturate(0.35);
-}
-
-.compact .tile[data-state='other']:hover {
-    opacity: 0.9;
-}
-
-.compact .tile[data-state='current'] {
+.tile[data-state='current'] {
     border-color: var(--theme-colors-primary-filled);
 }
 
+/* A short frame keeps room for the page: the hub's row is compact too. */
+@container browse (height < 520px) {
+    .tile[data-state='hub'] {
+        height: 72px;
+        padding: 8px 12px;
+    }
+
+    .tile[data-state='hub'] .line {
+        display: none;
+    }
+}
+
 .name {
+    display: -webkit-box;
     overflow: hidden;
+    -webkit-line-clamp: 2;
     font-size: 16px;
     font-weight: 700;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
 }
 
 .line {
+    display: -webkit-box;
     overflow: hidden;
+    -webkit-line-clamp: 2;
     font-size: 12px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.25;
     opacity: 0.85;
+    -webkit-box-orient: vertical;
 }
 
-.compact .line {
+.tile:not([data-state='hub']) .line {
     display: none;
+}
+
+/* Narrow windows: the hub's line is dropped rather than clipped. */
+@container browse (width < 1000px) {
+    .tile[data-state='hub'] .line {
+        display: none;
+    }
 }

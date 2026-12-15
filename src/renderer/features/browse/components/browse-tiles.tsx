@@ -1,24 +1,18 @@
-import clsx from 'clsx';
-import { type CSSProperties, useEffect, useState } from 'react';
+import { type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import styles from './browse-tiles.module.css';
 
 import { useBrowseCaps } from '/@/renderer/features/browse/hooks/use-browse-caps';
-import { browseTiles, type Tile } from '/@/renderer/features/browse/model/browse-tiles';
-import { AppRoute } from '/@/renderer/router/routes';
-import { tintHues } from '/@/shared/components/animations/tint-hues';
+import {
+    browseTiles,
+    type Tile,
+    TILE_HUE,
+    TILE_PATH,
+} from '/@/renderer/features/browse/model/browse-tiles';
 
-export const TILE_PATH: Record<Tile, string> = {
-    charts: '/browse/charts',
-    discover: AppRoute.EXPLORE,
-    fresh: AppRoute.FRESH,
-    genres: `${AppRoute.LIBRARY_GENRES}?from=browse`,
-    picks: '/browse/picks',
-};
-
-const NAME: Record<Tile, string> = {
+export const TILE_NAME: Record<Tile, string> = {
     charts: 'naviConnect.browse.charts',
     discover: 'naviConnect.browse.discover',
     fresh: 'naviConnect.browse.fresh',
@@ -34,28 +28,22 @@ const LINE: Record<Tile, string> = {
     picks: 'naviConnect.browse.picksLine',
 };
 
-// Whether the last tile row on screen was the hub's: only then does the compact row play its compress.
-let cameFromHub = false;
-
 /**
- * The five Browse tiles. `current === null` is the hub: 116 px, full colour. On a Browse page the same
- * tiles are a switcher: 72 px, the chosen one ringed, the others dimmed. A switch is a `navigate()`, so
- * every switch is a history entry and Back walks back through the pages and then to the hub.
+ * The five Browse tiles, mounted once by the Browse frame. `current === null` is the hub: 116 px, full
+ * colour. On a Browse page the same tiles are a switcher: 72 px, the chosen one ringed, the others
+ * dimmed. A switch is a `navigate()`, so every switch is a history entry and Back walks back through
+ * the pages and then to the hub; the row's height eases between the two states.
  */
 export const BrowseTiles = ({ current }: { current: null | Tile }) => {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const tiles = browseTiles(useBrowseCaps());
     const compact = current !== null;
-    const [compress] = useState(() => compact && cameFromHub);
-    useEffect(() => {
-        cameFromHub = !compact;
-    }, [compact]);
 
     return (
-        <div className={clsx(styles.row, compact && styles.compact, compress && styles.compress)}>
+        <div className={styles.row} data-browse-tiles>
             {tiles.map((tile) => {
-                const [a, b] = tintHues(tile);
+                const [a, b] = TILE_HUE[tile];
                 return (
                     <button
                         aria-current={current === tile ? 'page' : undefined}
@@ -71,7 +59,7 @@ export const BrowseTiles = ({ current }: { current: null | Tile }) => {
                         }
                         type="button"
                     >
-                        <span className={styles.name}>{t(NAME[tile])}</span>
+                        <span className={styles.name}>{t(TILE_NAME[tile])}</span>
                         <span className={styles.line}>{t(LINE[tile])}</span>
                     </button>
                 );

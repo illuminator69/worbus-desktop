@@ -1,7 +1,6 @@
 import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { BrowseTiles } from '/@/renderer/features/browse/components/browse-tiles';
 import { FeedFailed, FeedGrid } from '/@/renderer/features/browse/components/feed-grid';
 import { GenreChips } from '/@/renderer/features/browse/components/genre-chips';
 import { feedState, feedTiles } from '/@/renderer/features/browse/model/feed';
@@ -23,11 +22,7 @@ const PicksRoute = () => {
     const state = feedState({ data, isError, isLoading, isPlaceholderData, tiles: tiles.length });
 
     return (
-        <ForkListPage
-            above={<BrowseTiles current="picks" />}
-            filters={<GenreChips />}
-            title={t('naviConnect.browse.picks')}
-        >
+        <ForkListPage filters={<GenreChips />}>
             <Text isMuted size="sm">
                 {t('naviConnect.browse.picksLine')}
             </Text>

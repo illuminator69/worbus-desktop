@@ -4,13 +4,13 @@ import { useNavigate } from 'react-router';
 
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
 import { useNativeScrollPersist } from '/@/renderer/components/native-scroll-area/use-native-scroll-persist';
-import { BrowseTiles, TILE_PATH } from '/@/renderer/features/browse/components/browse-tiles';
 import { GenreTiles } from '/@/renderer/features/browse/components/genre-tiles';
 import { useBrowseCaps } from '/@/renderer/features/browse/hooks/use-browse-caps';
 import {
     browseTiles,
     previewOrder,
     type Tile,
+    TILE_PATH,
 } from '/@/renderer/features/browse/model/browse-tiles';
 import { BrowseRow } from '/@/renderer/features/discover/components/browse-row';
 import { FreshRow } from '/@/renderer/features/discover/components/fresh-row';
@@ -101,7 +101,6 @@ const PreviewRows = ({ tile }: { tile: Tile }) => {
 };
 
 const BrowseRoute = () => {
-    const { t } = useTranslation();
     const caps = useBrowseCaps();
     const tiles = browseTiles(caps);
     const scrollAreaRef = useRef<HTMLDivElement>(null);
@@ -110,11 +109,7 @@ const BrowseRoute = () => {
     return (
         <AnimatedPage>
             <NativeScrollArea noHeader ref={scrollAreaRef}>
-                <Stack gap="xl" mb="5rem" pt="2rem" px="2rem">
-                    <Text fw={700} size="xl">
-                        {t('naviConnect.browse.title')}
-                    </Text>
-                    <BrowseTiles current={null} />
+                <Stack gap="xl" mb="5rem" pt="xl" px="1.5rem">
                     {previewOrder(tiles).map((tile) => (
                         <PreviewRows key={tile} tile={tile} />
                     ))}
