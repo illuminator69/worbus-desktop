@@ -2311,6 +2311,7 @@
             "kindAlbum": "Album",
             "kindSong": "Song",
             "kindPlaylist": "Playlist",
+            "badgeInLibrary": "In your library",
             "badgeNotInLibrary": "Not in library",
             "badgeSyncing": "Added, syncing",
             "typeAll": "All",

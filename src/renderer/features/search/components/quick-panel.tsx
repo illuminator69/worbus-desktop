@@ -12,7 +12,7 @@ import { HoldWhile } from '/@/renderer/features/motion/hold-while';
 import { RowImage } from '/@/renderer/features/search/components/row-image';
 import { type PanelItem, type PanelModel } from '/@/renderer/features/search/model/panel-rows';
 import { SEARCH_PANEL_ATTR } from '/@/renderer/features/search/model/search-focus';
-import { type Row } from '/@/renderer/features/search/model/search-model';
+import { BADGE_KEY, type Row } from '/@/renderer/features/search/model/search-model';
 import { Icon } from '/@/shared/components/icon/icon';
 
 export interface QuickPanelProps {
@@ -179,13 +179,7 @@ export const QuickPanel = (props: QuickPanelProps) => {
                             </span>
                         </div>
                         {row.badge ? (
-                            <span className={styles.badge}>
-                                {t(
-                                    row.badge === 'syncing'
-                                        ? 'naviConnect.search.badgeSyncing'
-                                        : 'naviConnect.search.badgeNotInLibrary',
-                                )}
-                            </span>
+                            <span className={styles.badge}>{t(BADGE_KEY[row.badge])}</span>
                         ) : (
                             <span className={styles.tail}>
                                 {row.durationMs ? formatDuration(row.durationMs) : ''}

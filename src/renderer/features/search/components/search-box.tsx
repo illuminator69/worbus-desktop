@@ -14,7 +14,7 @@ import { type PanelKey, panelKeys } from '/@/renderer/features/search/model/pane
 import { buildPanelModel } from '/@/renderer/features/search/model/panel-rows';
 import { pushRecent } from '/@/renderer/features/search/model/recent';
 import { isInsideSearch, SEARCH_FIELD_ID } from '/@/renderer/features/search/model/search-focus';
-import { PANEL_CAPS, type Row } from '/@/renderer/features/search/model/search-model';
+import { PANEL_CAPS, type Row, rowHasMenu } from '/@/renderer/features/search/model/search-model';
 import { useLibraryContextMenu } from '/@/renderer/features/shared/hooks/use-library-context-menu';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useAppStore, useAppStoreActions, useHotkeySettings } from '/@/renderer/store';
@@ -64,7 +64,11 @@ export const SearchBox = () => {
     const data = useSearchData(value, { caps: PANEL_CAPS, enabled: !onPage && trimmed !== '' });
 
     const model = useMemo(
-        () => buildPanelModel(data.library, data.outside, { sound: soundShown }),
+        () =>
+            buildPanelModel(data.library, data.outside, {
+                artistCap: PANEL_CAPS.artists,
+                sound: soundShown,
+            }),
         [data.library, data.outside, soundShown],
     );
 
@@ -146,7 +150,7 @@ export const SearchBox = () => {
 
     const onContextMenu = useCallback(
         (event: React.MouseEvent<HTMLElement>, row: Row) => {
-            if (row.badge || row.ownedInLibrary) return;
+            if (!rowHasMenu(row)) return;
             void openMenu(event, { id: row.id, kind: row.kind });
         },
         [openMenu],

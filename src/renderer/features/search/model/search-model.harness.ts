@@ -62,7 +62,11 @@ const album = (rgid: string, extra: Partial<OutsideAlbum> = {}): OutsideAlbum =>
     ...extra,
 });
 
-const none = { albumRgids: new Set<string>(), artistMbids: new Set<string>() };
+const none = {
+    albumRgids: new Set<string>(),
+    artists: new Map<string, string>(),
+    shownArtistIds: new Set<string>(),
+};
 const idleOutside = {
     albums: { state: 'idle' } as Half<Row>,
     artists: { state: 'idle' } as Half<Row>,
@@ -72,7 +76,11 @@ test('ownedArtistShownOnceByMbid', () => {
     const out = outsideRows(
         { items: [artist('Moth Season', 'm1'), artist('Mothlight Choir', 'm2')], state: 'done' },
         { state: 'idle' },
-        { albumRgids: new Set(), artistMbids: new Set(['m1']) },
+        {
+            albumRgids: new Set(),
+            artists: new Map([['mbid:m1', 'lib-1']]),
+            shownArtistIds: new Set(['lib-1']),
+        },
         PANEL_CAPS,
     );
     assert.equal(out.artists.state, 'done');
@@ -102,7 +110,7 @@ test('ownedAlbumBadges', () => {
     if (out.albums.state === 'done') {
         assert.deepEqual(
             out.albums.items.map((r) => r.badge),
-            ['notInLibrary', 'syncing', undefined],
+            ['notInLibrary', 'syncing', 'inLibrary'],
         );
     }
 });
@@ -111,7 +119,7 @@ test('libraryRgidBeatsReleaseOwned', () => {
     const out = outsideRows(
         { state: 'idle' },
         { items: [album('x', { releaseOwned: false })], state: 'done' },
-        { albumRgids: new Set(['x']), artistMbids: new Set() },
+        { ...none, albumRgids: new Set(['x']) },
         PANEL_CAPS,
     );
     if (out.albums.state !== 'done') throw new Error('expected done');
@@ -352,4 +360,126 @@ test('aScopeOrChipThatLeavesNothingSaysSo', () => {
     assert.equal(pageHasNothingToDraw('results', [empty, full]), false);
     // Still typing: the library has not answered, so nothing is not yet the answer.
     assert.equal(pageHasNothingToDraw('typing', []), false);
+});
+
+const identity = (artists: [string, string][], shown: string[]) => ({
+    albumRgids: new Set<string>(),
+    artists: new Map(artists),
+    shownArtistIds: new Set(shown),
+});
+
+const artistsOf = (out: ReturnType<typeof outsideRows>): Row[] => {
+    if (out.artists.state !== 'done') throw new Error('expected done');
+    return out.artists.items;
+};
+
+test('anOwnedArtistBeyondTheDrawnRowsIsInLibraryByMbid', () => {
+    // Four library artists match, three are drawn; the fourth also comes back from MusicBrainz.
+    const lib = identity(
+        [
+            ['mbid:m1', 'l1'],
+            ['mbid:m2', 'l2'],
+            ['mbid:m3', 'l3'],
+            ['mbid:m4', 'l4'],
+        ],
+        ['l1', 'l2', 'l3'],
+    );
+    const out = outsideRows(
+        {
+            items: [artist('A', 'm1'), artist('D', 'm4'), artist('Z', 'm9')],
+            state: 'done',
+        },
+        { state: 'idle' },
+        lib,
+        PANEL_CAPS,
+    );
+    const items = artistsOf(out);
+    assert.deepEqual(
+        items.map((r) => [r.title, r.badge, r.id]),
+        [
+            ['D', 'inLibrary', 'l4'],
+            ['Z', 'notInLibrary', 'm9'],
+        ],
+    );
+    assert.equal(items[0].ownedInLibrary, true);
+});
+
+test('anOwnedArtistWithNoMbidIsMatchedByName', () => {
+    const lib = identity([['name:kiosk', 'l7']], []);
+    const out = outsideRows(
+        { items: [artist(' Kiosk ', 'm7')], state: 'done' },
+        { state: 'idle' },
+        lib,
+        PANEL_CAPS,
+    );
+    const [r] = artistsOf(out);
+    assert.equal(r.badge, 'inLibrary');
+    assert.equal(r.id, 'l7');
+});
+
+test('aDrawnOwnedArtistGetsNoOutsideRow', () => {
+    const lib = identity([['mbid:m1', 'l1']], ['l1']);
+    const out = outsideRows(
+        { items: [artist('A', 'm1')], state: 'done' },
+        { state: 'idle' },
+        lib,
+        PANEL_CAPS,
+    );
+    assert.deepEqual(artistsOf(out), []);
+    const byName = outsideRows(
+        { items: [artist('A', 'm1')], state: 'done' },
+        { state: 'idle' },
+        identity([['name:a', 'l1']], ['l1']),
+        PANEL_CAPS,
+    );
+    assert.deepEqual(artistsOf(byName), []);
+});
+
+test('aSameNameWithAnotherMbidIsNotInLibrary', () => {
+    // The library's artist has its own MBID, so the name never matches it.
+    const lib = identity([['mbid:other', 'l1']], []);
+    const out = outsideRows(
+        { items: [artist('Kiosk', 'm7')], state: 'done' },
+        { state: 'idle' },
+        lib,
+        PANEL_CAPS,
+    );
+    assert.equal(artistsOf(out)[0].badge, 'notInLibrary');
+});
+
+test('anOwnedAlbumNotDrawnIsInLibraryAndOneWithoutAnIdSyncs', () => {
+    const out = outsideRows(
+        { state: 'idle' },
+        {
+            items: [
+                album('r1', { releaseAlbumId: 'x', releaseOwned: true }),
+                album('r2', { releaseAlbumId: '', releaseOwned: true }),
+            ],
+            state: 'done',
+        },
+        none,
+        PANEL_CAPS,
+    );
+    if (out.albums.state !== 'done') throw new Error('expected done');
+    assert.deepEqual(
+        out.albums.items.map((r) => r.badge),
+        ['inLibrary', 'syncing'],
+    );
+});
+
+test('theOutsideScopeKeepsNoInLibraryRow', () => {
+    const outside = {
+        albums: { state: 'idle' } as Half<Row>,
+        artists: {
+            items: [
+                row('artist', 1, { badge: 'inLibrary' }),
+                row('artist', 2, { badge: 'notInLibrary' }),
+            ],
+            state: 'done',
+        } as Half<Row>,
+    };
+    const [g] = typeGroups(hits(), outside, 'artists', 'outside', PANEL_CAPS);
+    assert.deepEqual(g.outside.state === 'done' ? g.outside.items.map((r) => r.badge) : null, [
+        'notInLibrary',
+    ]);
 });

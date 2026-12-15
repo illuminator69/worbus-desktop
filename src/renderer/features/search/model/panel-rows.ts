@@ -35,7 +35,7 @@ const outsideItems = (half: Half<Row>): Row[] => (half.state === 'done' ? half.i
 export const buildPanelModel = (
     library: LibraryHalf,
     outside: OutsideHalves,
-    opts: { sound: boolean },
+    opts: { artistCap: number; sound: boolean },
 ): PanelModel => {
     if (library.state === 'idle' || library.state === 'looking') {
         return { items: [], outsideLooking: false, visible: false };
@@ -62,7 +62,12 @@ export const buildPanelModel = (
     }
     if (library.state === 'done') {
         const l = library.items;
-        const rows = [...l.artists, ...l.albums, ...l.songs, ...l.playlists];
+        const rows = [
+            ...l.artists.slice(0, opts.artistCap),
+            ...l.albums,
+            ...l.songs,
+            ...l.playlists,
+        ];
         if (rows.length > 0) {
             items.push({ key: 'h:library', kind: 'header', label: 'inLibrary', selectable: false });
             for (const row of rows)

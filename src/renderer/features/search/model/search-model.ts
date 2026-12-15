@@ -80,7 +80,22 @@ export interface Row {
     title: string;
 }
 
-export type RowBadge = 'notInLibrary' | 'syncing';
+export type RowBadge = 'inLibrary' | 'notInLibrary' | 'syncing';
+
+/** The i18n key a badge is drawn with: one pill, three words. */
+export const BADGE_KEY: Record<RowBadge, string> = {
+    inLibrary: 'naviConnect.search.badgeInLibrary',
+    notInLibrary: 'naviConnect.search.badgeNotInLibrary',
+    syncing: 'naviConnect.search.badgeSyncing',
+};
+
+/** A row that is not in the library (or not synced into it yet): the ones with a Get button or an outside page. */
+export const isOutsideOnly = (row: Row): boolean =>
+    row.badge === 'notInLibrary' || row.badge === 'syncing';
+
+/** Whether the library's own context menu can act on the row (it has a library id). */
+export const rowHasMenu = (row: Row): boolean =>
+    !isOutsideOnly(row) && (!row.ownedInLibrary || row.badge === 'inLibrary');
 
 export type RowKind = 'album' | 'artist' | 'playlist' | 'song';
 
@@ -94,6 +109,13 @@ export const PANEL_CAPS: Caps = {
 };
 
 export const PAGE_CAP = 50;
+
+/**
+ * How many library artists the search asks for, whatever the surface draws: an outside artist is
+ * matched against all of them, so one ranked past the panel's three is still known to be owned. An
+ * owned artist ranked past this for a very common word can still be missed.
+ */
+export const IDENTITY_CAP = 50;
 
 /** On the page the outside halves hold a few more slots than the panel's: MusicBrainz rarely answers more. */
 export const PAGE_CAPS: Caps = {
@@ -119,8 +141,15 @@ export const groupHidden = (g: Group): boolean =>
 export type GroupType = 'albums' | 'artists' | 'playlists' | 'songs';
 export interface LibraryIdentity {
     albumRgids: Set<string>;
-    artistMbids: Set<string>;
+    /** `mbid:<id>` (the library row has an MBID) or `name:<normalised name>` (it has none) -> library id. */
+    artists: Map<string, string>;
+    /** The library artist ids the surface draws as rows. */
+    shownArtistIds: Set<string>;
 }
+
+/** The key a library artist is known by: its MBID alone when it has one, else its normalised name. */
+export const artistKey = (a: { mbid?: string; name: string }): string =>
+    a.mbid ? `mbid:${a.mbid}` : `name:${a.name.trim().toLowerCase()}`;
 
 export interface OutsideHalves {
     albums: Half<Row>;
@@ -145,15 +174,19 @@ export const outsideRows = (
     if (artists.state === 'done') {
         const items: Row[] = [];
         for (const a of artists.items) {
-            if (a.mbid && library.artistMbids.has(a.mbid)) continue;
+            const libraryId =
+                (a.mbid ? library.artists.get(`mbid:${a.mbid}`) : undefined) ??
+                library.artists.get(`name:${a.name.trim().toLowerCase()}`);
+            if (libraryId !== undefined && library.shownArtistIds.has(libraryId)) continue;
             items.push({
-                badge: 'notInLibrary',
-                id: a.mbid,
+                badge: libraryId === undefined ? 'notInLibrary' : 'inLibrary',
+                id: libraryId ?? a.mbid,
                 imageId: ARTIST_IMAGE_NONE,
                 imageUrl: a.imageUrl || null,
                 key: `artist:mbid:${a.mbid}`,
                 kind: 'artist',
                 mbid: a.mbid,
+                ownedInLibrary: libraryId === undefined ? undefined : true,
                 subtitle: a.disambiguation || a.type || '',
                 title: a.name,
             });
@@ -173,6 +206,7 @@ export const outsideRows = (
             if (inLibrary) badge = undefined;
             else if (!a.releaseOwned) badge = 'notInLibrary';
             else if (!a.releaseAlbumId) badge = 'syncing';
+            else badge = 'inLibrary';
             items.push({
                 badge,
                 id: a.releaseAlbumId,
@@ -224,7 +258,7 @@ export const typeGroups = (
         let half = outsideFor(t, outside);
         if (scope === 'library') half = { state: 'idle' };
         if (scope === 'outside' && half.state === 'done') {
-            half = { items: half.items.filter((r) => r.badge), state: 'done' };
+            half = { items: half.items.filter(isOutsideOnly), state: 'done' };
         }
         const owned = scope === 'outside' ? [] : ownedFor(t, library, caps);
         if (scope === 'outside' && (t === 'songs' || t === 'playlists')) continue;

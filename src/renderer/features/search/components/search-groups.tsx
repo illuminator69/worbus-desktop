@@ -9,7 +9,14 @@ import { AcquireButton } from '/@/renderer/features/lbbot/components/acquire-but
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { RowImage } from '/@/renderer/features/search/components/row-image';
 import { type SearchData } from '/@/renderer/features/search/hooks/use-search-data';
-import { type Group, groupHidden, type Row } from '/@/renderer/features/search/model/search-model';
+import {
+    BADGE_KEY,
+    type Group,
+    groupHidden,
+    isOutsideOnly,
+    type Row,
+    rowHasMenu,
+} from '/@/renderer/features/search/model/search-model';
 import { ForkCardGrid } from '/@/renderer/features/shared/components/fork-card-grid';
 import { useLibraryContextMenu } from '/@/renderer/features/shared/hooks/use-library-context-menu';
 import { useSetFavorite } from '/@/renderer/features/shared/hooks/use-set-favorite';
@@ -45,15 +52,7 @@ interface Props {
 const BadgePill = ({ row }: { row: Row }) => {
     const { t } = useTranslation();
     if (!row.badge) return null;
-    return (
-        <span className={styles.badge}>
-            {t(
-                row.badge === 'syncing'
-                    ? 'naviConnect.search.badgeSyncing'
-                    : 'naviConnect.search.badgeNotInLibrary',
-            )}
-        </span>
-    );
+    return <span className={styles.badge}>{t(BADGE_KEY[row.badge])}</span>;
 };
 
 const SongTail = ({ song }: { song: Song }) => {
@@ -99,14 +98,14 @@ const SearchRows = ({ data, groups, pathFor }: Omit<Props, 'view'>) => {
         const path = pathFor(row);
         const song = row.kind === 'song' ? (data.entities[row.key] as Song | undefined) : undefined;
         const unownedAlbum = row.kind === 'album' && row.badge === 'notInLibrary' && !!row.rgid;
-        const unownedArtist = row.kind === 'artist' && !!row.badge;
+        const unownedArtist = row.kind === 'artist' && isOutsideOnly(row);
         return (
             <div
                 className={`${styles.row} ${arrive ? styles.arrive : ''}`}
                 key={row.key}
                 onClick={() => path && navigate(path)}
                 onContextMenu={(e) => {
-                    if (row.badge || row.ownedInLibrary) return;
+                    if (!rowHasMenu(row)) return;
                     void openMenu(e, { id: row.id, kind: row.kind });
                 }}
                 onDoubleClick={() => {
@@ -229,12 +228,12 @@ const SearchCards = ({ data, groups, pathFor }: Omit<Props, 'view'>) => {
                 imageId={row.imageId}
                 imageUrl={row.imageUrl}
                 isRound={row.kind === 'artist'}
-                isUnowned={!!row.badge}
+                isUnowned={isOutsideOnly(row)}
                 itemType={itemTypeOf(row)}
                 key={row.key}
                 onClick={path ? () => navigate(path) : undefined}
                 onContextMenu={(e) => {
-                    if (row.badge || row.ownedInLibrary) return;
+                    if (!rowHasMenu(row)) return;
                     void openMenu(e, { id: row.id, kind: row.kind });
                 }}
                 subtitle={row.subtitle}

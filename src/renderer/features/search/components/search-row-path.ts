@@ -22,7 +22,7 @@ export const searchRowPath = (
 ): null | string => {
     switch (row.kind) {
         case 'album': {
-            if (row.ownedInLibrary || row.badge === undefined) {
+            if (row.ownedInLibrary || row.badge === undefined || row.badge === 'inLibrary') {
                 const id =
                     (row.rgid ? ctx.libraryAlbumIdByRgid(row.rgid) : undefined) ||
                     (row.rgid && row.id === '' ? undefined : row.id);
@@ -34,7 +34,8 @@ export const searchRowPath = (
             return externalAlbumPathFor({ artist: row.subtitle, rgid: row.rgid, title: row.title });
         }
         case 'artist':
-            if (row.mbid && row.badge) return externalArtistPath(row.mbid, row.title);
+            if (row.mbid && row.badge === 'notInLibrary')
+                return externalArtistPath(row.mbid, row.title);
             return generatePath(AppRoute.LIBRARY_ALBUM_ARTISTS_DETAIL, { albumArtistId: row.id });
         case 'playlist':
             return generatePath(AppRoute.PLAYLISTS_DETAIL_SONGS, { playlistId: row.id });

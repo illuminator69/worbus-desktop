@@ -14,8 +14,10 @@ import {
     outsideHalf,
 } from '/@/renderer/features/search/model/query-keyed';
 import {
+    artistKey,
     type Caps,
     type Half,
+    IDENTITY_CAP,
     type LibraryHalf,
     type LibraryHits,
     libraryPlaylistHits,
@@ -120,7 +122,7 @@ export const useSearchData = (
     const search = useQuery({
         ...searchQueries.search({
             query: {
-                albumArtistLimit: caps.artists,
+                albumArtistLimit: IDENTITY_CAP,
                 albumLimit: caps.albums,
                 query: libraryTerm,
                 songLimit: caps.songs,
@@ -198,12 +200,22 @@ export const useSearchData = (
 
     const outside = useMemo<OutsideHalves>(() => {
         const albumRgids = new Set<string>();
-        const artistMbids = new Set<string>();
+        const artists = new Map<string, string>();
+        const shownArtistIds = new Set<string>();
         if (library.state === 'done') {
             for (const a of library.items.albums) if (a.rgid) albumRgids.add(a.rgid);
-            for (const a of library.items.artists) if (a.mbid) artistMbids.add(a.mbid);
+            // All the artists the library answered (IDENTITY_CAP), not only the drawn ones.
+            library.items.artists.forEach((a, i) => {
+                artists.set(artistKey({ mbid: a.mbid, name: a.title }), a.id);
+                if (i < caps.artists) shownArtistIds.add(a.id);
+            });
         }
-        return outsideRows(outsideArtists, outsideAlbums, { albumRgids, artistMbids }, caps);
+        return outsideRows(
+            outsideArtists,
+            outsideAlbums,
+            { albumRgids, artists, shownArtistIds },
+            caps,
+        );
     }, [caps, library, outsideAlbums, outsideArtists]);
 
     const refetchArtists = artistQuery.refetch;

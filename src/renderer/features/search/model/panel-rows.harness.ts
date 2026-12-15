@@ -11,7 +11,7 @@ import { nothingWasAskedOutside } from './search-model.ts';
  */
 
 const empty = { albums: [], artists: [], playlists: [], songs: [] };
-const opts = { sound: false };
+const opts = { artistCap: 3, sound: false };
 const kinds = (m: ReturnType<typeof buildPanelModel>) => m.items.map((i) => i.kind);
 
 test('nothingNamesMusicBrainzOnlyWhenItWasAsked', () => {
@@ -78,4 +78,17 @@ test('noOutsideHeaderOrPlaceholderWhenBothAnsweredEmpty', () => {
         m.items.some((i) => i.kind === 'header' && i.label === 'outside'),
         false,
     );
+});
+
+test('theLibrarySectionDrawsOnlyTheArtistCap', () => {
+    const artists = Array.from({ length: 5 }, (_, i) => ({
+        id: `a${i}`,
+        key: `artist:a${i}`,
+        kind: 'artist' as const,
+        subtitle: '',
+        title: `A${i}`,
+    }));
+    const idle = { albums: { state: 'idle' as const }, artists: { state: 'idle' as const } };
+    const m = buildPanelModel({ items: { ...empty, artists }, state: 'done' }, idle, opts);
+    assert.equal(m.items.filter((i) => i.kind === 'row').length, 3);
 });
