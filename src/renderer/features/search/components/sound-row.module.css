@@ -9,7 +9,6 @@
     border-radius: 8px;
 }
 
-.row:hover,
 .row[data-highlighted='true'] {
     background: alpha(var(--theme-colors-foreground), 0.08);
 }

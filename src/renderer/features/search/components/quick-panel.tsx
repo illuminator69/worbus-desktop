@@ -10,6 +10,7 @@ import { Fold } from '/@/renderer/features/motion/fold';
 import { GrowBox } from '/@/renderer/features/motion/grow-box';
 import { HoldWhile } from '/@/renderer/features/motion/hold-while';
 import { RowImage } from '/@/renderer/features/search/components/row-image';
+import { optionId, PANEL_LISTBOX_ID } from '/@/renderer/features/search/model/panel-keys';
 import { type PanelItem, type PanelModel } from '/@/renderer/features/search/model/panel-rows';
 import { SEARCH_PANEL_ATTR } from '/@/renderer/features/search/model/search-focus';
 import { BADGE_KEY, type Row } from '/@/renderer/features/search/model/search-model';
@@ -20,6 +21,7 @@ export interface QuickPanelProps {
     highlighted: null | string;
     model: PanelModel;
     onContextMenu: (event: React.MouseEvent<HTMLElement>, row: Row) => void;
+    onHighlight: (key: string) => void;
     onOpenPage: () => void;
     onOpenRow: (row: Row) => void;
     onRetry: (which: 'albums' | 'artists' | 'both') => void;
@@ -85,13 +87,14 @@ export const QuickPanel = (props: QuickPanelProps) => {
     // the library rows above it never animate their height.
     const outsideAt = body.findIndex((i) => i.kind === 'header' && i.label === 'outside');
     const libraryItems = outsideAt === -1 ? body : body.slice(0, outsideAt);
+    const hasLibraryHeader = libraryItems.some((i) => i.kind === 'header');
     const outsideItems = outsideAt === -1 ? [] : body.slice(outsideAt);
 
     const renderItem = (item: PanelItem) => {
         switch (item.kind) {
             case 'header':
                 return (
-                    <div className={styles.header} key={item.key}>
+                    <div className={styles.header} key={item.key} role="presentation">
                         {item.label === 'inLibrary'
                             ? t('naviConnect.search.inLibrary')
                             : t('naviConnect.search.outside')}
@@ -129,7 +132,7 @@ export const QuickPanel = (props: QuickPanelProps) => {
                 );
             case 'placeholder':
                 return (
-                    <div className={styles.placeholder} key={item.key}>
+                    <div aria-hidden className={styles.placeholder} key={item.key}>
                         <div className={styles.phImage} />
                         <div className={styles.phLine} />
                         <span />
@@ -137,7 +140,17 @@ export const QuickPanel = (props: QuickPanelProps) => {
                 );
             case 'retry':
                 return (
-                    <div className={styles.retry} key={item.key}>
+                    <div
+                        aria-selected={props.highlighted === item.key}
+                        className={styles.retry}
+                        data-highlighted={props.highlighted === item.key}
+                        data-key={item.key}
+                        id={optionId(item.key)}
+                        key={item.key}
+                        onClick={() => props.onRetry(item.which)}
+                        onPointerMove={() => props.onHighlight(item.key)}
+                        role="option"
+                    >
                         <span>
                             <Icon icon="info" size="sm" />{' '}
                             {t(
@@ -148,11 +161,7 @@ export const QuickPanel = (props: QuickPanelProps) => {
                                       : 'naviConnect.search.couldntLoadArtists',
                             )}
                         </span>
-                        <button
-                            className={styles.retryButton}
-                            onClick={() => props.onRetry(item.which)}
-                            type="button"
-                        >
+                        <button className={styles.retryButton} tabIndex={-1} type="button">
                             {t('naviConnect.search.retry')}
                         </button>
                     </div>
@@ -161,12 +170,15 @@ export const QuickPanel = (props: QuickPanelProps) => {
                 const row = item.row;
                 return (
                     <div
+                        aria-selected={props.highlighted === item.key}
                         className={`${styles.row} ${row.badge || row.imageUrl ? arrival.arrive : ''}`}
                         data-highlighted={props.highlighted === item.key}
                         data-key={item.key}
+                        id={optionId(item.key)}
                         key={item.key}
                         onClick={() => props.onOpenRow(row)}
                         onContextMenu={(e) => props.onContextMenu(e, row)}
+                        onPointerMove={() => props.onHighlight(item.key)}
                         role="option"
                     >
                         <div className={styles.image} data-round={row.kind === 'artist'}>
@@ -197,11 +209,13 @@ export const QuickPanel = (props: QuickPanelProps) => {
         <div
             {...{ [SEARCH_PANEL_ATTR]: '' }}
             className={clsx(styles.panel, arrival.arrive)}
+            id={PANEL_LISTBOX_ID}
             onMouseDown={(e) => {
                 // Keep focus in the field while the pointer works the panel.
                 if (!(e.target as HTMLElement).closest('input')) e.preventDefault();
             }}
             ref={panelRef}
+            role="listbox"
             style={
                 {
                     '--panel-height': `${maxHeight}px`,
@@ -211,28 +225,42 @@ export const QuickPanel = (props: QuickPanelProps) => {
                 } as CSSProperties
             }
         >
-            <div className={styles.progress} data-on={props.model.outsideLooking} />
+            <div aria-hidden className={styles.progress} data-on={props.model.outsideLooking} />
             <div className={styles.list} ref={listRef}>
-                {libraryItems.map(renderItem)}
+                <div
+                    aria-label={hasLibraryHeader ? t('naviConnect.search.inLibrary') : undefined}
+                    role={hasLibraryHeader ? 'group' : 'presentation'}
+                >
+                    {libraryItems.map(renderItem)}
+                </div>
                 <Fold name="outside" open={outsideItems.length > 0}>
                     <GrowBox>
                         <HoldWhile hold={outsideItems.length === 0}>
-                            <div>{outsideItems.map(renderItem)}</div>
+                            <div aria-label={t('naviConnect.search.outside')} role="group">
+                                {outsideItems.map(renderItem)}
+                            </div>
                         </HoldWhile>
                     </GrowBox>
                 </Fold>
             </div>
             {props.soundSlot && (
-                <div className={styles.pinned} data-key="sound">
+                <div
+                    className={styles.pinned}
+                    data-key="sound"
+                    onPointerMove={() => props.onHighlight('sound')}
+                >
                     {props.soundSlot}
                 </div>
             )}
             {footer && (
                 <div
+                    aria-selected={props.highlighted === 'footer'}
                     className={styles.footer}
                     data-highlighted={props.highlighted === 'footer'}
                     data-key="footer"
+                    id={optionId('footer')}
                     onClick={props.onOpenPage}
+                    onPointerMove={() => props.onHighlight('footer')}
                     role="option"
                 >
                     <span aria-hidden className={styles.footerKey}>

@@ -4,6 +4,7 @@ import styles from './sound-row.module.css';
 
 import { useClapProbe } from '/@/renderer/features/search/hooks/use-clap-probe';
 import { type ClapReason, soundRowShown } from '/@/renderer/features/search/model/clap-reason';
+import { optionId } from '/@/renderer/features/search/model/panel-keys';
 import { Icon } from '/@/shared/components/icon/icon';
 
 const REASON_KEY: Record<Exclude<ClapReason, 'not-configured' | 'ok'>, string> = {
@@ -37,9 +38,11 @@ export const SoundRow = ({
 
     return (
         <div
+            aria-selected={!!highlighted}
             className={styles.row}
             data-highlighted={highlighted}
             data-usable={usable}
+            id={optionId('sound')}
             onClick={usable ? onOpen : () => void probe.refetch()}
             role="option"
         >

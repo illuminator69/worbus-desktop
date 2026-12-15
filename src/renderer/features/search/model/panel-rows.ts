@@ -16,7 +16,7 @@ export type PanelItem =
     | { key: 'sound'; kind: 'sound'; selectable: true }
     | { key: string; kind: 'header'; label: 'inLibrary' | 'outside'; selectable: false }
     | { key: string; kind: 'placeholder'; selectable: false }
-    | { key: string; kind: 'retry'; selectable: false; which: 'albums' | 'artists' | 'both' }
+    | { key: string; kind: 'retry'; selectable: true; which: 'albums' | 'artists' | 'both' }
     | { key: string; kind: 'row'; row: Row; selectable: true };
 
 /** The panel reserves this many placeholder rows for the outside section, one per half. */
@@ -99,16 +99,16 @@ export const buildPanelModel = (
         for (const row of albumRows)
             items.push({ key: row.key, kind: 'row', row, selectable: true });
         if (a.state === 'failed' && b.state === 'failed') {
-            items.push({ key: 'retry:both', kind: 'retry', selectable: false, which: 'both' });
+            items.push({ key: 'retry:both', kind: 'retry', selectable: true, which: 'both' });
         } else if (a.state === 'failed') {
             items.push({
                 key: 'retry:artists',
                 kind: 'retry',
-                selectable: false,
+                selectable: true,
                 which: 'artists',
             });
         } else if (b.state === 'failed') {
-            items.push({ key: 'retry:albums', kind: 'retry', selectable: false, which: 'albums' });
+            items.push({ key: 'retry:albums', kind: 'retry', selectable: true, which: 'albums' });
         }
     }
 

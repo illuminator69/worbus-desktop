@@ -10,7 +10,12 @@ import { SoundRow } from '/@/renderer/features/search/components/sound-row';
 import { useClapProbe } from '/@/renderer/features/search/hooks/use-clap-probe';
 import { useSearchData } from '/@/renderer/features/search/hooks/use-search-data';
 import { soundRowShown } from '/@/renderer/features/search/model/clap-reason';
-import { type PanelKey, panelKeys } from '/@/renderer/features/search/model/panel-keys';
+import {
+    optionId,
+    PANEL_LISTBOX_ID,
+    type PanelKey,
+    panelKeys,
+} from '/@/renderer/features/search/model/panel-keys';
 import { buildPanelModel } from '/@/renderer/features/search/model/panel-rows';
 import { pushRecent } from '/@/renderer/features/search/model/recent';
 import { isInsideSearch, SEARCH_FIELD_ID } from '/@/renderer/features/search/model/search-focus';
@@ -156,6 +161,11 @@ export const SearchBox = () => {
         [openMenu],
     );
 
+    const retryOutside = (which: 'albums' | 'artists' | 'both') => {
+        if (which !== 'albums') data.retryArtists();
+        if (which !== 'artists') data.retryAlbums();
+    };
+
     const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
             e.preventDefault();
@@ -201,6 +211,9 @@ export const SearchBox = () => {
             case 'openPage':
                 openPage();
                 break;
+            case 'retry':
+                if (result.which) retryOutside(result.which);
+                break;
             default:
         }
     };
@@ -210,6 +223,12 @@ export const SearchBox = () => {
     return (
         <div className={styles.wrap} id={SEARCH_FIELD_ID} ref={setAnchor}>
             <TextInput
+                aria-activedescendant={
+                    visible && highlighted !== null ? optionId(highlighted) : undefined
+                }
+                aria-autocomplete="list"
+                aria-controls={visible ? PANEL_LISTBOX_ID : undefined}
+                aria-expanded={visible}
                 aria-label={t('common.search')}
                 classNames={{ input: styles.input }}
                 leftSection={<Icon icon="search" />}
@@ -259,6 +278,7 @@ export const SearchBox = () => {
                 }
                 rightSectionPointerEvents="all"
                 rightSectionWidth={value !== '' ? 96 : showHint ? 128 : 68}
+                role="combobox"
                 value={value}
             />
             {visible && (
@@ -267,12 +287,10 @@ export const SearchBox = () => {
                     highlighted={highlighted}
                     model={model}
                     onContextMenu={onContextMenu}
+                    onHighlight={setHighlighted}
                     onOpenPage={openPage}
                     onOpenRow={openRow}
-                    onRetry={(which) => {
-                        if (which !== 'albums') data.retryArtists();
-                        if (which !== 'artists') data.retryAlbums();
-                    }}
+                    onRetry={retryOutside}
                     query={value}
                     soundSlot={
                         soundShown ? (

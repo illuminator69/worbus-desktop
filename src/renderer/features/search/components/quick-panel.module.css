@@ -99,7 +99,6 @@
     cursor: pointer;
 }
 
-.row:hover,
 .row[data-highlighted='true'] {
     background: alpha(var(--theme-colors-foreground), 0.08);
 }
@@ -223,8 +222,8 @@
     border-top: 1px solid alpha(var(--theme-colors-border), 0.6);
 }
 
-.footer:hover,
-.footer[data-highlighted='true'] {
+.footer[data-highlighted='true'],
+.retry[data-highlighted='true'] {
     background: alpha(var(--theme-colors-foreground), 0.08);
 }
 

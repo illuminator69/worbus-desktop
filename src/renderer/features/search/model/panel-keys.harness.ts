@@ -5,6 +5,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { panelKeys } from './panel-keys.ts';
+import { buildPanelModel } from './panel-rows.ts';
 
 /**
  * The quick panel's keyboard (Task D3): a highlight that moves over real rows only, Enter that opens
@@ -49,6 +50,41 @@ test('highlightKeptById', () => {
     assert.equal(s2.highlighted, 'b');
     // Moving on from the kept key goes by the NEW order, not an index.
     assert.equal(panelKeys({ highlighted: 'a', rows: after }, 'ArrowUp', 0).highlighted, 'new');
+});
+
+const song = (n: number) => ({
+    id: `s${n}`,
+    key: `song:s${n}`,
+    kind: 'song' as const,
+    subtitle: '',
+    title: `Song ${n}`,
+});
+
+test('retryAndFooterAreReachableByKeyboard', () => {
+    // The outside half failed: the panel is library rows, a Retry line, the sound slot, the footer.
+    const model = buildPanelModel(
+        {
+            items: { albums: [], artists: [], playlists: [], songs: [song(1), song(2)] },
+            state: 'done',
+        },
+        { albums: { state: 'idle' }, artists: { state: 'failed' } },
+        { artistCap: 3, sound: true },
+    );
+    const rows = model.items;
+    const down = (highlighted: null | string) => panelKeys({ highlighted, rows }, 'ArrowDown', 0);
+    // From the last library row onto Retry; Enter there retries the half that failed.
+    const onRetry = down('song:s2');
+    assert.equal(onRetry.highlighted, 'retry:artists');
+    const enter = panelKeys({ highlighted: onRetry.highlighted, rows }, 'Enter', 0);
+    assert.equal(enter.action, 'retry');
+    assert.equal(enter.which, 'artists');
+    // Then the sound slot, then the footer, which is the last stop.
+    const sound = down('retry:artists');
+    assert.equal(sound.highlighted, 'sound');
+    assert.equal(down('sound').highlighted, 'footer');
+    assert.equal(down('footer').highlighted, 'footer');
+    // Up from the first item returns to the field.
+    assert.equal(panelKeys({ highlighted: 'song:s1', rows }, 'ArrowUp', 0).highlighted, null);
 });
 
 test('noPaletteLeft', () => {
