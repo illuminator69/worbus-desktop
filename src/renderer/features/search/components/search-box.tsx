@@ -153,6 +153,11 @@ export const SearchBox = () => {
         [navigate, pathFor, recents, setRecentSearches, trimmed],
     );
 
+    const onActed = useCallback(() => {
+        setOpen(false);
+        setRecentSearches(pushRecent(recents, trimmed));
+    }, [recents, setRecentSearches, trimmed]);
+
     const onContextMenu = useCallback(
         (event: React.MouseEvent<HTMLElement>, row: Row) => {
             if (!rowHasMenu(row)) return;
@@ -284,8 +289,10 @@ export const SearchBox = () => {
             {visible && (
                 <QuickPanel
                     anchor={anchor}
+                    entities={data.entities}
                     highlighted={highlighted}
                     model={model}
+                    onActed={onActed}
                     onContextMenu={onContextMenu}
                     onHighlight={setHighlighted}
                     onOpenPage={openPage}

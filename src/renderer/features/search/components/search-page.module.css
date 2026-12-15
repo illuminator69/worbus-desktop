@@ -45,13 +45,34 @@
     color: var(--theme-colors-foreground-muted);
 }
 
+.see-all {
+    margin-left: auto;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--theme-colors-foreground-muted);
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 4px;
+
+    &:hover {
+        color: var(--theme-colors-foreground);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--theme-colors-primary);
+        outline-offset: 2px;
+    }
+}
+
 .row,
 .placeholder {
     display: grid;
-    grid-template-columns: 56px minmax(0, 1fr) auto;
+    grid-template-columns: 48px minmax(0, 2fr) minmax(0, 1fr) auto;
     gap: 14px;
     align-items: center;
-    height: 64px;
+    height: 56px;
     padding: 4px 10px;
     border-radius: 8px;
 }
@@ -65,8 +86,8 @@
 }
 
 .image {
-    width: 56px;
-    height: 56px;
+    width: 48px;
+    height: 48px;
     overflow: hidden;
     background: alpha(var(--theme-colors-foreground-muted), 0.25);
     border-radius: 4px;
@@ -83,7 +104,8 @@
 }
 
 .title,
-.sub {
+.sub,
+.meta {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -94,35 +116,70 @@
     color: var(--theme-colors-foreground-muted);
 }
 
+/* The third column: muted text, with the row's four buttons over its right end on hover or focus. */
+.extra {
+    display: grid;
+    align-items: center;
+    min-width: 0;
+}
+
+.meta {
+    grid-area: 1 / 1;
+    font-size: 13px;
+    color: var(--theme-colors-foreground-muted);
+    transition: opacity var(--arrive-ms) var(--arrive-ease);
+}
+
+.actions {
+    grid-area: 1 / 1;
+    justify-self: end;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--arrive-ms) var(--arrive-ease);
+}
+
+.row:hover .actions,
+.row:focus-within .actions {
+    pointer-events: auto;
+    opacity: 1;
+}
+
+.row:hover .extra[data-actions='true'] .meta,
+.row:focus-within .extra[data-actions='true'] .meta {
+    opacity: 0;
+}
+
 .tail {
     display: flex;
     gap: 12px;
     align-items: center;
     justify-content: flex-end;
     font-size: 12px;
-    color: var(--theme-colors-foreground-muted);
     font-variant-numeric: tabular-nums;
+    color: var(--theme-colors-foreground-muted);
 }
 
 .badge {
     padding: 2px 8px;
     font-size: 11px;
     font-weight: 600;
-    white-space: nowrap;
     color: var(--theme-colors-foreground);
+    white-space: nowrap;
     background: alpha(var(--theme-colors-background), 0.7);
     border: 1px solid alpha(var(--theme-colors-foreground), 0.4);
     border-radius: 6px;
 }
 
 .ph-image,
-.ph-line {
+.ph-line,
+.ph-line-short,
+.ph-cover {
     background: alpha(var(--theme-colors-foreground-muted), 0.18);
 }
 
 .ph-image {
-    width: 56px;
-    height: 56px;
+    width: 48px;
+    height: 48px;
     border-radius: 4px;
 }
 
@@ -130,6 +187,91 @@
     width: 40%;
     height: 12px;
     border-radius: 4px;
+}
+
+.ph-line-short {
+    width: 25%;
+    height: 12px;
+    border-radius: 4px;
+}
+
+/* A card-shaped placeholder in the card grid: the cover's square, then two text lines. */
+.ph-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ph-cover {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: var(--theme-radius-md);
+}
+
+/*
+ * The four buttons over the bottom of a card's cover: a square as wide as the tile (so exactly the
+ * cover's box) that lets the pointer through, with the group at its foot, shown with the tile.
+ */
+.card-overlay {
+    position: absolute;
+    inset: 0 0 auto;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    aspect-ratio: 1;
+    padding: var(--theme-spacing-xs);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--arrive-ms) var(--arrive-ease);
+
+    > * {
+        pointer-events: auto;
+    }
+}
+
+:hover > .card-overlay,
+:focus-within > .card-overlay {
+    opacity: 1;
+}
+
+/* Rows and Cards; Type and Scope chips. The chip's own hover and pressed overlay is the shared one. */
+.view-switch {
+    display: flex;
+    gap: 6px;
+}
+
+.chip {
+    display: inline-flex;
+    flex: none;
+    gap: 4px;
+    align-items: center;
+    justify-content: center;
+    height: 30px;
+    padding: 0 12px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--theme-colors-foreground);
+    white-space: nowrap;
+    cursor: pointer;
+    background: var(--theme-colors-surface);
+    border: none;
+    border-radius: 8px;
+
+    &:focus-visible {
+        outline: 2px solid var(--theme-colors-primary);
+        outline-offset: 2px;
+    }
+}
+
+.chip[aria-pressed='true'] {
+    color: var(--theme-colors-primary-contrast);
+    background: var(--theme-colors-primary-filled);
+}
+
+.icon-chip {
+    width: 30px;
+    padding: 0;
 }
 
 .arrive {

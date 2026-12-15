@@ -1,3 +1,4 @@
+import clsx from 'clsx';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createSearchParams, useNavigate, useSearchParams } from 'react-router';
@@ -13,6 +14,8 @@ import { SoundRow } from '/@/renderer/features/search/components/sound-row';
 import { useSearchData } from '/@/renderer/features/search/hooks/use-search-data';
 import { pushRecent } from '/@/renderer/features/search/model/recent';
 import {
+    allViewGroups,
+    type GroupType,
     nothingWasAskedOutside,
     PAGE_CAPS,
     pageHasNothingToDraw,
@@ -26,14 +29,18 @@ import { AnimatedPage } from '/@/renderer/features/shared/components/animated-pa
 import { useIsMobile } from '/@/renderer/hooks/use-is-mobile';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useAppStore, useAppStoreActions } from '/@/renderer/store';
-import { Button } from '/@/shared/components/button/button';
+import chipStyles from '/@/shared/components/chip/chip.module.css';
 import { Icon } from '/@/shared/components/icon/icon';
-import { SegmentedControl } from '/@/shared/components/segmented-control/segmented-control';
 import { TextInput } from '/@/shared/components/text-input/text-input';
+import { Tooltip } from '/@/shared/components/tooltip/tooltip';
 import { type Song } from '/@/shared/types/domain-types';
 
 const TYPES: TypeFilter[] = ['all', 'artists', 'albums', 'songs', 'playlists'];
 const SCOPES: Scope[] = ['everything', 'library', 'outside'];
+const VIEWS = [
+    { icon: 'layoutList', label: 'viewRows', value: 'rows' },
+    { icon: 'layoutGrid', label: 'viewCards', value: 'cards' },
+] as const;
 
 export const SearchPage = () => {
     const { t } = useTranslation();
@@ -79,14 +86,32 @@ export const SearchPage = () => {
 
     const groups = useMemo(() => {
         const library = data.library.state === 'done' ? data.library.items : null;
-        return typeGroups(
+        const all = typeGroups(
             library ?? { albums: [], artists: [], playlists: [], songs: [] },
             data.outside,
             type,
             scope,
             PAGE_CAPS,
         );
+        // All shows a few rows per group with a "See all"; a typed chip keeps the long lists.
+        return type === 'all' ? allViewGroups(all) : all;
     }, [data.library, data.outside, scope, type]);
+
+    // A result opened or played from the page joins the recent searches, as one from the panel does.
+    const rememberQuery = useCallback(() => {
+        if (query.trim()) setRecentSearches(pushRecent(recents, query));
+    }, [query, recents, setRecentSearches]);
+
+    const seeAll = useCallback(
+        (groupType: GroupType) => {
+            rememberQuery();
+            setParam('type', groupType);
+            // OverlayScrollbars moves the content into a viewport child; that child scrolls.
+            const viewport = scrollAreaRef.current?.children[0];
+            if (viewport instanceof HTMLElement) viewport.scrollTo({ top: 0 });
+        },
+        [rememberQuery, setParam],
+    );
 
     const phase = searchPhase(data.library, data.outside);
 
@@ -144,33 +169,53 @@ export const SearchPage = () => {
                             <div className={styles.controls}>
                                 <div className={styles.chips}>
                                     {TYPES.map((k) => (
-                                        <Button
+                                        <button
+                                            aria-pressed={type === k}
+                                            className={clsx(chipStyles.chip, styles.chip)}
                                             key={k}
                                             onClick={() => setParam('type', k)}
-                                            size="compact-sm"
-                                            variant={type === k ? 'filled' : 'default'}
+                                            type="button"
                                         >
                                             {label(k)}
-                                        </Button>
+                                        </button>
                                     ))}
                                 </div>
                                 <div className={styles.grow} />
-                                <SegmentedControl
-                                    data={SCOPES.map((k) => ({ label: label(k), value: k }))}
-                                    onChange={(v) => setParam('scope', v)}
-                                    value={scope}
-                                />
-                                <SegmentedControl
-                                    data={[
-                                        { label: t('naviConnect.search.viewRows'), value: 'rows' },
-                                        {
-                                            label: t('naviConnect.search.viewCards'),
-                                            value: 'cards',
-                                        },
-                                    ]}
-                                    onChange={(v) => setSearchView(v as 'cards' | 'rows')}
-                                    value={view}
-                                />
+                                <div className={styles.chips}>
+                                    {SCOPES.map((k) => (
+                                        <button
+                                            aria-pressed={scope === k}
+                                            className={clsx(chipStyles.chip, styles.chip)}
+                                            key={k}
+                                            onClick={() => setParam('scope', k)}
+                                            type="button"
+                                        >
+                                            {label(k)}
+                                        </button>
+                                    ))}
+                                </div>
+                                <div className={styles.viewSwitch}>
+                                    {VIEWS.map((v) => (
+                                        <Tooltip
+                                            key={v.value}
+                                            label={t(`naviConnect.search.${v.label}`)}
+                                        >
+                                            <button
+                                                aria-label={t(`naviConnect.search.${v.label}`)}
+                                                aria-pressed={view === v.value}
+                                                className={clsx(
+                                                    chipStyles.chip,
+                                                    styles.chip,
+                                                    styles.iconChip,
+                                                )}
+                                                onClick={() => setSearchView(v.value)}
+                                                type="button"
+                                            >
+                                                <Icon icon={v.icon} size="md" />
+                                            </button>
+                                        </Tooltip>
+                                    ))}
+                                </div>
                             </div>
                             {data.library.state === 'failed' && (
                                 <div className={styles.empty}>
@@ -208,7 +253,10 @@ export const SearchPage = () => {
                                     <SearchGroups
                                         data={data}
                                         groups={groups}
+                                        onOpened={rememberQuery}
+                                        onSeeAll={seeAll}
                                         pathFor={pathFor}
+                                        query={query}
                                         view={view}
                                     />
                                 </>

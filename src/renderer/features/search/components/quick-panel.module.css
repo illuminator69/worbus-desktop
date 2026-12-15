@@ -162,6 +162,34 @@
     text-align: end;
 }
 
+/* The row's end: the duration or badge, with the four buttons over it while the row is highlighted. */
+.end {
+    display: grid;
+    align-items: center;
+    justify-items: end;
+}
+
+.end-tail {
+    grid-area: 1 / 1;
+    transition: opacity var(--arrive-ms) var(--arrive-ease);
+}
+
+.actions {
+    grid-area: 1 / 1;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--arrive-ms) var(--arrive-ease);
+}
+
+.row[data-highlighted='true'] .actions {
+    pointer-events: auto;
+    opacity: 1;
+}
+
+.row[data-highlighted='true'] .end-tail:has(+ .actions) {
+    opacity: 0;
+}
+
 .badge {
     padding: 2px 8px;
     font-size: 11px;

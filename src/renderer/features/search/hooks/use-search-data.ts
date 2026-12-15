@@ -75,7 +75,7 @@ const artistRow = (a: AlbumArtist): Row => ({
     title: a.name,
 });
 
-const songRow = (s: Song): Row => ({
+export const songRow = (s: Song): Row => ({
     durationMs: s.duration,
     id: s.id,
     imageId: s.imageId,

@@ -2301,6 +2301,7 @@
             "musicBrainz": "MusicBrainz",
             "seeAll": "See all results for “{{query}}”",
             "seeAllResults": "See all results",
+            "seeAllOfType": "See all {{count}}",
             "nothing": "Nothing found for “{{query}}”, in your library or on MusicBrainz",
             "nothingInLibrary": "Nothing in your library for “{{query}}”",
             "couldntReach": "Couldn’t reach MusicBrainz",
@@ -2347,7 +2348,8 @@
             "soundPageSub": "Songs from your library, closest first",
             "soundPlay": "Play",
             "soundAddToQueue": "Add to queue",
-            "soundNone": "No matches. Sound search may be switched off or your library is not analyzed yet."
+            "soundNone": "No matches. Sound search may be switched off or your library is not analyzed yet.",
+            "soundEmpty": "Nothing in your library sounds like “{{query}}”."
         },
         "browse": {
             "title": "Browse",

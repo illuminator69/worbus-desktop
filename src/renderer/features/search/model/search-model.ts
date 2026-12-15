@@ -97,6 +97,14 @@ export const isOutsideOnly = (row: Row): boolean =>
 export const rowHasMenu = (row: Row): boolean =>
     !isOutsideOnly(row) && (!row.ownedInLibrary || row.badge === 'inLibrary');
 
+/**
+ * The row's button group: the three play buttons and Save to playlist for a library song, album or
+ * artist, the play buttons alone for a playlist, none for a row that is not in the library (or not
+ * synced into it yet).
+ */
+export const rowActions = (row: Row): 'none' | 'play' | 'playAndSave' =>
+    !rowHasMenu(row) ? 'none' : row.kind === 'playlist' ? 'play' : 'playAndSave';
+
 export type RowKind = 'album' | 'artist' | 'playlist' | 'song';
 
 export const PANEL_CAPS: Caps = {
@@ -125,6 +133,16 @@ export const PAGE_CAPS: Caps = {
     outsideArtists: 6,
     playlists: PAGE_CAP,
     songs: PAGE_CAP,
+};
+
+/** What the page's All view draws per group; each group's "See all" opens its own type chip. */
+export const ALL_CAPS: Caps = {
+    albums: 6,
+    artists: 4,
+    outsideAlbums: 6,
+    outsideArtists: 4,
+    playlists: 4,
+    songs: 8,
 };
 
 export interface Group {
@@ -271,6 +289,33 @@ export const typeGroups = (
     }
     return groups;
 };
+
+export type CappedGroup = Group & { more: number };
+
+/**
+ * The All view's groups: each cut to its `ALL_CAPS` size, with `more` = the rows not drawn (in the
+ * library and outside). A typed chip keeps the longer `PAGE_CAPS` lists and does not go through here.
+ * Reserved slots shrink to the outside cap, so a group does not hold room for rows it will not draw.
+ */
+export const allViewGroups = (groups: Group[]): CappedGroup[] =>
+    groups.map((g) => {
+        const ownedCap = ALL_CAPS[g.type];
+        const outsideCapForType = outsideCap(g.type, ALL_CAPS);
+        const owned = g.owned.slice(0, ownedCap);
+        let outside = g.outside;
+        let hiddenOutside = 0;
+        if (outside.state === 'done' && outside.items.length > outsideCapForType) {
+            hiddenOutside = outside.items.length - outsideCapForType;
+            outside = { items: outside.items.slice(0, outsideCapForType), state: 'done' };
+        }
+        return {
+            ...g,
+            more: g.owned.length - owned.length + hiddenOutside,
+            outside,
+            owned,
+            placeholders: Math.min(g.placeholders, outsideCapForType),
+        };
+    });
 
 export type SearchPhase = 'nothingAnywhere' | 'nothingInLibrary' | 'results' | 'typing';
 

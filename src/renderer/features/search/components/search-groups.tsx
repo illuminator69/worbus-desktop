@@ -6,15 +6,17 @@ import styles from './search-page.module.css';
 
 import { DiscoverTile } from '/@/renderer/features/discover/components/discover-tile';
 import { AcquireButton } from '/@/renderer/features/lbbot/components/acquire-button';
-import { usePlayer } from '/@/renderer/features/player/context/player-context';
+import { itemTypeOf, RowActions } from '/@/renderer/features/search/components/row-actions';
 import { RowImage } from '/@/renderer/features/search/components/row-image';
 import { type SearchData } from '/@/renderer/features/search/hooks/use-search-data';
 import {
     BADGE_KEY,
     type Group,
     groupHidden,
+    type GroupType,
     isOutsideOnly,
     type Row,
+    rowActions,
     rowHasMenu,
 } from '/@/renderer/features/search/model/search-model';
 import { ForkCardGrid } from '/@/renderer/features/shared/components/fork-card-grid';
@@ -25,29 +27,53 @@ import { useCurrentServerId } from '/@/renderer/store';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Rating } from '/@/shared/components/rating/rating';
-import { LibraryItem, type Song } from '/@/shared/types/domain-types';
-import { Play } from '/@/shared/types/types';
-
-const itemTypeOf = (row: Row): LibraryItem =>
-    row.kind === 'artist'
-        ? LibraryItem.ALBUM_ARTIST
-        : row.kind === 'album'
-          ? LibraryItem.ALBUM
-          : row.kind === 'playlist'
-            ? LibraryItem.PLAYLIST
-            : LibraryItem.SONG;
+import { type Album, type AlbumArtist, LibraryItem, type Song } from '/@/shared/types/domain-types';
 
 const formatDuration = (ms: number): string => {
     const total = Math.round(ms / 1000);
     return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 };
 
-interface Props {
-    data: SearchData;
-    groups: Group[];
+export interface SearchRowsProps {
+    data: Partial<Pick<SearchData, 'retryAlbums' | 'retryArtists'>> & Pick<SearchData, 'entities'>;
+    groups: Array<Group & { more?: number }>;
+    /** A result was opened or played from here: the page saves the query as a recent search. */
+    onOpened?: () => void;
+    /** "See all" on a group header: absent, the header shows none. */
+    onSeeAll?: (type: GroupType) => void;
     pathFor: (row: Row) => null | string;
+    query?: string;
+}
+
+interface Props extends SearchRowsProps {
     view: 'cards' | 'rows';
 }
+
+/** The second and third lines of a row, read from the library's own object when the row has one. */
+const rowLines = (
+    row: Row,
+    entities: SearchRowsProps['data']['entities'],
+    t: (key: string, options?: Record<string, unknown>) => string,
+): { meta: string; sub: string } => {
+    const entity = entities[row.key] as Album | AlbumArtist | Song | undefined;
+    if (!entity) return { meta: '', sub: row.subtitle };
+    if (row.kind === 'song') {
+        const song = entity as Song;
+        return { meta: song.album ?? '', sub: song.artists.map((a) => a.name).join(', ') };
+    }
+    if (row.kind === 'album') {
+        const year = (entity as Album).releaseYear;
+        return { meta: year ? String(year) : '', sub: row.subtitle };
+    }
+    if (row.kind === 'artist') {
+        const count = (entity as AlbumArtist).albumCount;
+        return {
+            meta: '',
+            sub: count ? t('entity.albumWithCount', { count }) : row.subtitle,
+        };
+    }
+    return { meta: '', sub: row.subtitle };
+};
 
 const BadgePill = ({ row }: { row: Row }) => {
     const { t } = useTranslation();
@@ -88,36 +114,76 @@ const SongTail = ({ song }: { song: Song }) => {
     );
 };
 
-const SearchRows = ({ data, groups, pathFor }: Omit<Props, 'view'>) => {
+const FailedNote = ({ data, group }: { data: SearchRowsProps['data']; group: Group }) => {
+    const { t } = useTranslation();
+    if (group.outside.state !== 'failed') return null;
+    return (
+        <div className={styles.note}>
+            {t(
+                group.type === 'albums'
+                    ? 'naviConnect.search.couldntLoadAlbums'
+                    : 'naviConnect.search.couldntLoadArtists',
+            )}
+            <button
+                className={styles.linkButton}
+                onClick={group.type === 'albums' ? data.retryAlbums : data.retryArtists}
+                type="button"
+            >
+                {t('naviConnect.search.retry')}
+            </button>
+        </div>
+    );
+};
+
+export const SearchRows = ({
+    data,
+    groups,
+    onOpened,
+    onSeeAll,
+    pathFor,
+    query = '',
+}: SearchRowsProps) => {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const openMenu = useLibraryContextMenu();
-    const player = usePlayer();
 
     const renderRow = (row: Row, arrive: boolean) => {
         const path = pathFor(row);
         const song = row.kind === 'song' ? (data.entities[row.key] as Song | undefined) : undefined;
         const unownedAlbum = row.kind === 'album' && row.badge === 'notInLibrary' && !!row.rgid;
         const unownedArtist = row.kind === 'artist' && isOutsideOnly(row);
+        const lines = rowLines(row, data.entities, t);
+        const hasActions = rowActions(row) !== 'none';
         return (
             <div
                 className={`${styles.row} ${arrive ? styles.arrive : ''}`}
                 key={row.key}
-                onClick={() => path && navigate(path)}
+                onClick={() => {
+                    if (!path) return;
+                    onOpened?.();
+                    navigate(path);
+                }}
                 onContextMenu={(e) => {
                     if (!rowHasMenu(row)) return;
                     void openMenu(e, { id: row.id, kind: row.kind });
                 }}
-                onDoubleClick={() => {
-                    if (song) player.addToQueueByData([song], Play.NOW, song.id);
-                }}
             >
                 <div className={styles.image} data-round={row.kind === 'artist'}>
-                    <RowImage row={row} size={56} />
+                    <RowImage row={row} size={48} />
                 </div>
                 <div className={styles.text}>
                     <span className={styles.title}>{row.title}</span>
-                    <span className={styles.sub}>{row.subtitle}</span>
+                    <span className={styles.sub}>{lines.sub}</span>
+                </div>
+                <div className={styles.extra} data-actions={hasActions}>
+                    <span className={styles.meta}>{lines.meta}</span>
+                    <RowActions
+                        className={styles.actions}
+                        onActed={onOpened}
+                        query={query}
+                        row={row}
+                        song={song}
+                    />
                 </div>
                 <div className={styles.tail}>
                     {song && <SongTail song={song} />}
@@ -144,34 +210,18 @@ const SearchRows = ({ data, groups, pathFor }: Omit<Props, 'view'>) => {
                 if (groupHidden(g)) return null;
                 return (
                     <section className={styles.group} key={g.type}>
-                        <GroupHeader group={g} />
+                        <GroupHeader group={g} onSeeAll={onSeeAll} />
                         {g.owned.map((r) => renderRow(r, false))}
                         {Array.from({ length: g.placeholders }, (_, i) => (
                             <div className={styles.placeholder} key={`ph${i}`}>
                                 <div className={styles.phImage} />
                                 <div className={styles.phLine} />
                                 <span />
+                                <span />
                             </div>
                         ))}
                         {outsideItems.map((r) => renderRow(r, true))}
-                        {g.outside.state === 'failed' && (
-                            <div className={styles.note}>
-                                {t(
-                                    g.type === 'albums'
-                                        ? 'naviConnect.search.couldntLoadAlbums'
-                                        : 'naviConnect.search.couldntLoadArtists',
-                                )}
-                                <button
-                                    className={styles.linkButton}
-                                    onClick={
-                                        g.type === 'albums' ? data.retryAlbums : data.retryArtists
-                                    }
-                                    type="button"
-                                >
-                                    {t('naviConnect.search.retry')}
-                                </button>
-                            </div>
-                        )}
+                        <FailedNote data={data} group={g} />
                     </section>
                 );
             })}
@@ -179,9 +229,15 @@ const SearchRows = ({ data, groups, pathFor }: Omit<Props, 'view'>) => {
     );
 };
 
-const GroupHeader = ({ group }: { group: Group }) => {
+const GroupHeader = ({
+    group,
+    onSeeAll,
+}: {
+    group: Group & { more?: number };
+    onSeeAll?: (type: GroupType) => void;
+}) => {
     const { t } = useTranslation();
-    const more = group.outside.state === 'done' ? group.outside.items.length : 0;
+    const outsideShown = group.outside.state === 'done' ? group.outside.items.length : 0;
     const typeKey = {
         albums: 'typeAlbums',
         artists: 'typeArtists',
@@ -195,22 +251,40 @@ const GroupHeader = ({ group }: { group: Group }) => {
                 {t('naviConnect.search.groupInLibrary', { count: group.owned.length })}
                 {group.outside.state === 'looking'
                     ? ` · ${t('naviConnect.search.lookingForMore')}`
-                    : more > 0
-                      ? ` · ${t('naviConnect.search.groupMore', { count: more })}`
+                    : outsideShown > 0
+                      ? ` · ${t('naviConnect.search.groupMore', { count: outsideShown })}`
                       : ''}
             </span>
+            {onSeeAll && !!group.more && (
+                <button
+                    className={styles.seeAll}
+                    onClick={() => onSeeAll(group.type)}
+                    type="button"
+                >
+                    {t('naviConnect.search.seeAllOfType', {
+                        count: group.more + group.owned.length + outsideShown,
+                    })}
+                </button>
+            )}
         </div>
     );
 };
 
-const SearchCards = ({ data, groups, pathFor }: Omit<Props, 'view'>) => {
+const SearchCards = ({
+    data,
+    groups,
+    onOpened,
+    onSeeAll,
+    pathFor,
+    query = '',
+}: SearchRowsProps) => {
     const navigate = useNavigate();
     const openMenu = useLibraryContextMenu();
-    const { t } = useTranslation();
 
     const tile = (row: Row) => {
         const path = pathFor(row);
         const unownedAlbum = row.kind === 'album' && row.badge === 'notInLibrary' && !!row.rgid;
+        const song = row.kind === 'song' ? (data.entities[row.key] as Song | undefined) : undefined;
         return (
             <DiscoverTile
                 action={
@@ -221,6 +295,10 @@ const SearchCards = ({ data, groups, pathFor }: Omit<Props, 'view'>) => {
                             rgid={row.rgid as string}
                             title={row.title}
                         />
+                    ) : rowActions(row) !== 'none' ? (
+                        <div className={styles.cardOverlay}>
+                            <RowActions onActed={onOpened} query={query} row={row} song={song} />
+                        </div>
                     ) : undefined
                 }
                 badge={row.badge ? <BadgePill row={row} /> : undefined}
@@ -231,12 +309,19 @@ const SearchCards = ({ data, groups, pathFor }: Omit<Props, 'view'>) => {
                 isUnowned={isOutsideOnly(row)}
                 itemType={itemTypeOf(row)}
                 key={row.key}
-                onClick={path ? () => navigate(path) : undefined}
+                onClick={
+                    path
+                        ? () => {
+                              onOpened?.();
+                              navigate(path);
+                          }
+                        : undefined
+                }
                 onContextMenu={(e) => {
                     if (!rowHasMenu(row)) return;
                     void openMenu(e, { id: row.id, kind: row.kind });
                 }}
-                subtitle={row.subtitle}
+                subtitle={song ? song.artists.map((a) => a.name).join(', ') : row.subtitle}
                 title={row.title}
             />
         );
@@ -249,32 +334,19 @@ const SearchCards = ({ data, groups, pathFor }: Omit<Props, 'view'>) => {
                 if (groupHidden(g)) return null;
                 return (
                     <section className={styles.group} key={g.type}>
-                        <GroupHeader group={g} />
+                        <GroupHeader group={g} onSeeAll={onSeeAll} />
                         <ForkCardGrid>
                             {g.owned.map(tile)}
                             {outsideItems.map(tile)}
                             {Array.from({ length: g.placeholders }, (_, i) => (
-                                <div className={styles.phImage} key={`ph${i}`} />
+                                <div className={styles.phCard} key={`ph${i}`}>
+                                    <div className={styles.phCover} />
+                                    <div className={styles.phLine} />
+                                    <div className={styles.phLineShort} />
+                                </div>
                             ))}
                         </ForkCardGrid>
-                        {g.outside.state === 'failed' && (
-                            <div className={styles.note}>
-                                {t(
-                                    g.type === 'albums'
-                                        ? 'naviConnect.search.couldntLoadAlbums'
-                                        : 'naviConnect.search.couldntLoadArtists',
-                                )}
-                                <button
-                                    className={styles.linkButton}
-                                    onClick={
-                                        g.type === 'albums' ? data.retryAlbums : data.retryArtists
-                                    }
-                                    type="button"
-                                >
-                                    {t('naviConnect.search.retry')}
-                                </button>
-                            </div>
-                        )}
+                        <FailedNote data={data} group={g} />
                     </section>
                 );
             })}

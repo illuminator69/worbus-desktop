@@ -9,17 +9,23 @@ import arrival from '/@/renderer/features/motion/arrival.module.css';
 import { Fold } from '/@/renderer/features/motion/fold';
 import { GrowBox } from '/@/renderer/features/motion/grow-box';
 import { HoldWhile } from '/@/renderer/features/motion/hold-while';
+import { RowActions } from '/@/renderer/features/search/components/row-actions';
 import { RowImage } from '/@/renderer/features/search/components/row-image';
 import { optionId, PANEL_LISTBOX_ID } from '/@/renderer/features/search/model/panel-keys';
 import { type PanelItem, type PanelModel } from '/@/renderer/features/search/model/panel-rows';
 import { SEARCH_PANEL_ATTR } from '/@/renderer/features/search/model/search-focus';
 import { BADGE_KEY, type Row } from '/@/renderer/features/search/model/search-model';
 import { Icon } from '/@/shared/components/icon/icon';
+import { type Song } from '/@/shared/types/domain-types';
 
 export interface QuickPanelProps {
     anchor: HTMLElement | null;
+    /** The library's own objects by row key: a song row plays from its data. */
+    entities: Record<string, unknown>;
     highlighted: null | string;
     model: PanelModel;
+    /** One of a row's four buttons acted: the panel closes (a modal or the player takes over). */
+    onActed: () => void;
     onContextMenu: (event: React.MouseEvent<HTMLElement>, row: Row) => void;
     onHighlight: (key: string) => void;
     onOpenPage: () => void;
@@ -190,13 +196,29 @@ export const QuickPanel = (props: QuickPanelProps) => {
                                 {[label(row.kind), row.subtitle].filter(Boolean).join(' · ')}
                             </span>
                         </div>
-                        {row.badge ? (
-                            <span className={styles.badge}>{t(BADGE_KEY[row.badge])}</span>
-                        ) : (
-                            <span className={styles.tail}>
-                                {row.durationMs ? formatDuration(row.durationMs) : ''}
-                            </span>
-                        )}
+                        <div className={styles.end}>
+                            {row.badge ? (
+                                <span className={clsx(styles.badge, styles.endTail)}>
+                                    {t(BADGE_KEY[row.badge])}
+                                </span>
+                            ) : (
+                                <span className={clsx(styles.tail, styles.endTail)}>
+                                    {row.durationMs ? formatDuration(row.durationMs) : ''}
+                                </span>
+                            )}
+                            <RowActions
+                                className={styles.actions}
+                                onActed={props.onActed}
+                                query={props.query}
+                                row={row}
+                                song={
+                                    row.kind === 'song'
+                                        ? (props.entities[row.key] as Song | undefined)
+                                        : undefined
+                                }
+                                tabbable={false}
+                            />
+                        </div>
                     </div>
                 );
             }

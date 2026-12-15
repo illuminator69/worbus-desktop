@@ -194,6 +194,10 @@ const SITES: { file: string; local: string[] }[] = [
         local: ['chip', 'iconChip'],
     },
     { file: 'src/renderer/features/songs/components/top-rated-chip.tsx', local: ['chip'] },
+    {
+        file: 'src/renderer/features/search/components/search-page.tsx',
+        local: ['chip', 'iconChip'],
+    },
     // m4 (review 2026-11-15): the player bar's device pill (an accent button) and lb-bot's Find
     // sources cards (the card's button). The pill's own transition is its fold, which the class
     // leaves alone (the test above).

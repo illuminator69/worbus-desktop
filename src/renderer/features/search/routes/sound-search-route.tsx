@@ -1,24 +1,28 @@
 import { useQuery } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { generatePath, useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
+
+import styles from './sound-search-route.module.css';
 
 import { api } from '/@/renderer/api';
-import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
 import { useNativeScrollPersist } from '/@/renderer/components/native-scroll-area/use-native-scroll-persist';
 import { fetchClapSearch } from '/@/renderer/features/player/auto-dj/audio-muse-source';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { markNextQueueSource } from '/@/renderer/features/player/utils/saved-queue-source';
+import { SearchRows } from '/@/renderer/features/search/components/search-groups';
+import { searchRowPath } from '/@/renderer/features/search/components/search-row-path';
+import { songRow } from '/@/renderer/features/search/hooks/use-search-data';
+import { type Group, type Row } from '/@/renderer/features/search/model/search-model';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
-import { useLibraryContextMenu } from '/@/renderer/features/shared/hooks/use-library-context-menu';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useAudioMuseSettings, useCurrentServerId } from '/@/renderer/store';
 import { Button } from '/@/shared/components/button/button';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
 import { Text } from '/@/shared/components/text/text';
-import { LibraryItem, type Song } from '/@/shared/types/domain-types';
+import { type Song } from '/@/shared/types/domain-types';
 import { Play } from '/@/shared/types/types';
 
 const CLAP_LIMIT = 100;
@@ -44,7 +48,6 @@ const SoundSearchRoute = () => {
     const player = usePlayer();
     const serverId = useCurrentServerId();
     const audioMuse = useAudioMuseSettings();
-    const openMenu = useLibraryContextMenu();
     const [queuing, setQueuing] = useState(false);
     const scrollAreaRef = useRef<HTMLDivElement>(null);
     useNativeScrollPersist({ enabled: true, scrollRef: scrollAreaRef });
@@ -62,7 +65,7 @@ const SoundSearchRoute = () => {
         refetchOnWindowFocus: false,
         staleTime: 10 * 60 * 1000,
     });
-    const songs = results.data ?? [];
+    const songs = useMemo(() => results.data ?? [], [results.data]);
 
     const queue = (type: Play.LAST | Play.NOW) => {
         if (songs.length === 0 || queuing) return;
@@ -73,21 +76,38 @@ const SoundSearchRoute = () => {
         setQueuing(false);
     };
 
+    const group = useMemo<Group>(
+        () => ({
+            outside: { state: 'idle' },
+            owned: songs.map(songRow),
+            placeholders: 0,
+            type: 'songs',
+        }),
+        [songs],
+    );
+    const data = useMemo(
+        () => ({
+            entities: Object.fromEntries(songs.map((song) => [`song:${song.id}`, song])),
+        }),
+        [songs],
+    );
+    const pathFor = useCallback(
+        (row: Row) =>
+            searchRowPath(row, {
+                albumIdOfSong: (id) => songs.find((song) => song.id === id)?.albumId,
+                libraryAlbumIdByRgid: () => undefined,
+            }),
+        [songs],
+    );
+
     return (
         <AnimatedPage>
             <NativeScrollArea noHeader ref={scrollAreaRef}>
-                <div
-                    style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 12,
-                        padding: '12px 24px 48px',
-                    }}
-                >
+                <div className={styles.page}>
                     <Text fw={700} size="xl">
                         {t('naviConnect.search.soundTitle')}
                     </Text>
-                    <div style={{ alignItems: 'center', display: 'flex', gap: 12 }}>
+                    <div className={styles.bar}>
                         <Button
                             onClick={() =>
                                 navigate({
@@ -103,71 +123,38 @@ const SoundSearchRoute = () => {
                         <Text isMuted size="sm">
                             {t('naviConnect.search.soundPageSub')}
                         </Text>
-                        <div style={{ flex: 1 }} />
-                        <Button
-                            disabled={songs.length === 0 || queuing}
-                            onClick={() => queue(Play.NOW)}
-                            variant="filled"
-                        >
-                            {t('naviConnect.search.soundPlay')}
-                        </Button>
-                        <Button
-                            disabled={songs.length === 0 || queuing}
-                            onClick={() => queue(Play.LAST)}
-                            variant="default"
-                        >
-                            {t('naviConnect.search.soundAddToQueue')}
-                        </Button>
+                        <div className={styles.grow} />
+                        {songs.length > 0 && (
+                            <>
+                                <Button
+                                    disabled={queuing}
+                                    onClick={() => queue(Play.NOW)}
+                                    variant="filled"
+                                >
+                                    {t('naviConnect.search.soundPlay')}
+                                </Button>
+                                <Button
+                                    disabled={queuing}
+                                    onClick={() => queue(Play.LAST)}
+                                    variant="default"
+                                >
+                                    {t('naviConnect.search.soundAddToQueue')}
+                                </Button>
+                            </>
+                        )}
                     </div>
                     {results.isLoading ? (
-                        Array.from({ length: 8 }, (_, i) => <Skeleton height={52} key={i} />)
-                    ) : songs.length === 0 ? (
-                        <Text isMuted>{t('naviConnect.search.soundNone')}</Text>
-                    ) : (
-                        songs.map((song) => (
-                            <div
-                                key={song.id}
-                                onClick={() =>
-                                    song.albumId &&
-                                    navigate(
-                                        generatePath(AppRoute.LIBRARY_ALBUMS_DETAIL, {
-                                            albumId: song.albumId,
-                                        }),
-                                    )
-                                }
-                                onContextMenu={(e) =>
-                                    void openMenu(e, { id: song.id, kind: 'song' })
-                                }
-                                onDoubleClick={() =>
-                                    player.addToQueueByData([song], Play.NOW, song.id)
-                                }
-                                style={{
-                                    alignItems: 'center',
-                                    cursor: 'pointer',
-                                    display: 'grid',
-                                    gap: 12,
-                                    gridTemplateColumns: '44px minmax(0,1fr)',
-                                    height: 52,
-                                }}
-                            >
-                                <ItemImage
-                                    height={44}
-                                    id={song.imageId}
-                                    itemType={LibraryItem.SONG}
-                                    src={song.imageUrl}
-                                    type="table"
-                                    width={44}
-                                />
-                                <div style={{ minWidth: 0 }}>
-                                    <Text overflow="hidden">{song.name}</Text>
-                                    <Text isMuted overflow="hidden" size="sm">
-                                        {[song.artists.map((a) => a.name).join(', '), song.album]
-                                            .filter(Boolean)
-                                            .join(' · ')}
-                                    </Text>
-                                </div>
-                            </div>
+                        Array.from({ length: 8 }, (_, i) => (
+                            <Skeleton className={styles.skeleton} key={i} />
                         ))
+                    ) : songs.length === 0 ? (
+                        <Text isMuted>
+                            {results.isError
+                                ? t('naviConnect.search.soundNone')
+                                : t('naviConnect.search.soundEmpty', { query })}
+                        </Text>
+                    ) : (
+                        <SearchRows data={data} groups={[group]} pathFor={pathFor} query={query} />
                     )}
                 </div>
             </NativeScrollArea>

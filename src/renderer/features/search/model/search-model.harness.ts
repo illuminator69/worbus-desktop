@@ -13,12 +13,15 @@ import type {
 } from './search-model.ts';
 
 import {
+    ALL_CAPS,
+    allViewGroups,
     groupHidden,
     libraryPlaylistHits,
     outsideRows,
     PAGE_CAPS,
     pageHasNothingToDraw,
     PANEL_CAPS,
+    rowActions,
     searchPhase,
     typeGroups,
 } from './search-model.ts';
@@ -482,4 +485,63 @@ test('theOutsideScopeKeepsNoInLibraryRow', () => {
     assert.deepEqual(g.outside.state === 'done' ? g.outside.items.map((r) => r.badge) : null, [
         'notInLibrary',
     ]);
+});
+
+test('allViewGroupsCutsEachGroupToItsAllCap', () => {
+    const many = Array.from({ length: 50 }, (_, i) => row('song', i));
+    const few = [row('album', 1), row('album', 2), row('album', 3)];
+    const groups = typeGroups(
+        { albums: few, artists: [], playlists: [], songs: many },
+        { albums: { state: 'idle' }, artists: { state: 'idle' } },
+        'all',
+        'everything',
+        PAGE_CAPS,
+    );
+    const cut = allViewGroups(groups);
+    const songs = cut.find((g) => g.type === 'songs');
+    const albums = cut.find((g) => g.type === 'albums');
+    assert.equal(songs?.owned.length, ALL_CAPS.songs);
+    assert.equal(songs?.more, 42);
+    assert.equal(albums?.owned.length, 3);
+    assert.equal(albums?.more, 0);
+});
+
+test('allViewGroupsCountsOutsideRowsPastTheirCapAndKeepsHiddenGroupsHidden', () => {
+    const outsideItems = Array.from({ length: 6 }, (_, i) =>
+        row('artist', i, { badge: 'notInLibrary' }),
+    );
+    const groups = typeGroups(
+        hits(),
+        { albums: { state: 'idle' }, artists: { items: outsideItems, state: 'done' } },
+        'all',
+        'everything',
+        PAGE_CAPS,
+    );
+    const cut = allViewGroups(groups);
+    const artists = cut.find((g) => g.type === 'artists');
+    assert.equal(artists?.outside.state === 'done' ? artists.outside.items.length : -1, 4);
+    assert.equal(artists?.more, 2);
+    const empty = allViewGroups(
+        typeGroups(
+            { albums: [], artists: [], playlists: [], songs: [] },
+            { albums: { state: 'idle' }, artists: { state: 'idle' } },
+            'all',
+            'everything',
+            PAGE_CAPS,
+        ),
+    );
+    assert.ok(empty.every(groupHidden));
+});
+
+test('rowActionsFollowWhatTheLibraryCanPlay', () => {
+    assert.equal(rowActions(row('song', 1)), 'playAndSave');
+    assert.equal(rowActions(row('album', 1)), 'playAndSave');
+    assert.equal(
+        rowActions(row('artist', 1, { badge: 'inLibrary', ownedInLibrary: true })),
+        'playAndSave',
+    );
+    assert.equal(rowActions(row('playlist', 1)), 'play');
+    assert.equal(rowActions(row('album', 2, { badge: 'notInLibrary' })), 'none');
+    assert.equal(rowActions(row('album', 3, { badge: 'syncing' })), 'none');
+    assert.equal(rowActions(row('album', 4, { ownedInLibrary: true })), 'none');
 });
