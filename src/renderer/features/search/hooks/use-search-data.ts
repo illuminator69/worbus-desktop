@@ -1,5 +1,5 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useCallback, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { useLbBotAvailable } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import {
@@ -8,7 +8,11 @@ import {
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { playlistsQueries } from '/@/renderer/features/playlists/api/playlists-api';
 import { searchQueries } from '/@/renderer/features/search/api/search-api';
-import { outsideHalf } from '/@/renderer/features/search/model/query-keyed';
+import {
+    carriedTerm,
+    normaliseQuery,
+    outsideHalf,
+} from '/@/renderer/features/search/model/query-keyed';
 import {
     type Caps,
     type Half,
@@ -100,6 +104,18 @@ export const useSearchData = (
     const [libraryTerm = ''] = useDebouncedValue(typed, LIBRARY_DEBOUNCE_MS);
     const [outsideTerm = ''] = useDebouncedValue(typed, OUTSIDE_DEBOUNCE_MS);
 
+    // The terms typed since the field was last clear. Rows stay between keystrokes of one search (never
+    // blank), so the previous answer is the placeholder only when it was asked for one of these terms:
+    // after a clear, the next word never shows the earlier word's rows.
+    const carried = useRef('');
+    const typedSinceClear = useRef(new Set<string>());
+    useEffect(() => {
+        const next = carriedTerm(carried.current, typed);
+        if (next === '') typedSinceClear.current.clear();
+        else typedSinceClear.current.add(next);
+        carried.current = next;
+    }, [typed]);
+
     const libraryOn = enabled && libraryTerm !== '';
     const search = useQuery({
         ...searchQueries.search({
@@ -112,7 +128,12 @@ export const useSearchData = (
             serverId,
         }),
         enabled: libraryOn,
-        placeholderData: keepPreviousData,
+        placeholderData: (previous, previousQuery) => {
+            const askedFor = (previousQuery?.queryKey[3] as undefined | { query?: string })?.query;
+            return askedFor !== undefined && typedSinceClear.current.has(normaliseQuery(askedFor))
+                ? previous
+                : undefined;
+        },
         staleTime: 30 * 1000,
     });
 

@@ -2300,6 +2300,7 @@
             "outside": "Not in your library",
             "musicBrainz": "MusicBrainz",
             "seeAll": "See all results for “{{query}}”",
+            "seeAllResults": "See all results",
             "nothing": "Nothing found for “{{query}}”, in your library or on MusicBrainz",
             "nothingInLibrary": "Nothing in your library for “{{query}}”",
             "couldntReach": "Couldn’t reach MusicBrainz",

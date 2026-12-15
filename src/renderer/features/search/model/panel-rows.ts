@@ -19,8 +19,13 @@ export type PanelItem =
     | { key: string; kind: 'retry'; selectable: false; which: 'albums' | 'artists' | 'both' }
     | { key: string; kind: 'row'; row: Row; selectable: true };
 
+/** The panel reserves this many placeholder rows for the outside section, one per half. */
+export const OUTSIDE_RESERVED = 2;
+
 export interface PanelModel {
     items: PanelItem[];
+    /** Either outside half is still looking: the progress line runs. */
+    outsideLooking: boolean;
     /** Whether the panel should be on screen at all (it waits for the first library answer). */
     visible: boolean;
 }
@@ -30,12 +35,15 @@ const outsideItems = (half: Half<Row>): Row[] => (half.state === 'done' ? half.i
 export const buildPanelModel = (
     library: LibraryHalf,
     outside: OutsideHalves,
-    opts: { outsidePlaceholders: { albums: number; artists: number }; sound: boolean },
+    opts: { sound: boolean },
 ): PanelModel => {
     if (library.state === 'idle' || library.state === 'looking') {
-        return { items: [], visible: false };
+        return { items: [], outsideLooking: false, visible: false };
     }
     const phase = searchPhase(library, outside);
+    const outsideLooking =
+        outside.artists.state === 'looking' || outside.albums.state === 'looking';
+    const perHalf = OUTSIDE_RESERVED / 2;
     const items: PanelItem[] = [];
 
     if (phase === 'nothingAnywhere') {
@@ -46,7 +54,7 @@ export const buildPanelModel = (
                 : { key: 'nothingInLibrary', kind: 'nothingInLibrary', selectable: false },
         );
         items.push({ key: 'footer', kind: 'footer', selectable: true });
-        return { items, visible: true };
+        return { items, outsideLooking, visible: true };
     }
 
     if (library.state === 'failed') {
@@ -74,13 +82,13 @@ export const buildPanelModel = (
     if (anyOutside && !bothEmpty) {
         items.push({ key: 'h:outside', kind: 'header', label: 'outside', selectable: false });
         if (a.state === 'looking') {
-            for (let i = 0; i < opts.outsidePlaceholders.artists; i++)
+            for (let i = 0; i < perHalf; i++)
                 items.push({ key: `ph:a:${i}`, kind: 'placeholder', selectable: false });
         }
         for (const row of artistRows)
             items.push({ key: row.key, kind: 'row', row, selectable: true });
         if (b.state === 'looking') {
-            for (let i = 0; i < opts.outsidePlaceholders.albums; i++)
+            for (let i = 0; i < perHalf; i++)
                 items.push({ key: `ph:b:${i}`, kind: 'placeholder', selectable: false });
         }
         for (const row of albumRows)
@@ -101,5 +109,5 @@ export const buildPanelModel = (
 
     if (opts.sound) items.push({ key: 'sound', kind: 'sound', selectable: true });
     items.push({ key: 'footer', kind: 'footer', selectable: true });
-    return { items, visible: true };
+    return { items, outsideLooking, visible: true };
 };

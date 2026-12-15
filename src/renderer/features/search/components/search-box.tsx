@@ -64,14 +64,7 @@ export const SearchBox = () => {
     const data = useSearchData(value, { caps: PANEL_CAPS, enabled: !onPage && trimmed !== '' });
 
     const model = useMemo(
-        () =>
-            buildPanelModel(data.library, data.outside, {
-                outsidePlaceholders: {
-                    albums: PANEL_CAPS.outsideAlbums,
-                    artists: PANEL_CAPS.outsideArtists,
-                },
-                sound: soundShown,
-            }),
+        () => buildPanelModel(data.library, data.outside, { sound: soundShown }),
         [data.library, data.outside, soundShown],
     );
 

@@ -12,6 +12,13 @@ export const acceptAnswer = (current: string, answeredFor: string): boolean =>
     normaliseQuery(current) === normaliseQuery(answeredFor);
 
 /**
+ * The term a search carries between keystrokes: the normalised typed text, and nothing once the field
+ * is clear. A clear ends the search, so the next word starts without the earlier word's rows
+ * (`carried` is the term before this change; it is kept for the call's readability and not read).
+ */
+export const carriedTerm = (_carried: string, typed: string): string => normaliseQuery(typed);
+
+/**
  * One outside half (MusicBrainz artists or albums) from the answer of its query. The answer belongs to
  * `outsideTerm`; while the typed text has moved on, it is `looking`, never the old answer.
  */

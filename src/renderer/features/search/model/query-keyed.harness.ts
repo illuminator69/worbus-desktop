@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { acceptAnswer, outsideHalf } from './query-keyed.ts';
+import { acceptAnswer, carriedTerm, outsideHalf } from './query-keyed.ts';
 
 /**
  * Answers are keyed by the query they were asked for (Task D2): an answer for an older query must never
@@ -62,4 +62,11 @@ test('outsideHalfMapsTheAnswerForTheTypedTerm', () => {
     assert.deepEqual(outsideHalf({ ...base, answer: { data: ['x'], isError: false }, on: false }), {
         state: 'looking',
     });
+});
+
+test('carriedTermIsEmptyOnlyForACleanField', () => {
+    assert.equal(carriedTerm('wrens', ''), '');
+    assert.equal(carriedTerm('wrens', '  '), '');
+    assert.equal(carriedTerm('', 'm'), 'm');
+    assert.equal(carriedTerm('mot', ' Moth '), 'moth');
 });

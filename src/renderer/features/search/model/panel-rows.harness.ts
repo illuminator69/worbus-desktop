@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { buildPanelModel } from './panel-rows.ts';
+import { buildPanelModel, OUTSIDE_RESERVED } from './panel-rows.ts';
 import { nothingWasAskedOutside } from './search-model.ts';
 
 /**
@@ -11,7 +11,7 @@ import { nothingWasAskedOutside } from './search-model.ts';
  */
 
 const empty = { albums: [], artists: [], playlists: [], songs: [] };
-const opts = { outsidePlaceholders: { albums: 0, artists: 0 }, sound: false };
+const opts = { sound: false };
 const kinds = (m: ReturnType<typeof buildPanelModel>) => m.items.map((i) => i.kind);
 
 test('nothingNamesMusicBrainzOnlyWhenItWasAsked', () => {
@@ -38,4 +38,44 @@ test('aFailedLibraryHalfSaysSoInThePanel', () => {
     const m = buildPanelModel({ state: 'failed' }, idle, opts);
     assert.equal(m.visible, true);
     assert.ok(kinds(m).includes('libraryFailed'));
+});
+
+test('theOutsideSectionReservesTwoRowsNotSeven', () => {
+    const looking = {
+        albums: { state: 'looking' as const },
+        artists: { state: 'looking' as const },
+    };
+    const m = buildPanelModel({ items: empty, state: 'done' }, looking, opts);
+    assert.equal(OUTSIDE_RESERVED, 2);
+    assert.equal(m.items.filter((i) => i.kind === 'placeholder').length, 2);
+    assert.equal(m.outsideLooking, true);
+    // One half answered: only the other half keeps its single placeholder.
+    const half = {
+        albums: { state: 'looking' as const },
+        artists: { items: [], state: 'done' as const },
+    };
+    const h = buildPanelModel({ items: empty, state: 'done' }, half, opts);
+    assert.equal(h.items.filter((i) => i.kind === 'placeholder').length, 1);
+    assert.equal(h.outsideLooking, true);
+});
+
+test('noOutsideHeaderOrPlaceholderWhenBothAnsweredEmpty', () => {
+    const done = {
+        albums: { items: [], state: 'done' as const },
+        artists: { items: [], state: 'done' as const },
+    };
+    const lib = {
+        ...empty,
+        songs: [{ id: 's', key: 'song:s', kind: 'song' as const, subtitle: '', title: 'x' }],
+    };
+    const m = buildPanelModel({ items: lib, state: 'done' }, done, opts);
+    assert.equal(m.outsideLooking, false);
+    assert.equal(
+        m.items.some((i) => i.kind === 'placeholder'),
+        false,
+    );
+    assert.equal(
+        m.items.some((i) => i.kind === 'header' && i.label === 'outside'),
+        false,
+    );
 });
