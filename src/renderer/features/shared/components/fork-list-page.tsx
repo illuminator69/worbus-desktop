@@ -1,11 +1,12 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useRef } from 'react';
 
+import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
+import { useNativeScrollPersist } from '/@/renderer/components/native-scroll-area/use-native-scroll-persist';
 import { PageHeader } from '/@/renderer/components/page-header/page-header';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { FilterBar } from '/@/renderer/features/shared/components/filter-bar';
 import { LibraryHeaderBar } from '/@/renderer/features/shared/components/library-header-bar';
 import { Group } from '/@/shared/components/group/group';
-import { ScrollArea } from '/@/shared/components/scroll-area/scroll-area';
 import { Stack } from '/@/shared/components/stack/stack';
 
 /**
@@ -33,31 +34,42 @@ export const ForkListPage = ({
     countLoading?: boolean;
     filters?: ReactNode;
     title: string;
-}) => (
-    <AnimatedPage>
-        <Stack gap={0}>
-            {above && <div style={{ padding: '12px 24px 0' }}>{above}</div>}
-            <PageHeader>
-                <LibraryHeaderBar ignoreMaxWidth>
-                    <LibraryHeaderBar.Title>{title}</LibraryHeaderBar.Title>
-                    {(count !== undefined || countLoading) && (
-                        <LibraryHeaderBar.Badge isLoading={countLoading || count === null}>
-                            {count}
-                        </LibraryHeaderBar.Badge>
+}) => {
+    // ScrollArea is its own viewport; the persist hook reads the first child of the ref'd node
+    // (OverlayScrollbars' viewport), so the page uses NativeScrollArea (Task 1, option 2).
+    const scrollAreaRef = useRef<HTMLDivElement>(null);
+    useNativeScrollPersist({ enabled: true, scrollRef: scrollAreaRef });
+
+    return (
+        <AnimatedPage>
+            <Stack gap={0}>
+                {above && <div style={{ padding: '12px 24px 0' }}>{above}</div>}
+                <PageHeader>
+                    <LibraryHeaderBar ignoreMaxWidth>
+                        <LibraryHeaderBar.Title>{title}</LibraryHeaderBar.Title>
+                        {(count !== undefined || countLoading) && (
+                            <LibraryHeaderBar.Badge isLoading={countLoading || count === null}>
+                                {count}
+                            </LibraryHeaderBar.Badge>
+                        )}
+                    </LibraryHeaderBar>
+                    {actions && (
+                        <Group gap="sm" wrap="nowrap">
+                            {actions}
+                        </Group>
                     )}
-                </LibraryHeaderBar>
-                {actions && (
-                    <Group gap="sm" wrap="nowrap">
-                        {actions}
-                    </Group>
-                )}
-            </PageHeader>
-            {filters && <FilterBar>{filters}</FilterBar>}
-        </Stack>
-        <ScrollArea style={{ flex: 1, minHeight: 0 }}>
-            <Stack gap="md" p="md">
-                {children}
+                </PageHeader>
+                {filters && <FilterBar>{filters}</FilterBar>}
             </Stack>
-        </ScrollArea>
-    </AnimatedPage>
-);
+            <NativeScrollArea
+                noHeader
+                ref={scrollAreaRef}
+                style={{ flex: 1, height: 'auto', minHeight: 0 }}
+            >
+                <Stack gap="md" p="md">
+                    {children}
+                </Stack>
+            </NativeScrollArea>
+        </AnimatedPage>
+    );
+};

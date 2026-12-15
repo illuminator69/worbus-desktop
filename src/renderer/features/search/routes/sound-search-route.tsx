@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, useNavigate, useSearchParams } from 'react-router';
 
 import { api } from '/@/renderer/api';
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
+import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
+import { useNativeScrollPersist } from '/@/renderer/components/native-scroll-area/use-native-scroll-persist';
 import { fetchClapSearch } from '/@/renderer/features/player/auto-dj/audio-muse-source';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { markNextQueueSource } from '/@/renderer/features/player/utils/saved-queue-source';
@@ -44,6 +46,8 @@ const SoundSearchRoute = () => {
     const audioMuse = useAudioMuseSettings();
     const openMenu = useLibraryContextMenu();
     const [queuing, setQueuing] = useState(false);
+    const scrollAreaRef = useRef<HTMLDivElement>(null);
+    useNativeScrollPersist({ enabled: true, scrollRef: scrollAreaRef });
 
     const results = useQuery<Song[]>({
         enabled: query !== '',
@@ -71,96 +75,102 @@ const SoundSearchRoute = () => {
 
     return (
         <AnimatedPage>
-            <div
-                style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 12,
-                    padding: '12px 24px 48px',
-                }}
-            >
-                <Text fw={700} size="xl">
-                    {t('naviConnect.search.soundTitle')}
-                </Text>
-                <div style={{ alignItems: 'center', display: 'flex', gap: 12 }}>
-                    <Button
-                        onClick={() =>
-                            navigate({
-                                pathname: AppRoute.SEARCH_ALL,
-                                search: `?query=${encodeURIComponent(query)}`,
-                            })
-                        }
-                        size="compact-sm"
-                        variant="default"
-                    >
-                        {query}
-                    </Button>
-                    <Text isMuted size="sm">
-                        {t('naviConnect.search.soundPageSub')}
+            <NativeScrollArea noHeader ref={scrollAreaRef}>
+                <div
+                    style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 12,
+                        padding: '12px 24px 48px',
+                    }}
+                >
+                    <Text fw={700} size="xl">
+                        {t('naviConnect.search.soundTitle')}
                     </Text>
-                    <div style={{ flex: 1 }} />
-                    <Button
-                        disabled={songs.length === 0 || queuing}
-                        onClick={() => queue(Play.NOW)}
-                        variant="filled"
-                    >
-                        {t('naviConnect.search.soundPlay')}
-                    </Button>
-                    <Button
-                        disabled={songs.length === 0 || queuing}
-                        onClick={() => queue(Play.LAST)}
-                        variant="default"
-                    >
-                        {t('naviConnect.search.soundAddToQueue')}
-                    </Button>
-                </div>
-                {results.isLoading ? (
-                    Array.from({ length: 8 }, (_, i) => <Skeleton height={52} key={i} />)
-                ) : songs.length === 0 ? (
-                    <Text isMuted>{t('naviConnect.search.soundNone')}</Text>
-                ) : (
-                    songs.map((song) => (
-                        <div
-                            key={song.id}
+                    <div style={{ alignItems: 'center', display: 'flex', gap: 12 }}>
+                        <Button
                             onClick={() =>
-                                song.albumId &&
-                                navigate(
-                                    generatePath(AppRoute.LIBRARY_ALBUMS_DETAIL, {
-                                        albumId: song.albumId,
-                                    }),
-                                )
+                                navigate({
+                                    pathname: AppRoute.SEARCH_ALL,
+                                    search: `?query=${encodeURIComponent(query)}`,
+                                })
                             }
-                            onContextMenu={(e) => void openMenu(e, { id: song.id, kind: 'song' })}
-                            onDoubleClick={() => player.addToQueueByData([song], Play.NOW, song.id)}
-                            style={{
-                                alignItems: 'center',
-                                cursor: 'pointer',
-                                display: 'grid',
-                                gap: 12,
-                                gridTemplateColumns: '44px minmax(0,1fr)',
-                                height: 52,
-                            }}
+                            size="compact-sm"
+                            variant="default"
                         >
-                            <ItemImage
-                                height={44}
-                                id={song.imageId}
-                                itemType={LibraryItem.SONG}
-                                src={song.imageUrl}
-                                type="table"
-                                width={44}
-                            />
-                            <div style={{ minWidth: 0 }}>
-                                <Text overflow="hidden">{song.name}</Text>
-                                <Text isMuted overflow="hidden" size="sm">
-                                    {[song.artists.map((a) => a.name).join(', '), song.album]
-                                        .filter(Boolean)
-                                        .join(' · ')}
-                                </Text>
+                            {query}
+                        </Button>
+                        <Text isMuted size="sm">
+                            {t('naviConnect.search.soundPageSub')}
+                        </Text>
+                        <div style={{ flex: 1 }} />
+                        <Button
+                            disabled={songs.length === 0 || queuing}
+                            onClick={() => queue(Play.NOW)}
+                            variant="filled"
+                        >
+                            {t('naviConnect.search.soundPlay')}
+                        </Button>
+                        <Button
+                            disabled={songs.length === 0 || queuing}
+                            onClick={() => queue(Play.LAST)}
+                            variant="default"
+                        >
+                            {t('naviConnect.search.soundAddToQueue')}
+                        </Button>
+                    </div>
+                    {results.isLoading ? (
+                        Array.from({ length: 8 }, (_, i) => <Skeleton height={52} key={i} />)
+                    ) : songs.length === 0 ? (
+                        <Text isMuted>{t('naviConnect.search.soundNone')}</Text>
+                    ) : (
+                        songs.map((song) => (
+                            <div
+                                key={song.id}
+                                onClick={() =>
+                                    song.albumId &&
+                                    navigate(
+                                        generatePath(AppRoute.LIBRARY_ALBUMS_DETAIL, {
+                                            albumId: song.albumId,
+                                        }),
+                                    )
+                                }
+                                onContextMenu={(e) =>
+                                    void openMenu(e, { id: song.id, kind: 'song' })
+                                }
+                                onDoubleClick={() =>
+                                    player.addToQueueByData([song], Play.NOW, song.id)
+                                }
+                                style={{
+                                    alignItems: 'center',
+                                    cursor: 'pointer',
+                                    display: 'grid',
+                                    gap: 12,
+                                    gridTemplateColumns: '44px minmax(0,1fr)',
+                                    height: 52,
+                                }}
+                            >
+                                <ItemImage
+                                    height={44}
+                                    id={song.imageId}
+                                    itemType={LibraryItem.SONG}
+                                    src={song.imageUrl}
+                                    type="table"
+                                    width={44}
+                                />
+                                <div style={{ minWidth: 0 }}>
+                                    <Text overflow="hidden">{song.name}</Text>
+                                    <Text isMuted overflow="hidden" size="sm">
+                                        {[song.artists.map((a) => a.name).join(', '), song.album]
+                                            .filter(Boolean)
+                                            .join(' · ')}
+                                    </Text>
+                                </div>
                             </div>
-                        </div>
-                    ))
-                )}
-            </div>
+                        ))
+                    )}
+                </div>
+            </NativeScrollArea>
         </AnimatedPage>
     );
 };

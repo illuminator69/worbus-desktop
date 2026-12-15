@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createSearchParams, useNavigate, useSearchParams } from 'react-router';
 
 import styles from './search-page.module.css';
 
+import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
+import { useNativeScrollPersist } from '/@/renderer/components/native-scroll-area/use-native-scroll-persist';
 import { RecentSearches } from '/@/renderer/features/search/components/recent-searches';
 import { SearchGroups } from '/@/renderer/features/search/components/search-groups';
 import { searchRowPath } from '/@/renderer/features/search/components/search-row-path';
@@ -41,6 +43,9 @@ export const SearchPage = () => {
     const view = useAppStore((s) => s.searchView);
     const recents = useAppStore((s) => s.recentSearches);
     const { setRecentSearches, setSearchView } = useAppStoreActions();
+
+    const scrollAreaRef = useRef<HTMLDivElement>(null);
+    useNativeScrollPersist({ enabled: true, scrollRef: scrollAreaRef });
 
     const query = params.get('query') ?? '';
     const type = (TYPES as string[]).includes(params.get('type') ?? '')
@@ -115,97 +120,103 @@ export const SearchPage = () => {
 
     return (
         <AnimatedPage>
-            <div className={styles.page}>
-                {isMobile && (
-                    <TextInput
-                        leftSection={<Icon icon="search" />}
-                        onChange={(e) => setParam('query', e.currentTarget.value)}
-                        placeholder={t('naviConnect.search.placeholder')}
-                        value={query}
-                    />
-                )}
-                {query.trim() === '' ? (
-                    <RecentSearches
-                        onPick={(q) =>
-                            navigate(
-                                { search: createSearchParams({ query: q }).toString() },
-                                { replace: true },
-                            )
-                        }
-                    />
-                ) : (
-                    <>
-                        <div className={styles.controls}>
-                            <div className={styles.chips}>
-                                {TYPES.map((k) => (
-                                    <Button
-                                        key={k}
-                                        onClick={() => setParam('type', k)}
-                                        size="compact-sm"
-                                        variant={type === k ? 'filled' : 'default'}
-                                    >
-                                        {label(k)}
-                                    </Button>
-                                ))}
-                            </div>
-                            <div className={styles.grow} />
-                            <SegmentedControl
-                                data={SCOPES.map((k) => ({ label: label(k), value: k }))}
-                                onChange={(v) => setParam('scope', v)}
-                                value={scope}
-                            />
-                            <SegmentedControl
-                                data={[
-                                    { label: t('naviConnect.search.viewRows'), value: 'rows' },
-                                    { label: t('naviConnect.search.viewCards'), value: 'cards' },
-                                ]}
-                                onChange={(v) => setSearchView(v as 'cards' | 'rows')}
-                                value={view}
-                            />
-                        </div>
-                        {data.library.state === 'failed' && (
-                            <div className={styles.empty}>
-                                {t('naviConnect.search.couldntLoadLibrary')}
-                            </div>
-                        )}
-                        {phase === 'nothingAnywhere' ||
-                        (data.library.state !== 'failed' && pageHasNothingToDraw(phase, groups)) ? (
-                            <div className={styles.empty}>
-                                {t(
-                                    phase !== 'nothingAnywhere'
-                                        ? 'naviConnect.search.pageNothingHere'
-                                        : nothingWasAskedOutside(data.outside)
-                                          ? 'naviConnect.search.pageNothing'
-                                          : 'naviConnect.search.pageNothingInLibrary',
-                                    { query: query.trim() },
-                                )}
-                            </div>
-                        ) : (
-                            <>
-                                {type === 'all' && (
-                                    <SoundRow
-                                        onOpen={() =>
-                                            navigate({
-                                                pathname: AppRoute.SOUND_SEARCH,
-                                                search: createSearchParams({
-                                                    query: query.trim(),
-                                                }).toString(),
-                                            })
-                                        }
-                                        query={query}
-                                    />
-                                )}
-                                <SearchGroups
-                                    data={data}
-                                    groups={groups}
-                                    pathFor={pathFor}
-                                    view={view}
+            <NativeScrollArea noHeader ref={scrollAreaRef}>
+                <div className={styles.page}>
+                    {isMobile && (
+                        <TextInput
+                            leftSection={<Icon icon="search" />}
+                            onChange={(e) => setParam('query', e.currentTarget.value)}
+                            placeholder={t('naviConnect.search.placeholder')}
+                            value={query}
+                        />
+                    )}
+                    {query.trim() === '' ? (
+                        <RecentSearches
+                            onPick={(q) =>
+                                navigate(
+                                    { search: createSearchParams({ query: q }).toString() },
+                                    { replace: true },
+                                )
+                            }
+                        />
+                    ) : (
+                        <>
+                            <div className={styles.controls}>
+                                <div className={styles.chips}>
+                                    {TYPES.map((k) => (
+                                        <Button
+                                            key={k}
+                                            onClick={() => setParam('type', k)}
+                                            size="compact-sm"
+                                            variant={type === k ? 'filled' : 'default'}
+                                        >
+                                            {label(k)}
+                                        </Button>
+                                    ))}
+                                </div>
+                                <div className={styles.grow} />
+                                <SegmentedControl
+                                    data={SCOPES.map((k) => ({ label: label(k), value: k }))}
+                                    onChange={(v) => setParam('scope', v)}
+                                    value={scope}
                                 />
-                            </>
-                        )}
-                    </>
-                )}
-            </div>
+                                <SegmentedControl
+                                    data={[
+                                        { label: t('naviConnect.search.viewRows'), value: 'rows' },
+                                        {
+                                            label: t('naviConnect.search.viewCards'),
+                                            value: 'cards',
+                                        },
+                                    ]}
+                                    onChange={(v) => setSearchView(v as 'cards' | 'rows')}
+                                    value={view}
+                                />
+                            </div>
+                            {data.library.state === 'failed' && (
+                                <div className={styles.empty}>
+                                    {t('naviConnect.search.couldntLoadLibrary')}
+                                </div>
+                            )}
+                            {phase === 'nothingAnywhere' ||
+                            (data.library.state !== 'failed' &&
+                                pageHasNothingToDraw(phase, groups)) ? (
+                                <div className={styles.empty}>
+                                    {t(
+                                        phase !== 'nothingAnywhere'
+                                            ? 'naviConnect.search.pageNothingHere'
+                                            : nothingWasAskedOutside(data.outside)
+                                              ? 'naviConnect.search.pageNothing'
+                                              : 'naviConnect.search.pageNothingInLibrary',
+                                        { query: query.trim() },
+                                    )}
+                                </div>
+                            ) : (
+                                <>
+                                    {type === 'all' && (
+                                        <SoundRow
+                                            onOpen={() =>
+                                                navigate({
+                                                    pathname: AppRoute.SOUND_SEARCH,
+                                                    search: createSearchParams({
+                                                        query: query.trim(),
+                                                    }).toString(),
+                                                })
+                                            }
+                                            query={query}
+                                        />
+                                    )}
+                                    <SearchGroups
+                                        data={data}
+                                        groups={groups}
+                                        pathFor={pathFor}
+                                        view={view}
+                                    />
+                                </>
+                            )}
+                        </>
+                    )}
+                </div>
+            </NativeScrollArea>
         </AnimatedPage>
     );
 };
