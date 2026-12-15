@@ -39,38 +39,40 @@ export const TopBar = () => {
                     variant="subtle"
                 />
             </div>
-            <div className={styles.spacer} />
-            <ActionIcon
-                aria-label={t('naviConnect.search.home')}
-                className={styles.home}
-                data-selected={pathname === AppRoute.HOME}
-                icon="house"
-                iconProps={{ size: 'lg' }}
-                onClick={() => navigate(AppRoute.HOME)}
-                size="compact-md"
-                variant="subtle"
-            />
-            <SearchBox />
-            <div className={styles.spacer} />
-            <DropdownMenu position="bottom-end">
-                <DropdownMenu.Target>
-                    <ActionIcon
-                        aria-label={t('common.menu')}
-                        className={styles.iconButton}
-                        size="compact-md"
-                        variant="subtle"
-                    >
-                        <Icon
-                            animate={isScanning ? 'spin' : undefined}
-                            icon={isScanning ? 'spinner' : 'menu'}
-                            size="lg"
-                        />
-                    </ActionIcon>
-                </DropdownMenu.Target>
-                <DropdownMenu.Dropdown>
-                    <AppMenu />
-                </DropdownMenu.Dropdown>
-            </DropdownMenu>
+            <div className={styles.centre}>
+                <ActionIcon
+                    aria-label={t('naviConnect.search.home')}
+                    className={styles.home}
+                    data-selected={pathname === AppRoute.HOME}
+                    icon="house"
+                    iconProps={{ size: 'lg' }}
+                    onClick={() => navigate(AppRoute.HOME)}
+                    size="compact-md"
+                    variant="subtle"
+                />
+                <SearchBox />
+            </div>
+            <div className={styles.end}>
+                <DropdownMenu position="bottom-end">
+                    <DropdownMenu.Target>
+                        <ActionIcon
+                            aria-label={t('common.menu')}
+                            className={styles.iconButton}
+                            size="compact-md"
+                            variant="subtle"
+                        >
+                            <Icon
+                                animate={isScanning ? 'spin' : undefined}
+                                icon={isScanning ? 'spinner' : 'menu'}
+                                size="lg"
+                            />
+                        </ActionIcon>
+                    </DropdownMenu.Target>
+                    <DropdownMenu.Dropdown>
+                        <AppMenu />
+                    </DropdownMenu.Dropdown>
+                </DropdownMenu>
+            </div>
         </div>
     );
 };

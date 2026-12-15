@@ -25,7 +25,8 @@
     background: alpha(var(--theme-colors-foreground), 0.25);
 }
 
-.round {
+/* 28 px; two classes deep so the icon button's own `compact-md` size rule does not win. */
+.wrap .round {
     width: 28px;
     min-width: 28px;
     height: 28px;
@@ -33,9 +34,15 @@
     border-radius: 50%;
 }
 
-.round[data-selected='true'] {
+/* The same selected look as Home (top-bar.module.css `.home`, pinned by top-bar.harness.ts). */
+.wrap .round[data-selected='true'] {
+    color: var(--theme-colors-primary-contrast);
     background: var(--theme-colors-primary-filled);
-    color: var(--theme-colors-primary-contrast, #fff);
+}
+
+.wrap .round[data-selected='true']:is(:hover, :active, :focus-visible) {
+    color: var(--theme-colors-primary-contrast) !important;
+    background: color-mix(in srgb, var(--theme-colors-primary-filled) 88%, white) !important;
 }
 
 .hint {

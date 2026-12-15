@@ -1,6 +1,9 @@
 .top-bar {
-    display: flex;
+    display: grid;
     grid-area: top-bar;
+
+    /* Equal side columns: Home and the field are centred on the window as one group. */
+    grid-template-columns: 1fr auto 1fr;
     gap: 8px;
     align-items: center;
     min-width: 0;
@@ -25,6 +28,19 @@
     display: flex;
     flex-shrink: 0;
     gap: 6px;
+    justify-self: start;
+}
+
+.centre {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+}
+
+.end {
+    display: flex;
+    justify-self: end;
 }
 
 .icon-button {
@@ -35,7 +51,11 @@
     border-radius: 8px;
 }
 
-.home {
+/*
+ * Home is 40 px. The shared icon button's own size rule (`.root[data-size='compact-md']`) is two
+ * classes deep and would otherwise win over a lone `.home`, so this one is as deep.
+ */
+.top-bar .home {
     flex-shrink: 0;
     width: 40px;
     min-width: 40px;
@@ -44,10 +64,17 @@
     border-radius: 50%;
 }
 
-.home[data-selected='true'] {
-    background: alpha(var(--theme-colors-foreground), 0.14);
+/*
+ * One selected look for Home and Browse (the same declarations as `.round` in search-box.module.css,
+ * pinned by top-bar.harness.ts): the accent fill with its contrast icon, held under hover, press and
+ * focus (the icon button's subtle variant would otherwise repaint both). The sizes differ, the look does not.
+ */
+.top-bar .home[data-selected='true'] {
+    color: var(--theme-colors-primary-contrast);
+    background: var(--theme-colors-primary-filled);
 }
 
-.spacer {
-    flex: 1;
+.top-bar .home[data-selected='true']:is(:hover, :active, :focus-visible) {
+    color: var(--theme-colors-primary-contrast) !important;
+    background: color-mix(in srgb, var(--theme-colors-primary-filled) 88%, white) !important;
 }

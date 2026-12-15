@@ -57,6 +57,11 @@ export const SearchBox = () => {
     const value = onPage ? (params.get('query') ?? '') : text;
     const trimmed = value.trim();
 
+    // R6: text typed in the field is the panel's. Leaving for anything but the search page drops it.
+    useEffect(() => {
+        if (!onPage) setText('');
+    }, [onPage, pathname]);
+
     const [open, setOpen] = useState(false);
     const [focused, setFocused] = useState(false);
     const [highlighted, setHighlighted] = useState<null | string>(null);
@@ -149,6 +154,7 @@ export const SearchBox = () => {
             setOpen(false);
             setRecentSearches(pushRecent(recents, trimmed));
             if (path) navigate(path);
+            setText('');
         },
         [navigate, pathFor, recents, setRecentSearches, trimmed],
     );
