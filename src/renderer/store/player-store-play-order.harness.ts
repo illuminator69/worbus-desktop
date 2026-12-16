@@ -334,3 +334,25 @@ test('a drop above the first row goes right before its queue successor in play o
     assert.deepEqual(playIds(), ['s2', 't0', 't1', 's0', 's3', 's1']);
     assert.equal(playing(), 's3');
 });
+
+// B-391 review M-1: the real store's setQueue (and clearQueue) forget a pending move note, so a
+// stale cause cannot bind to the new queue's index.
+test('a queue replace drops a pending move note', async () => {
+    const { moveCauseTracker } = (await import(
+        '/@/renderer/features/hub/move-cause' as string
+    )) as {
+        moveCauseTracker: {
+            causeFor(i: number): string | undefined;
+            moved(i: number): void;
+        } & { note(c: string): void };
+    };
+    store().clearQueue();
+    moveCauseTracker.note('user'); // a Next at the end of a queue moved nothing
+    store().setQueue(songs(3), 0, 0, false);
+    moveCauseTracker.moved(0); // what use-hub's index subscription does
+    assert.equal(moveCauseTracker.causeFor(0), undefined);
+    moveCauseTracker.note('user');
+    store().clearQueue();
+    moveCauseTracker.moved(5);
+    assert.equal(moveCauseTracker.causeFor(5), undefined);
+});

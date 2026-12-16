@@ -15,6 +15,8 @@ export type MoveCause = 'end' | 'error' | 'user';
 export interface MoveCauseTracker {
     /** The cause for a report at `index`, or undefined when unknown, ordered, or another index. */
     causeFor(index: number): MoveCause | undefined;
+    /** The queue was replaced or cleared: a pending note explained a move in the old queue. An order stays. */
+    drop(): void;
     /** Called when the playing index changes: binds what was noted to it and forgets the note. */
     moved(index: number): void;
     /**
@@ -42,6 +44,9 @@ export const createMoveCauseTracker = (now: () => number = Date.now): MoveCauseT
 
     return {
         causeFor: (index) => (bound && bound.index === index ? bound.cause : undefined),
+        drop: () => {
+            noted = undefined;
+        },
         moved: (index) => {
             const ordered = isOrdered();
             const fresh = noted && now() - noted.at <= NOTE_TTL_MS ? noted.cause : undefined;

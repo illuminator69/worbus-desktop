@@ -665,6 +665,7 @@ export const usePlayerStoreBase = createWithEqualityFn<PlayerState>()(
                     }
                 },
                 clearQueue: () => {
+                    moveCauseTracker.drop(); // B-391: a pending note explained the old queue
                     set((state) => {
                         state.player.index = -1;
                         state.queue.default = [];
@@ -1508,6 +1509,7 @@ export const usePlayerStoreBase = createWithEqualityFn<PlayerState>()(
                     });
                 },
                 setQueue: (items, index, position, play, adopt) => {
+                    moveCauseTracker.drop(); // B-391: a pending note explained the old queue
                     const newItems = items.map(toQueueSong);
                     const newUniqueIds = newItems.map((item) => item._uniqueId);
 

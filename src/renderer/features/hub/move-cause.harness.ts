@@ -113,3 +113,24 @@ test('ended: true is the whole queue finishing and carries no cause', () => {
     assert.equal('moveCause' in frame, false);
     assert.equal(frame.ended, true);
 });
+
+// Review M-1: a queue replace inside a note's 3 s window must not bind the stale cause.
+test('a replaced queue drops a pending note, so the new queue starts with no cause', () => {
+    const t = createMoveCauseTracker();
+    t.note('user'); // Next at the end of the queue moved nothing
+    t.drop(); // setQueue replaced the queue
+    t.moved(0);
+    assert.equal(t.causeFor(0), undefined);
+    t.note('user');
+    t.moved(1);
+    assert.equal(t.causeFor(1), 'user');
+});
+
+test('dropping a note leaves an order the hub gave in place', () => {
+    const t = createMoveCauseTracker();
+    t.ordered();
+    t.drop();
+    t.note('user');
+    t.moved(2);
+    assert.equal(t.causeFor(2), undefined);
+});
