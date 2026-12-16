@@ -139,6 +139,47 @@ export const LISTENING_TABS: { id: ListeningTab; label: string }[] = [
 
 export const DEFAULT_TAB: ListeningTab = 'overview';
 
+/**
+ * B-465: the page's tab and period live in the URL's search params (`tab`, `period`), not in
+ * component state. Crossing the 768 px breakpoint swaps the whole layout tree (ResponsiveLayout), which
+ * remounts the route; a choice held in `useState` came back as Overview and 30 days. A default is
+ * not written, so the plain page stays `/listening`. An unknown value reads as the default.
+ */
+export interface ListeningChoice {
+    period: LbBotListeningPeriod;
+    tab: ListeningTab;
+}
+
+const ROLLING_PERIODS = new Set<string>(['7d', '30d', '90d', '365d', 'all']);
+
+export const readListeningChoice = (params: {
+    get(name: string): null | string;
+}): ListeningChoice => {
+    const tab = params.get('tab');
+    const period = params.get('period');
+    return {
+        period:
+            period && (ROLLING_PERIODS.has(period) || isYearPeriod(period))
+                ? (period as LbBotListeningPeriod)
+                : DEFAULT_PERIOD,
+        tab: LISTENING_TABS.find((item) => item.id === tab)?.id ?? DEFAULT_TAB,
+    };
+};
+
+/** `current` with the choice written in (other params kept); defaults are removed, not written. */
+export const writeListeningChoice = (
+    current: URLSearchParams,
+    change: Partial<ListeningChoice>,
+): URLSearchParams => {
+    const next = new URLSearchParams(current);
+    const choice = { ...readListeningChoice(current), ...change };
+    if (choice.tab === DEFAULT_TAB) next.delete('tab');
+    else next.set('tab', choice.tab);
+    if (choice.period === DEFAULT_PERIOD) next.delete('period');
+    else next.set('period', choice.period);
+    return next;
+};
+
 /** L2: the period picker is drawn where the period changes what is shown - not on History. */
 export const showsPeriodPicker = (tab: ListeningTab): boolean => tab !== 'history';
 

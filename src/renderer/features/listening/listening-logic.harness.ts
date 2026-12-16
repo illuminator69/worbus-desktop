@@ -33,6 +33,7 @@ import {
     periodPhrase,
     playsLabel,
     rangeText,
+    readListeningChoice,
     readState,
     recentRowView,
     showsPeriodPicker,
@@ -40,6 +41,7 @@ import {
     statusView,
     trackCardView,
     unownedAlbumRelease,
+    writeListeningChoice,
     yearHeatmapCaption,
     yearHeatmapGrid,
     yearStreakRange,
@@ -788,4 +790,35 @@ test('item 7 historyMenuTarget: the song when matched, else the album, else the 
         id: 'ar1',
         kind: 'artist',
     });
+});
+
+// B-465: the choice survives the layout swap because it is in the URL, not in component state.
+test('the tab and period round-trip through the search params', () => {
+    const params = writeListeningChoice(new URLSearchParams(), { period: '2026', tab: 'history' });
+    assert.equal(params.toString(), 'tab=history&period=2026');
+    assert.deepEqual(readListeningChoice(params), { period: '2026', tab: 'history' });
+    // the remount reads it back from the same URL
+    assert.deepEqual(readListeningChoice(new URLSearchParams(params.toString())), {
+        period: '2026',
+        tab: 'history',
+    });
+});
+
+test('a default is not written, other params are kept, and a bad value reads as the default', () => {
+    const start = new URLSearchParams('x=1&tab=activity&period=90d');
+    const back = writeListeningChoice(start, { period: '30d', tab: 'overview' });
+    assert.equal(back.toString(), 'x=1');
+    assert.deepEqual(readListeningChoice(new URLSearchParams('tab=nope&period=12')), {
+        period: '30d',
+        tab: 'overview',
+    });
+    assert.deepEqual(readListeningChoice(new URLSearchParams()), {
+        period: '30d',
+        tab: 'overview',
+    });
+    // changing one keeps the other
+    assert.equal(
+        writeListeningChoice(new URLSearchParams('tab=activity'), { period: 'all' }).toString(),
+        'tab=activity&period=all',
+    );
 });

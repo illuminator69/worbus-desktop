@@ -95,3 +95,39 @@ export const withServerState = <R extends LedgerRow>(
         };
     });
 };
+
+/**
+ * B-465: Activity's chip and the wishlist's declined fold live in the URL's search params
+ * (`show`, `declined`), so a remount (the layout swaps at the narrow breakpoint) reads them back
+ * instead of resetting to All. Still not persisted across a restart (see the page's note): a
+ * fresh visit to the page has no params. A default is not written; an unknown value is the default.
+ */
+export type DownloadsSection = 'wishlist' | LedgerFilter;
+
+const SECTIONS: readonly DownloadsSection[] = [...FILTER_ORDER, 'wishlist'];
+
+export const readSection = (
+    params: { get(name: string): null | string },
+    fallback: DownloadsSection = 'all',
+): DownloadsSection => SECTIONS.find((id) => id === params.get('show')) ?? fallback;
+
+export const writeSection = (
+    current: URLSearchParams,
+    section: DownloadsSection,
+    fallback: DownloadsSection = 'all',
+): URLSearchParams => {
+    const next = new URLSearchParams(current);
+    if (section === fallback) next.delete('show');
+    else next.set('show', section);
+    return next;
+};
+
+export const readDeclinedOpen = (params: { get(name: string): null | string }): boolean =>
+    params.get('declined') === '1';
+
+export const writeDeclinedOpen = (current: URLSearchParams, open: boolean): URLSearchParams => {
+    const next = new URLSearchParams(current);
+    if (open) next.set('declined', '1');
+    else next.delete('declined');
+    return next;
+};

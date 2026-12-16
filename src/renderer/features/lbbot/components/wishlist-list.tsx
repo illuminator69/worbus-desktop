@@ -1,7 +1,7 @@
 import { closeAllModals, openModal } from '@mantine/modals';
 import { ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 
 import styles from '../routes/lbbot-downloads-route.module.css';
 
@@ -29,6 +29,10 @@ import {
     useWishlistActions,
     useWishlistWho,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import {
+    readDeclinedOpen,
+    writeDeclinedOpen,
+} from '/@/renderer/features/lbbot/utils/activity-filters';
 import { externalAlbumPathFor } from '/@/renderer/features/lbbot/utils/external-paths';
 import { followWishlistLine } from '/@/renderer/features/lbbot/utils/follows';
 import { Fold } from '/@/renderer/features/motion/fold';
@@ -88,7 +92,16 @@ export const WishlistList = () => {
     const { decide, remove } = useWishlistActions();
     const [busy, setBusy] = useState('');
     const [gone, setGone] = useState<Record<string, WishlistGone>>({});
-    const [showDeclined, setShowDeclined] = useState(false);
+    // B-465: in the URL, so a remount at the narrow breakpoint keeps the fold as it was.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const showDeclined = readDeclinedOpen(searchParams);
+    const setShowDeclined = (update: (open: boolean) => boolean) =>
+        setSearchParams(
+            (current) => writeDeclinedOpen(current, update(readDeclinedOpen(current))),
+            {
+                replace: true,
+            },
+        );
     // Placed once per read (adjusting state while rendering): a new read places only new rows.
     const [placed, setPlaced] = useState<null | WishlistPlacement>(null);
     const [placedFor, setPlacedFor] = useState<LbBotWishlist | undefined>(undefined);

@@ -4,7 +4,14 @@ import test from 'node:test';
 import type { LbBotActivityRequest } from '../../../../shared/utils/lbbot-activity.ts';
 import type { LedgerRow } from '../stores/active-fills.store.ts';
 
-import { LEDGER_MATCHES, withServerState } from './activity-filters.ts';
+import {
+    LEDGER_MATCHES,
+    readDeclinedOpen,
+    readSection,
+    withServerState,
+    writeDeclinedOpen,
+    writeSection,
+} from './activity-filters.ts';
 
 /**
  * B-439: Activity's chips read lb-bot's list for a request both know.
@@ -93,4 +100,24 @@ test('lb-bot failed: the failure and its words are lb-bot', () => {
     assert.equal(rows[0].settled, true);
     assert.equal(rows[0].failureKind, 'no_source');
     assert.equal(rows[0].reason, 'Nobody shares it');
+});
+
+// B-465: the chip and the declined fold survive a remount because they are in the URL.
+test('a chosen chip is read back after a remount, All is not written, and a bad value is All', () => {
+    const params = writeSection(new URLSearchParams('x=1'), 'failed');
+    assert.equal(params.toString(), 'x=1&show=failed');
+    assert.equal(readSection(new URLSearchParams(params.toString())), 'failed');
+    assert.equal(writeSection(params, 'all').toString(), 'x=1');
+    assert.equal(readSection(new URLSearchParams('show=nope')), 'all');
+    assert.equal(readSection(new URLSearchParams('show=wishlist')), 'wishlist');
+    // a page opened on another section as its start keeps that as its default
+    assert.equal(readSection(new URLSearchParams(), 'needsYou'), 'needsYou');
+    assert.equal(writeSection(new URLSearchParams(), 'needsYou', 'needsYou').toString(), '');
+});
+
+test('the wishlist declined fold is read back after a remount', () => {
+    const open = writeDeclinedOpen(new URLSearchParams(), true);
+    assert.equal(readDeclinedOpen(new URLSearchParams(open.toString())), true);
+    assert.equal(writeDeclinedOpen(open, false).toString(), '');
+    assert.equal(readDeclinedOpen(new URLSearchParams()), false);
 });
