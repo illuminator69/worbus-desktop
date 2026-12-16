@@ -45,6 +45,11 @@
     <category>Music</category>
   </categories>
   <releases>
+    <release date="2026-12-16" type="stable" version="0.9.0">
+      <description>
+        <p>Search answers as you type and opens a full page with filters, Browse gathers genres, charts, picks and new releases, artist photos fill in everywhere, and you can follow an artist.</p>
+      </description>
+    </release>
     <release date="2026-11-15" type="stable" version="0.8.0">
       <description>
         <p>Playback follows the session on every device, chips and tiles react on hover, the keyboard reaches every control, and pages open faster.</p>
