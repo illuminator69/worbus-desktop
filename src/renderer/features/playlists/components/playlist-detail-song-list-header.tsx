@@ -72,6 +72,7 @@ function ImageUploadOverlay({
             >
                 {(props) => (
                     <ActionIcon
+                        aria-label={t('action.uploadImage')}
                         icon="uploadImage"
                         iconProps={{ size: 'lg' }}
                         radius="xl"

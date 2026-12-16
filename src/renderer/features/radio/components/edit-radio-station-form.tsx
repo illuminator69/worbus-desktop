@@ -238,6 +238,7 @@ function RadioStationCoverField({
                     const { ...triggerRest } = props;
                     return (
                         <ActionIcon
+                            aria-label={t('action.uploadImage')}
                             icon="uploadImage"
                             iconProps={{ size: 'lg' }}
                             radius="xl"

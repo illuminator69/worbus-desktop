@@ -118,3 +118,17 @@ test('buttons_whose_tooltip_is_not_text_name_themselves', () => {
     const play = read('features/shared/components/play-button.tsx');
     assert.match(play, /aria-label=\{t\('player\.play'\)\}/);
 });
+
+test('a_button_that_spreads_file_button_props_names_itself', () => {
+    // The scan above lets `{...props}` pass as "a caller names it"; FileButton's props carry no name
+    // (found in the 2026-12-16 walk: the artist header's upload button read as "button").
+    for (const rel of readdirSync(ROOT, { recursive: true }) as string[]) {
+        if (!rel.endsWith('.tsx')) continue;
+        const src = read(rel);
+        for (const m of src.matchAll(/<FileButton\b/g)) {
+            const end = src.indexOf('</FileButton>', m.index);
+            const body = src.slice(m.index, end);
+            assert.match(body, /aria-label=/, `${rel}: a FileButton's button has no name`);
+        }
+    }
+});
