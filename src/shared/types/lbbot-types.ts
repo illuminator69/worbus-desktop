@@ -533,10 +533,12 @@ export interface LbBotEdition {
  * `no_source` nobody was sharing it · `format_rejected` peers had it, the format
  * policy turned them all away · `transfer_failed` the transfer itself ·
  * `placement_failed` downloaded but not filed · `mb_unavailable` MusicBrainz
- * would not answer, so the files could not be tagged.
+ * would not answer, so the files could not be tagged · `filed_elsewhere` the folder was filed as
+ * another album (B-574).
  */
 export type LbBotFailureKind =
     | ''
+    | 'filed_elsewhere'
     | 'format_rejected'
     | 'mb_unavailable'
     | 'no_source'

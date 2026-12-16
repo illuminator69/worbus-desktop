@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { describeFill, FAILURE_HEADLINE } from './fill-vocabulary.ts';
+
+/**
+ * The shared fill vocabulary (PROTOCOL §15.2):
+ *     node --test src/renderer/features/lbbot/fill-vocabulary.harness.ts
+ */
+
+const row = (over: Record<string, unknown>) =>
+    ({
+        album: 'A',
+        allFiles: false,
+        artist: 'B',
+        attempts: 1,
+        bytesDone: 0,
+        bytesTotal: 0,
+        cancellable: false,
+        done: 0,
+        failed: 0,
+        failureKind: '',
+        groupId: '',
+        isGap: false,
+        key: 'rg',
+        lastCheckedAt: 0,
+        lastError: '',
+        lastErrorTicks: 0,
+        lastSourcePeer: '',
+        leftOut: 0,
+        mp3WouldHelp: false,
+        otherSourceExcludes: [],
+        outcome: 'running',
+        percent: 0,
+        reason: '',
+        releaseMbid: '',
+        retryable: true,
+        retryAt: 0,
+        rgid: 'rg',
+        settled: false,
+        sortAt: 0,
+        speedBps: 0,
+        stalledPlacement: false,
+        state: 'searching',
+        total: 0,
+        verifyGaveUp: false,
+        ...over,
+    }) as Parameters<typeof describeFill>[0];
+
+test('B-574: a fill filed as another album says so, with lb-bot sentence as the detail', () => {
+    const reason = 'The folder was filed as "Other Album".';
+    const view = describeFill(
+        row({
+            failureKind: 'filed_elsewhere',
+            outcome: 'failed',
+            reason,
+            settled: true,
+            state: 'failed',
+        }),
+    );
+    assert.equal(view.headline, 'Filed as a different album');
+    assert.equal(FAILURE_HEADLINE.filed_elsewhere, 'Filed as a different album');
+    assert.deepEqual(view.sublines, [reason]);
+});
+
+test('B-574: a kind the app has never heard of draws the generic failure line', () => {
+    const view = describeFill(
+        row({
+            failureKind: 'something_new',
+            outcome: 'failed',
+            reason: 'why',
+            settled: true,
+            state: 'failed',
+        }),
+    );
+    assert.equal(view.headline, "Couldn't get this one");
+    assert.deepEqual(view.sublines, ['why']);
+});
