@@ -629,10 +629,10 @@ test('the_remove_confirm_words_exist', () => {
     const en = JSON.parse(readFileSync('src/i18n/locales/en.json', 'utf8'));
     assert.equal(
         en.naviConnect.asks.removeConfirm_one,
-        'Remove {{title}}? {{count}} person asked for it.',
+        "Remove {{title}}? This also removes {{count}} other person's ask.",
     );
     assert.equal(
         en.naviConnect.asks.removeConfirm_other,
-        'Remove {{title}}? {{count}} people asked for it.',
+        "Remove {{title}}? This also removes {{count}} other people's asks.",
     );
 });
