@@ -4,6 +4,7 @@ import test from 'node:test';
 import type { LbBotActivityRequest } from '../../../../shared/utils/lbbot-activity.ts';
 import type { LedgerRow } from '../stores/active-fills.store.ts';
 
+import { describeFill } from '../fill-vocabulary.ts';
 import {
     LEDGER_MATCHES,
     readDeclinedOpen,
@@ -120,4 +121,34 @@ test('the wishlist declined fold is read back after a remount', () => {
     assert.equal(readDeclinedOpen(new URLSearchParams(open.toString())), true);
     assert.equal(writeDeclinedOpen(open, false).toString(), '');
     assert.equal(readDeclinedOpen(new URLSearchParams()), false);
+});
+
+// B-439 review C-1: a live row of this device keeps its Cancel button and its own state when lb-bot
+// lists the same request as live too (lb-bot's updatedAt is later than the row's start time).
+test("a running row joined with a live lb-bot row keeps Cancel and this device's state", () => {
+    const mine = ledgerRow({
+        cancellable: true,
+        outcome: 'running',
+        retryable: false,
+        settled: false,
+        sortAt: T0 * 1000,
+        state: 'placing',
+    });
+    const [row] = withServerState([mine], [request({ state: 'downloading', updatedAt: T0 + 30 })]);
+    assert.equal(row.cancellable, true);
+    assert.equal(row.state, 'placing');
+    assert.deepEqual(row, mine);
+    assert.ok(describeFill(row as never).buttons.includes('cancel' as never));
+});
+
+test("a running row that lb-bot has settled (verified) takes lb-bot's state", () => {
+    const mine = ledgerRow({
+        cancellable: true,
+        outcome: 'running',
+        settled: false,
+        state: 'downloading',
+    });
+    const [row] = withServerState([mine], [request({ state: 'verified', updatedAt: T0 + 30 })]);
+    assert.equal(row.outcome, 'done');
+    assert.equal(row.settled, true);
 });

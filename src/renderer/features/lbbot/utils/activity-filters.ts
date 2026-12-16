@@ -44,7 +44,8 @@ const LIVE = new Set(['downloading', 'placed', 'placing', 'queued', 'searching']
 
 /**
  * B-439: the ledger the chips filter. For a request both this device and lb-bot know (joined by
- * release, group or release group), lb-bot's state wins when its row is the NEWER state of it, as
+ * release, group or release group), lb-bot's state wins when its row is the NEWER state of it (and, for a row
+ * this device still runs, only when lb-bot has settled it: the Cancel button stays), as
  * in Need you (`need-you.ts`): a request lb-bot lists as verified is not "Didn't land" because this
  * device still holds an old failure. This device's row keeps its key and buttons and takes lb-bot's
  * state, words and failure. Rows lb-bot does not list, and every row while its list is unread
@@ -70,6 +71,10 @@ export const withServerState = <R extends LedgerRow>(
         }
         if (!theirs || theirs.updatedAt * 1000 <= row.sortAt) return row;
         const live = LIVE.has(theirs.state);
+        // Review C-1: a row this device is still running keeps its own state and its Cancel button
+        // against a live lb-bot row (lb-bot's `updatedAt` is later than the row's start time almost
+        // always); lb-bot replaces it only once lb-bot has settled the request.
+        if (!row.settled && live) return row;
         const outcome =
             theirs.state === 'verified'
                 ? 'done'
