@@ -88,9 +88,12 @@ export const addSequentially = async <T>(
  */
 export const getArtistSlot = (args: {
     available: boolean;
+    /** B-504: the answers (wishlist, discography) are still on their way. Only then is the place kept. */
+    loading?: boolean;
     offered: number;
     supported: boolean;
 }): 'absent' | 'reserved' | 'shown' => {
     if (!args.available || !args.supported) return 'absent';
-    return args.offered > 0 ? 'shown' : 'reserved';
+    if (args.offered > 0) return 'shown';
+    return args.loading === false ? 'absent' : 'reserved';
 };

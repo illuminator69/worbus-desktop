@@ -170,11 +170,17 @@ const GetArtistModal = ({ artistName, items, modalId }: GetArtistModalProps) => 
  * `reserved` (its place kept, unseen) until the wishlist and the discography offer something, and
  * `shown` then (Ruling 11: a late answer moves nothing).
  */
-export const useGetArtist = (artistName: string, items: DiscographyItem[]) => {
+export const useGetArtist = (
+    artistName: string,
+    items: DiscographyItem[],
+    // B-504: the discography is still being read (so a late answer fills the kept place).
+    discographyLoading = true,
+) => {
     const { t } = useTranslation();
     const available = useLbBotAvailable();
     const supported = useHubSupports('GET /lb/wishlist');
-    const wishlist = useLbBotWishlist().data;
+    const wishlistQuery = useLbBotWishlist();
+    const wishlist = wishlistQuery.data;
     const offered = useMemo(() => {
         if (!wishlist) return [];
         return getArtistSelection(
@@ -183,7 +189,12 @@ export const useGetArtist = (artistName: string, items: DiscographyItem[]) => {
             new Set(wishlist.entries.map((e) => e.rgid)),
         ).items;
     }, [items, wishlist]);
-    const slot = getArtistSlot({ available, offered: offered.length, supported });
+    const slot = getArtistSlot({
+        available,
+        loading: discographyLoading || wishlistQuery.isLoading,
+        offered: offered.length,
+        supported,
+    });
     const open = () => {
         const modalId = `get-artist-${artistName}`;
         // B-502: the control that opened the dialog gets focus back when it closes.
@@ -211,12 +222,14 @@ export const useGetArtist = (artistName: string, items: DiscographyItem[]) => {
 export const GetArtistButton = ({
     artistName,
     items,
+    loading,
 }: {
     artistName: string;
     items: DiscographyItem[];
+    loading?: boolean;
 }) => {
     const { t } = useTranslation();
-    const { open, slot } = useGetArtist(artistName, items);
+    const { open, slot } = useGetArtist(artistName, items, loading);
     if (slot === 'absent') return null;
     const reserved = slot === 'reserved';
     return (

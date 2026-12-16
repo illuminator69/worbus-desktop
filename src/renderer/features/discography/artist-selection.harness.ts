@@ -161,4 +161,17 @@ test('the_get_button_slot', () => {
     // Before the answers (and when they offer nothing): the place is kept, unseen.
     assert.equal(getArtistSlot({ available: true, offered: 0, supported: true }), 'reserved');
     assert.equal(getArtistSlot({ available: true, offered: 2, supported: true }), 'shown');
+    // B-504: answers in and nothing to get (a fully owned artist): no hidden 36 px slot for good.
+    assert.equal(
+        getArtistSlot({ available: true, loading: false, offered: 0, supported: true }),
+        'absent',
+    );
+    assert.equal(
+        getArtistSlot({ available: true, loading: true, offered: 0, supported: true }),
+        'reserved',
+    );
+    assert.equal(
+        getArtistSlot({ available: true, loading: false, offered: 2, supported: true }),
+        'shown',
+    );
 });

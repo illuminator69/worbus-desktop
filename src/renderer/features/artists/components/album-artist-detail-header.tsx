@@ -123,7 +123,7 @@ export const AlbumArtistDetailHeader = forwardRef<HTMLDivElement, AlbumArtistDet
         // Play and Shuffle play every owned album, newest first (the default discography view's
         // order); the discography page plays its own filtered view.
         const mbzId = useEffectiveArtistMbid(routeId, detailQuery.data?.mbz);
-        const { items, known } = useDiscographyItems({
+        const { discography, items, known } = useDiscographyItems({
             artistMbid: mbzId,
             ndId: routeId,
             owned: albumsQuery.data?.items ?? null,
@@ -163,7 +163,7 @@ export const AlbumArtistDetailHeader = forwardRef<HTMLDivElement, AlbumArtistDet
         const { addToQueueByData } = usePlayer();
         const artistName = detailQuery.data?.name;
         // Discovery stage 2: several of the artist's missing albums onto the wishlist at once.
-        const getArtist = useGetArtist(artistName || '', items);
+        const getArtist = useGetArtist(artistName || '', items, discography.isLoading);
         // Follow an artist (I-007): by the effective MBID (an override wins); its place is kept while
         // the follows read is out, so the row never moves.
         const followAction = useFollowHeroAction({
