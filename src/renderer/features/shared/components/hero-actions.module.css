@@ -9,6 +9,7 @@
  */
 .row {
     display: flex;
+    interpolate-size: allow-keywords;
     flex-wrap: nowrap;
     gap: 10px;
     align-items: center;
@@ -81,6 +82,24 @@
         &[data-variant='accent-outline'] {
             transition: background-color 0.2s ease-in-out;
         }
+    }
+}
+
+/* B-504: a reserved place leaving collapses (width, padding, the row's gap) on the fold's clock. */
+.row[data-mode] .button[data-leaving='true'] {
+    width: 0;
+    min-width: 0;
+    padding: 0;
+    margin-right: -10px;
+    overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .row[data-mode] .button[data-leaving='true'][data-variant] {
+        transition:
+            width var(--fold-ms) var(--fold-ease),
+            padding var(--fold-ms) var(--fold-ease),
+            margin-right var(--fold-ms) var(--fold-ease);
     }
 }
 

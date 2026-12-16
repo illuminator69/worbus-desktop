@@ -40,6 +40,11 @@ export interface HeroAction {
     key: string;
     label: string;
     /**
+     * A reserved place on its way out (B-504): the width, padding and gap collapse over the fold's
+     * time so the buttons after it slide left instead of jumping.
+     */
+    leaving?: boolean;
+    /**
      * A menu the button opens instead of `onClick` (Follow an artist: "Following" opens the types,
      * the switch and Unfollow). Set (null while there is no menu to open, when the click is
      * `onClick`), the button always sits under the one menu wrapper, so changing between the two
@@ -256,6 +261,7 @@ export const HeroActions = ({
                                 aria-hidden={action.reserved || undefined}
                                 aria-label={folded ? action.label : undefined}
                                 className={clsx(chipStyles.chip, styles.button)}
+                                data-leaving={action.leaving ? 'true' : undefined}
                                 data-reserved={action.reserved ? 'true' : undefined}
                                 data-variant={action.variant}
                                 disabled={action.busy || action.reserved}

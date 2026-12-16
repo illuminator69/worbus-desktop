@@ -8,6 +8,7 @@ import {
     GET_ARTIST_MAX,
     getArtistSelection,
     getArtistSlot,
+    slotLeaving,
     toggleChoice,
 } from '/@/renderer/features/discography/artist-selection';
 import { type DiscographyItem } from '/@/renderer/features/discography/discography-model';
@@ -18,6 +19,7 @@ import {
     useLbBotWishlist,
     useWishlistActions,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { GROW_MS } from '/@/renderer/features/motion/grow';
 import { Button } from '/@/shared/components/button/button';
 import { Checkbox } from '/@/shared/components/checkbox/checkbox';
 import { Group } from '/@/shared/components/group/group';
@@ -203,6 +205,25 @@ export const useGetArtist = (
         offered: offered.length,
         supported,
     });
+    // B-504: reserved -> absent collapses over the fold's time (the follow button slides left).
+    const [prevSlot, setPrevSlot] = useState(slot);
+    const [leaving, setLeaving] = useState(false);
+    if (slot !== prevSlot) {
+        setPrevSlot(slot);
+        setLeaving(
+            slotLeaving(
+                leaving,
+                prevSlot,
+                slot,
+                window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+            ),
+        );
+    }
+    useEffect(() => {
+        if (!leaving) return undefined;
+        const id = window.setTimeout(() => setLeaving(false), GROW_MS + 60);
+        return () => window.clearTimeout(id);
+    }, [leaving]);
     const open = () => {
         const modalId = `get-artist-${artistName}`;
         // B-502: the control that opened the dialog gets focus back when it closes.
@@ -224,7 +245,7 @@ export const useGetArtist = (
             },
         });
     };
-    return { open, slot };
+    return { leaving: leaving && slot === 'absent', open, slot };
 };
 
 export const GetArtistButton = ({

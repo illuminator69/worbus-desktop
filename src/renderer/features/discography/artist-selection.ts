@@ -97,3 +97,19 @@ export const getArtistSlot = (args: {
     if (args.offered > 0) return 'shown';
     return args.loading === false ? 'absent' : 'reserved';
 };
+
+/**
+ * B-504: whether the hidden slot is on its way out. A slot that held its place (`reserved`) and then
+ * finds nothing to get (`absent`) collapses over the fold's time instead of jumping the follow
+ * button; one that was absent from the first frame never leaves, nor does any under reduced motion.
+ */
+export const slotLeaving = (
+    leaving: boolean,
+    prev: 'absent' | 'reserved' | 'shown',
+    next: 'absent' | 'reserved' | 'shown',
+    reducedMotion: boolean,
+): boolean => {
+    if (next !== 'absent') return false;
+    if (prev === 'reserved') return !reducedMotion;
+    return leaving;
+};
