@@ -12,6 +12,7 @@ import {
     placeRows,
     rememberRows,
     rowActions,
+    rowNotice,
     sectionRows,
     wishlistEmptyLine,
     WishlistGone,
@@ -302,6 +303,7 @@ export const WishlistList = () => {
         const label = wishlistRowLabel(entry);
         // Follow an artist (I-007): why a follow put the row there.
         const followLine = followWishlistLine(entry, account);
+        const notice = rowNotice(shown, gone);
         const actions = stale ? [] : rowActions(entry, who.admin, downloadsShown, canDecide);
         return (
             <div
@@ -325,6 +327,11 @@ export const WishlistList = () => {
                     <Text isMuted size="sm">
                         {entry.artist}
                     </Text>
+                    {notice && (
+                        <Text aria-live="polite" data-wishlist-notice="" isMuted size="sm">
+                            {t(notice)}
+                        </Text>
+                    )}
                     {label && (
                         <span data-wishlist-kind={entry.kind}>
                             <ReleasePill tone="partly">{t(label.key)}</ReleasePill>

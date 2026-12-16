@@ -10,6 +10,7 @@ import {
     refusalToasts,
     rememberRows,
     rowActions,
+    rowNotice,
     sectionRows,
     wishlistAfterWrite,
     wishlistAsRead,
@@ -553,4 +554,23 @@ test('a_gaps_row_offers_no_find_sources', () => {
         'find',
         'remove',
     ]);
+});
+
+// B-521, B-522: a row's state is said in words, not only by dimming or by losing a button.
+test('a_stale_row_and_a_withdrawn_row_say_so_on_the_row', () => {
+    const entry = { rgid: 'w1', state: 'wanted' };
+    assert.equal(rowNotice({ entry, kind: 'stale' }, {}), 'naviConnect.asks.goneElsewhere');
+    // withdrew here, the row stays because someone else still wants it
+    assert.equal(
+        rowNotice({ entry, kind: 'row' }, { w1: { how: 'withdrawn', title: 'W' } }),
+        'naviConnect.asks.goneWithdrawn',
+    );
+    assert.equal(rowNotice({ entry, kind: 'row' }, {}), null);
+    // a removal that left the row (read again before the answer) does not claim a withdrawal
+    assert.equal(rowNotice({ entry, kind: 'row' }, { w1: { how: 'removed', title: 'W' } }), null);
+});
+
+test('the_goneElsewhere_words_exist', () => {
+    const en = JSON.parse(readFileSync('src/i18n/locales/en.json', 'utf8'));
+    assert.equal(en.naviConnect.asks.goneElsewhere, 'No longer on the list');
 });

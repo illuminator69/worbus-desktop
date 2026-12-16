@@ -1967,6 +1967,7 @@
             "declinedBy": "Declined by {{who}}, {{ago}}",
             "declinedByNoTime": "Declined by {{who}}",
             "findSources": "Find sources",
+            "goneElsewhere": "No longer on the list",
             "goneRemoved": "Removed",
             "hide": "Hide",
             "goneWithdrawn": "Withdrawn",

@@ -204,6 +204,17 @@ export type WishlistShownRow<T> =
     | { entry: T; kind: 'row' | 'stale' }
     | { how: WishlistGone['how']; kind: 'gone'; rgid: string; title: string };
 
+/** B-521, B-522: the words a row carries about what happened to it, or null. A row gone on another
+ *  device is `stale` ("No longer on the list"); one this page withdrew from that stays, because
+ *  someone else still wants it, says "Withdrawn". */
+export const rowNotice = (
+    shown: { entry: { rgid: string }; kind: 'row' | 'stale' },
+    gone: Readonly<Record<string, WishlistGone>>,
+): null | string => {
+    if (shown.kind === 'stale') return 'naviConnect.asks.goneElsewhere';
+    return gone[shown.entry.rgid]?.how === 'withdrawn' ? 'naviConnect.asks.goneWithdrawn' : null;
+};
+
 /** Every row read during this visit, as last read (for a row that then leaves elsewhere). */
 export const rememberRows = <T extends { rgid: string }>(
     seen: Readonly<Record<string, T>>,
