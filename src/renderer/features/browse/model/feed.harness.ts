@@ -90,3 +90,14 @@ test('failedFetchIsNotAnEmptyFeed', () => {
     );
     assert.equal(feedState({ ...base, data: { albums: [] }, isPlaceholderData: true }), 'tiles');
 });
+
+// B-584 (contract C5), desktop's half: lb-bot now answers 502 {"error": "Deezer unavailable: ..."} for
+// the editorial route when Deezer failed. The main process's reader is fail-soft (a non-2xx is
+// `data: null`), so Editors' picks draws Retry for it, never "Nothing here for this genre."; only a
+// 200 that really carries no albums is empty. The same function draws both Charts and Editors' picks.
+test('B-584: a failed editorial answer is Retry, an answered empty one is "Nothing here"', () => {
+    const base = { isError: false, isLoading: false, isPlaceholderData: false, tiles: 0 };
+    assert.equal(feedState({ ...base, data: null }), 'failed');
+    assert.equal(feedState({ ...base, data: null, retrying: true }), 'loading', 'Retrying…');
+    assert.equal(feedState({ ...base, data: { albums: [] } }), 'empty');
+});
