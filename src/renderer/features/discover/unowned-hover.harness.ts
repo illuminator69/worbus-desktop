@@ -17,7 +17,7 @@ test('the_unowned_cover_returns_to_full_colour_on_hover_and_focus', () => {
         css,
         /\.shade:hover \.cover\.unowned,\s*\.wrapper:focus-within \.cover\.unowned\s*\{\s*opacity: 1;/,
     );
-    assert.match(css, /\.cover\.unowned\s*\{\s*transition: opacity 0\.2s ease-in-out;/);
+    assert.match(css, /\.cover\.unowned\s*\{[^}]*transition: opacity 0\.2s ease-in-out;/);
 });
 
 test('the_unowned_tile_keeps_only_a_light_hover_shade_and_its_dashed_border', () => {

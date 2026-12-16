@@ -143,6 +143,7 @@
 .cover.unowned {
     border: 1px dashed var(--theme-colors-foreground-muted);
     opacity: 0.55;
+    transition: opacity 0.2s ease-in-out;
 }
 
 /* B-603: the fade is "not in your library", and the pointer (or the keyboard, which has no hover)
@@ -151,10 +152,6 @@
    cover answers the pointer like an owned one, and is never darker than it rests). The dashed
    border stays. Same 0.2 s ease-in-out as the card's shade; the global
    reduced-motion rule ends the transition. */
-.cover.unowned {
-    transition: opacity 0.2s ease-in-out;
-}
-
 .shade:hover .cover.unowned,
 .wrapper:focus-within .cover.unowned {
     opacity: 1;
