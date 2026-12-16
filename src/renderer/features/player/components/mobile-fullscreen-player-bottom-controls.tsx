@@ -34,7 +34,11 @@ export const MobileFullscreenPlayerBottomControls = memo(
             <div className={styles.bottomControlsBar}>
                 <Group className={styles.bottomControlsGroup} gap={0}>
                     <ActionIcon
-                        aria-label={t('action.shuffle')}
+                        aria-label={
+                            shuffle === PlayerShuffle.NONE
+                                ? t('player.shuffle', { context: 'off' })
+                                : t('player.shuffle')
+                        }
                         className={styles.bottomControlIcon}
                         icon="mediaShuffle"
                         iconProps={{
@@ -45,7 +49,13 @@ export const MobileFullscreenPlayerBottomControls = memo(
                         variant="transparent"
                     />
                     <ActionIcon
-                        aria-label={t('player.repeat')}
+                        aria-label={
+                            repeat === PlayerRepeat.NONE
+                                ? t('player.repeat', { context: 'off' })
+                                : repeat === PlayerRepeat.ALL
+                                  ? t('player.repeat', { context: 'all' })
+                                  : t('player.repeat', { context: 'one' })
+                        }
                         className={styles.bottomControlIcon}
                         icon={repeat === PlayerRepeat.ONE ? 'mediaRepeatOne' : 'mediaRepeat'}
                         iconProps={{

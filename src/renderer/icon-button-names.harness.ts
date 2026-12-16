@@ -89,3 +89,19 @@ test('the_list_cells_name_their_buttons', () => {
     const en = JSON.parse(readFileSync(new URL('../i18n/locales/en.json', ROOT), 'utf8'));
     assert.equal(typeof en.action.moreOptions, 'string', 'a common "More options" string');
 });
+
+test('a_label_that_names_a_state_follows_the_state', () => {
+    // B-456 (fix round review): the album page's heart names what a press does, and the mobile
+    // fullscreen shuffle and repeat say their state in the words the player bar already uses.
+    const album = read('features/albums/routes/dummy-album-detail-route.tsx');
+    assert.doesNotMatch(album, /aria-label=\{t\('action\.addToFavorites'\)\}/);
+    assert.match(album, /removeFromFavorites/);
+    const mobile = read('features/player/components/mobile-fullscreen-player-bottom-controls.tsx');
+    assert.match(mobile, /t\('player\.shuffle', \{ context: 'off' \}\)/);
+    assert.match(mobile, /t\('player\.repeat', \{ context: 'off' \}\)/);
+    assert.match(mobile, /t\('player\.repeat', \{ context: 'one' \}\)/);
+    const visualizer = read(
+        'features/visualizer/components/audiomotionanalyzer/visualizer-settings-form.tsx',
+    );
+    assert.doesNotMatch(visualizer, /aria-label=\{t\('action\.openLink'\)\}/);
+});

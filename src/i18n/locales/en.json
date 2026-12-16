@@ -1786,6 +1786,8 @@
         "maxFPS": "Max FPS",
         "opacity": "Opacity",
         "customGradients": "Custom Gradients",
+        "gradientDocs": "Open the AudioMotion gradient documentation",
+        "optionsDocs": "Open the AudioMotion options documentation",
         "addCustomGradient": "Add Custom Gradient",
         "gradientName": "Gradient Name",
         "gradientNamePlaceholder": "Gradient Name",

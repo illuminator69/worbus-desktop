@@ -1022,7 +1022,7 @@ const GeneralSettings = () => {
                 <Group gap="xs">
                     {t('visualizer.general')}
                     <ActionIcon
-                        aria-label={t('action.openLink')}
+                        aria-label={t('visualizer.optionsDocs')}
                         component="a"
                         href="https://audiomotion.dev/#/?id=constructor-specific-options"
                         icon="externalLink"
@@ -1400,7 +1400,7 @@ const CustomGradientsManager = () => {
                 <Group gap="xs">
                     {t('visualizer.customGradients')}
                     <ActionIcon
-                        aria-label={t('action.openLink')}
+                        aria-label={t('visualizer.gradientDocs')}
                         component="a"
                         href="https://audiomotion.dev/#/?id=registergradient-name-options-"
                         icon="externalLink"
