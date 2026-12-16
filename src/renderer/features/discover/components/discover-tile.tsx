@@ -146,6 +146,7 @@ export const DiscoverTile = ({
             className={clsx(cardStyles.imageContainer, styles.shade, {
                 [cardStyles.isRound]: isRound,
                 [styles.shadeGap]: !cover,
+                [styles.shadeUnowned]: isUnowned && !cover,
             })}
         >
             {image}
