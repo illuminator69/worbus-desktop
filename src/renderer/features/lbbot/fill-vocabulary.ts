@@ -125,10 +125,14 @@ export const describeFill = (
             // B-084: files of the folder that were not asked for (lb-bot's `leftOut`).
             if (leftOutText(row.leftOut)) parts.push(leftOutText(row.leftOut));
             if (parts.length) sublines.push(parts.join(' · '));
+            // B-397: lb-bot's whole-album walk-on sentence, under the source line.
+            if (row.reason) sublines.push(row.reason);
             progress = row.bytesTotal > 0 || row.total > 0 ? 'determinate' : 'indeterminate';
             percent = row.percent;
         } else if (state === 'queued') {
             if (row.lastSourcePeer) sublines.push(`@${row.lastSourcePeer}`);
+            // B-397: the walk-on sentence ("queued from @x instead") under the source line.
+            if (row.reason) sublines.push(row.reason);
             progress = 'indeterminate';
         } else if (state === 'placing' || state === 'placed') {
             progress = 'determinate';

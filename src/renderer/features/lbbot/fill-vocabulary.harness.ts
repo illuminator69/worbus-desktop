@@ -76,3 +76,19 @@ test('B-574: a kind the app has never heard of draws the generic failure line', 
     assert.equal(view.headline, "Couldn't get this one");
     assert.deepEqual(view.sublines, ['why']);
 });
+
+test('B-397: a walk-on sentence on a queued or downloading fill shows under the source line', () => {
+    const sentence =
+        "@peer's folder holds only other versions of this album - queued from @x instead";
+    for (const state of ['queued', 'downloading']) {
+        const view = describeFill(row({ lastSourcePeer: 'x', reason: sentence, state }));
+        assert.ok(view.sublines.includes(sentence), state);
+        // the source line stays first
+        assert.ok(view.sublines.indexOf(sentence) >= view.sublines.length - 1, state);
+    }
+});
+
+test('B-397: an in-flight fill with an empty reason shows nothing new', () => {
+    assert.deepEqual(describeFill(row({ lastSourcePeer: 'x', state: 'queued' })).sublines, ['@x']);
+    assert.deepEqual(describeFill(row({ done: 1, state: 'downloading', total: 3 })).sublines, []);
+});
