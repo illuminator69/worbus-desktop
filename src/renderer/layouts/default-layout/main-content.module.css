@@ -122,4 +122,8 @@
     flex: 1;
     min-height: 0;
     overflow: auto;
+
+    /* A page's 18 px push and pop would widen this scroller for 220 ms and show a bar (B-594); the page
+       clips its own contents, so there is nothing to scroll sideways here. */
+    overflow-x: clip;
 }
