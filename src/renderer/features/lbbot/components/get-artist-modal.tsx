@@ -54,6 +54,9 @@ const GetArtistModal = ({ artistName, items, modalId }: GetArtistModalProps) => 
         getArtistRuns.subscribe,
         () => getArtistRuns.busy() && run === null,
     );
+    const waitingFor = useSyncExternalStore(getArtistRuns.subscribe, () =>
+        run === null ? getArtistRuns.busyLabel() : null,
+    );
     const running = run !== null && run.result === null;
     const ended = run !== null && run.result !== null;
     const firstOther = items.findIndex((item) => item.kind !== 'album');
@@ -66,7 +69,7 @@ const GetArtistModal = ({ artistName, items, modalId }: GetArtistModalProps) => 
 
     const add = async () => {
         const chosen = items.filter((item) => checked.has(item.key));
-        if (!getArtistRuns.start(modalId, chosen.length)) return;
+        if (!getArtistRuns.start(modalId, chosen.length, artistName)) return;
         const { added, failed, listed } = await addMany(
             chosen.map((item) => ({ artist: artistName, rgid: item.rgid, title: item.title })),
             (done, total) => getArtistRuns.progress(modalId, done, total),
@@ -83,6 +86,11 @@ const GetArtistModal = ({ artistName, items, modalId }: GetArtistModalProps) => 
                         {t('naviConnect.getArtist.adding', { done: run.done, total: run.total })}
                     </Text>
                 </>
+            )}
+            {elsewhere && (
+                <Text data-get-artist-wait="" isMuted size="sm">
+                    {t('naviConnect.getArtist.waitFor', { artist: iso(waitingFor || '') })}
+                </Text>
             )}
             {/* Always mounted, so a screen reader hears the sentence when it is written. */}
             <div aria-live="polite" role="status">

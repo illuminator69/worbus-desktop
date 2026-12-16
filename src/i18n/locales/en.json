@@ -2275,7 +2275,8 @@
             "chosen": "{{count}} of at most {{max}} chosen",
             "explain": "Each album goes on the wishlist. With downloading on, the server looks for one every six hours.",
             "other": "Other releases",
-            "title": "Get {{name}}"
+            "title": "Get {{name}}",
+            "waitFor": "Adding {{artist}}'s albums first."
         },
         "wishlist": {
             "emptyEvery": "Nothing on the wishlist. When a download fails because nobody is sharing an album, you can put it here and lb-bot will keep looking every {{hours}} hours.",

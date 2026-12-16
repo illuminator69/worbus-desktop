@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { createRunStore, focusBack } from './get-artist-runs.ts';
@@ -67,4 +68,23 @@ test('a_gone_opener_or_none_is_left_alone', () => {
     assert.equal(focusBack({ focus: () => (focused += 1), isConnected: false }), false);
     assert.equal(focusBack(null), false);
     assert.equal(focused, 0);
+});
+
+// B-501: the disabled Add says whose run it waits for.
+test('the_store_names_the_artist_whose_run_is_going', () => {
+    const runs = createRunStore();
+    assert.equal(runs.busyLabel(), null);
+    runs.start('a', 3, 'Linkin Park');
+    assert.equal(runs.busyLabel(), 'Linkin Park');
+    runs.finish('a', 'Added 3 albums.');
+    assert.equal(runs.busyLabel(), null);
+    runs.start('b', 2);
+    assert.equal(runs.busyLabel(), '');
+});
+
+test('the_waiting_words_exist', () => {
+    const en = JSON.parse(
+        readFileSync(new URL('../../../i18n/locales/en.json', import.meta.url), 'utf8'),
+    );
+    assert.equal(en.naviConnect.getArtist.waitFor, "Adding {{artist}}'s albums first.");
 });

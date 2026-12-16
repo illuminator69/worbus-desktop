@@ -14,6 +14,7 @@ export interface GetArtistRun {
 
 export const createRunStore = () => {
     const runs = new Map<string, GetArtistRun>();
+    const labels = new Map<string, string>();
     const listeners = new Set<() => void>();
     const emit = () => {
         for (const listener of listeners) listener();
@@ -22,9 +23,15 @@ export const createRunStore = () => {
     return {
         /** A run is going somewhere: no other may start. */
         busy: running,
+        /** B-501: whose run is going (the label it started with, '' if none), null when none is. */
+        busyLabel: (): null | string => {
+            for (const [key, run] of runs) if (run.result === null) return labels.get(key) ?? '';
+            return null;
+        },
         clearIfDone: (key: string) => {
             if (runs.get(key)?.result == null) return;
             runs.delete(key);
+            labels.delete(key);
             emit();
         },
         finish: (key: string, result: string) => {
@@ -41,8 +48,9 @@ export const createRunStore = () => {
             emit();
         },
         /** False while any run is going: no overlapping runs. */
-        start: (key: string, total: number): boolean => {
+        start: (key: string, total: number, label?: string): boolean => {
             if (running()) return false;
+            if (label) labels.set(key, label);
             runs.set(key, { done: 0, result: null, total });
             emit();
             return true;
