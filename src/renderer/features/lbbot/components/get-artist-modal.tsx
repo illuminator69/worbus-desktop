@@ -11,7 +11,7 @@ import {
     toggleChoice,
 } from '/@/renderer/features/discography/artist-selection';
 import { type DiscographyItem } from '/@/renderer/features/discography/discography-model';
-import { focusBack, getArtistRuns } from '/@/renderer/features/lbbot/get-artist-runs';
+import { focusBack, getArtistRuns, waitForKey } from '/@/renderer/features/lbbot/get-artist-runs';
 import {
     useHubSupports,
     useLbBotAvailable,
@@ -89,7 +89,7 @@ const GetArtistModal = ({ artistName, items, modalId }: GetArtistModalProps) => 
             )}
             {elsewhere && (
                 <Text data-get-artist-wait="" isMuted size="sm">
-                    {t('naviConnect.getArtist.waitFor', { artist: iso(waitingFor || '') })}
+                    {t(waitForKey(waitingFor), { artist: iso(waitingFor || '') })}
                 </Text>
             )}
             {/* Always mounted, so a screen reader hears the sentence when it is written. */}

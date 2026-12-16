@@ -76,3 +76,7 @@ export const focusBack = (opener: null | { focus: () => void; isConnected: boole
     opener.focus();
     return true;
 };
+
+/** B-501: the waiting sentence's key; a run started with no artist name has a sentence without one. */
+export const waitForKey = (label: null | string): string =>
+    label ? 'naviConnect.getArtist.waitFor' : 'naviConnect.getArtist.waitForUnnamed';

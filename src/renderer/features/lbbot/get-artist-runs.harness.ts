@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { createRunStore, focusBack } from './get-artist-runs.ts';
+import { createRunStore, focusBack, waitForKey } from './get-artist-runs.ts';
 
 /**
  * Discovery stage 2 fix round, finding 2: a "Get this artist" run outlives its dialog. Closing the
@@ -87,4 +87,15 @@ test('the_waiting_words_exist', () => {
         readFileSync(new URL('../../../i18n/locales/en.json', import.meta.url), 'utf8'),
     );
     assert.equal(en.naviConnect.getArtist.waitFor, "Adding {{artist}}'s albums first.");
+});
+
+test('a_run_with_no_artist_name_reads_without_one', () => {
+    // B-501: never "Adding 's albums first."
+    assert.equal(waitForKey('Radiohead'), 'naviConnect.getArtist.waitFor');
+    assert.equal(waitForKey(''), 'naviConnect.getArtist.waitForUnnamed');
+    assert.equal(waitForKey(null), 'naviConnect.getArtist.waitForUnnamed');
+    const en = JSON.parse(
+        readFileSync(new URL('../../../i18n/locales/en.json', import.meta.url), 'utf8'),
+    );
+    assert.equal(en.naviConnect.getArtist.waitForUnnamed, "Adding another artist's albums first.");
 });
