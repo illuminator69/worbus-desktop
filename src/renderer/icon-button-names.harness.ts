@@ -14,60 +14,13 @@ import test from 'node:test';
  * The scan: every `<ActionIcon` and `<PlayerButton` in the renderer names itself (`aria-label=`), or
  * has a tooltip (which names it), or spreads props a caller names. The ones still unnamed when this
  * was written are counted per file below: the count may only go down (lower it when you name one),
- * and a file not listed may have none.
+ * and a file not listed may have none. (Fix round 2026-12-16: all named, the table is empty.)
  */
 
 const ROOT = new URL('./', import.meta.url);
 const read = (rel: string) => readFileSync(new URL(rel, ROOT), 'utf8');
 
-const STILL_UNNAMED: Record<string, number> = {
-    'components/feature-carousel/feature-carousel.tsx': 2,
-    'components/feature-carousel/single-feature-carousel.tsx': 2,
-    'components/grid-carousel/grid-carousel-v2.tsx': 4,
-    'components/item-list/item-table-list/columns/playlist-reorder-column.tsx': 1,
-    'components/item-list/selection-dialog.tsx': 2,
-    'components/query-builder/index.tsx': 2,
-    'components/query-builder/query-builder-option.tsx': 1,
-    'features/action-required/routes/invalid-route.tsx': 1,
-    'features/albums/components/expanded-album-list-item.tsx': 1,
-    'features/albums/routes/dummy-album-detail-route.tsx': 2,
-    'features/artists/components/album-artist-detail-header.tsx': 1,
-    'features/item-details/components/song-path.tsx': 2,
-    'features/lyrics/components/lyrics-search-form.tsx': 2,
-    'features/lyrics/lyrics.tsx': 1,
-    'features/mixes/routes/mixes-route.tsx': 1,
-    'features/player/components/mobile-fullscreen-player-bottom-controls.tsx': 5,
-    'features/player/components/mobile-fullscreen-player-metadata.tsx': 1,
-    'features/player/components/mobile-fullscreen-player.tsx': 4,
-    'features/player/components/mobile-playerbar.tsx': 1,
-    'features/playlists/components/playlist-detail-song-list-header-filters.tsx': 2,
-    'features/playlists/components/playlist-detail-song-list-header.tsx': 1,
-    'features/playlists/components/playlist-query-builder.tsx': 2,
-    'features/playlists/components/update-playlist-form.tsx': 1,
-    'features/playlists/routes/playlist-detail-song-list-route.tsx': 1,
-    'features/radio/components/edit-radio-station-form.tsx': 1,
-    'features/saved-queues/routes/saved-queues-route.tsx': 1,
-    'features/servers/components/jellyfin-quick-connect-button.tsx': 1,
-    'features/settings/components/general/draggable-item.tsx': 1,
-    'features/settings/components/general/path-settings.tsx': 1,
-    'features/settings/components/general/query-builder-settings.tsx': 1,
-    'features/settings/components/hotkeys/hotkey-manager-settings.tsx': 2,
-    'features/settings/components/playback/mpv-settings.tsx': 1,
-    'features/settings/components/playback/player-filter-settings.tsx': 1,
-    'features/shared/components/grid-config.tsx': 3,
-    'features/shared/components/library-header.tsx': 2,
-    'features/shared/components/list-filters.tsx': 2,
-    'features/shared/components/search-input.tsx': 1,
-    'features/shared/components/table-config.tsx': 1,
-    'features/sidebar/components/sidebar-collection-list.tsx': 1,
-    'features/tag-editor/components/add-field-input.tsx': 1,
-    'features/tag-editor/components/artwork-panel.tsx': 1,
-    'features/tag-editor/components/tag-editor-settings.tsx': 1,
-    'features/visualizer/components/audiomotionanalyzer/visualizer-settings-form.tsx': 2,
-    'features/visualizer/components/audiomotionanalyzer/visualizer.tsx': 2,
-    'features/visualizer/components/butternchurn/visualizer.tsx': 4,
-    'features/visualizer/components/visualizer.tsx': 2,
-};
+const STILL_UNNAMED: Record<string, number> = {};
 
 /** The opening tag starting at `i` (`<Name ... >`), braces respected. */
 const openingTag = (src: string, i: number) => {

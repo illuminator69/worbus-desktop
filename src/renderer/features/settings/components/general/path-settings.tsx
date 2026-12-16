@@ -72,6 +72,7 @@ export const PathSettings = memo(
                     <Text>{t('setting.pathReplace')}</Text>
                     {previewPath === undefined && (
                         <ActionIcon
+                            aria-label={t('common.refresh')}
                             icon="refresh"
                             loading={randomSong.isFetching}
                             onClick={() => randomSong.refetch()}

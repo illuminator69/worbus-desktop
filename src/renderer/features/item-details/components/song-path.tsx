@@ -33,7 +33,11 @@ export const SongPath = ({ path }: SongPathProps) => {
                         )}
                         withinPortal
                     >
-                        <ActionIcon onClick={copy} variant="transparent">
+                        <ActionIcon
+                            aria-label={t('action.copy')}
+                            onClick={copy}
+                            variant="transparent"
+                        >
                             {copied ? <Icon icon="check" /> : <Icon icon="clipboardCopy" />}
                         </ActionIcon>
                     </Tooltip>
@@ -42,6 +46,7 @@ export const SongPath = ({ path }: SongPathProps) => {
             {util && (
                 <Tooltip label={t('page.itemDetail.openFile')} withinPortal>
                     <ActionIcon
+                        aria-label={t('action.open')}
                         icon="externalLink"
                         onClick={() => {
                             util.openItem(resolvedPath).catch((error) => {

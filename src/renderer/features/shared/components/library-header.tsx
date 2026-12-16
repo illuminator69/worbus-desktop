@@ -450,6 +450,9 @@ export const LibraryHeaderMenu = ({
                 )}
                 {onFavorite && (
                     <ActionIcon
+                        aria-label={
+                            favorite ? t('action.removeFromFavorites') : t('action.addToFavorites')
+                        }
                         disabled={isMutatingFavorite}
                         icon="favorite"
                         iconProps={{
@@ -462,6 +465,7 @@ export const LibraryHeaderMenu = ({
                 )}
                 {onMore && (
                     <ActionIcon
+                        aria-label={t('action.moreOptions')}
                         icon="ellipsisHorizontal"
                         onClick={onMore}
                         size="lg"

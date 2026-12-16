@@ -198,7 +198,12 @@ const SavedQueueRow = ({ entry, isActive, serverId }: RowProps) => {
                     </button>
                     <DropdownMenu>
                         <DropdownMenu.Target>
-                            <ActionIcon icon="ellipsisHorizontal" size="sm" variant="subtle" />
+                            <ActionIcon
+                                aria-label={t('action.moreOptions')}
+                                icon="ellipsisHorizontal"
+                                size="sm"
+                                variant="subtle"
+                            />
                         </DropdownMenu.Target>
                         <DropdownMenu.Dropdown>
                             {menu.map((item) => (

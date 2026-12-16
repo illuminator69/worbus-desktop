@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import styles from './artwork-panel.module.css';
 
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
@@ -28,46 +30,50 @@ export const ArtworkPanel = ({
     onRemove,
     removeArtworkLabel,
     showRemoveButton,
-}: ArtworkPanelProps) => (
-    <Stack gap="md" pt="md">
-        <DragDropZone
-            accept="image/*"
-            className={styles.artworkBox}
-            mode="file"
-            onFileSelected={async (file) => {
-                const buf = await file.arrayBuffer();
-                onApplyBytes(new Uint8Array(buf), file.type);
-            }}
-        >
-            {artworkDisplayUrl ? (
-                <img alt="Cover art" className={styles.artworkImage} src={artworkDisplayUrl} />
-            ) : (
-                <Stack align="center" className={styles.placeholder} justify="center">
-                    <Text className={styles.placeholderText}>
-                        {artworkIsMixed ? multipleArtworksLabel : noArtworkLabel}
-                    </Text>
-                </Stack>
-            )}
-            <Group className={styles.iconControls} gap={4} wrap="nowrap">
-                <ActionIcon
-                    icon="uploadImage"
-                    iconProps={{ size: 'lg' }}
-                    onClick={onBrowse}
-                    radius="xl"
-                    size="sm"
-                    variant="default"
-                />
-                <ActionIcon
-                    aria-label={removeArtworkLabel}
-                    disabled={!showRemoveButton}
-                    icon="delete"
-                    iconProps={{ size: 'lg' }}
-                    onClick={onRemove}
-                    radius="xl"
-                    size="sm"
-                    variant="default"
-                />
-            </Group>
-        </DragDropZone>
-    </Stack>
-);
+}: ArtworkPanelProps) => {
+    const { t } = useTranslation();
+    return (
+        <Stack gap="md" pt="md">
+            <DragDropZone
+                accept="image/*"
+                className={styles.artworkBox}
+                mode="file"
+                onFileSelected={async (file) => {
+                    const buf = await file.arrayBuffer();
+                    onApplyBytes(new Uint8Array(buf), file.type);
+                }}
+            >
+                {artworkDisplayUrl ? (
+                    <img alt="Cover art" className={styles.artworkImage} src={artworkDisplayUrl} />
+                ) : (
+                    <Stack align="center" className={styles.placeholder} justify="center">
+                        <Text className={styles.placeholderText}>
+                            {artworkIsMixed ? multipleArtworksLabel : noArtworkLabel}
+                        </Text>
+                    </Stack>
+                )}
+                <Group className={styles.iconControls} gap={4} wrap="nowrap">
+                    <ActionIcon
+                        aria-label={t('action.uploadImage')}
+                        icon="uploadImage"
+                        iconProps={{ size: 'lg' }}
+                        onClick={onBrowse}
+                        radius="xl"
+                        size="sm"
+                        variant="default"
+                    />
+                    <ActionIcon
+                        aria-label={removeArtworkLabel}
+                        disabled={!showRemoveButton}
+                        icon="delete"
+                        iconProps={{ size: 'lg' }}
+                        onClick={onRemove}
+                        radius="xl"
+                        size="sm"
+                        variant="default"
+                    />
+                </Group>
+            </DragDropZone>
+        </Stack>
+    );
+};

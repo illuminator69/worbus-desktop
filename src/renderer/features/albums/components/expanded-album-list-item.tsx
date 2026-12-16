@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import formatDuration from 'format-duration';
 import { motion } from 'motion/react';
 import { Fragment, Suspense, useCallback, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import styles from './expanded-album-list-item.module.css';
 
@@ -71,9 +72,11 @@ interface TrackRowProps {
 }
 
 const CloseExpandedButton = () => {
+    const { t } = useTranslation();
     const setGlobalExpanded = useSetGlobalExpanded();
     return (
         <ActionIcon
+            aria-label={t('common.close')}
             className={clsx(styles.closeButton)}
             icon="x"
             iconProps={{

@@ -406,6 +406,7 @@ export const PlayerFilterSettings = memo(() => {
                                             value={filter.value}
                                         />
                                         <ActionIcon
+                                            aria-label={t('action.remove')}
                                             icon="remove"
                                             onClick={() => handleRemoveFilter(filter.id)}
                                             size="sm"

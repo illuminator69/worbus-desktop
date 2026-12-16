@@ -283,6 +283,13 @@ function PlaylistCoverField({
                 }}
             </FileButton>
             <ActionIcon
+                aria-label={
+                    pendingFile
+                        ? t('action.discardPicture')
+                        : removeCustomCover
+                          ? t('action.keepPicture')
+                          : t('action.removePicture')
+                }
                 disabled={secondaryDisabled}
                 icon={secondaryIcon}
                 iconProps={{ size: 'lg' }}

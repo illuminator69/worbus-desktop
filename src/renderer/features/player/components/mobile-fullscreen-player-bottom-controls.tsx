@@ -1,4 +1,5 @@
 import { memo, MouseEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import styles from './mobile-fullscreen-player.module.css';
 
@@ -24,6 +25,7 @@ export const MobileFullscreenPlayerBottomControls = memo(
         onToggleLyrics,
         onToggleQueue,
     }: MobileFullscreenPlayerBottomControlsProps) => {
+        const { t } = useTranslation();
         const repeat = usePlayerRepeat();
         const shuffle = usePlayerShuffle();
         const { toggleRepeat, toggleShuffle } = usePlayer();
@@ -32,6 +34,7 @@ export const MobileFullscreenPlayerBottomControls = memo(
             <div className={styles.bottomControlsBar}>
                 <Group className={styles.bottomControlsGroup} gap={0}>
                     <ActionIcon
+                        aria-label={t('action.shuffle')}
                         className={styles.bottomControlIcon}
                         icon="mediaShuffle"
                         iconProps={{
@@ -42,6 +45,7 @@ export const MobileFullscreenPlayerBottomControls = memo(
                         variant="transparent"
                     />
                     <ActionIcon
+                        aria-label={t('player.repeat')}
                         className={styles.bottomControlIcon}
                         icon={repeat === PlayerRepeat.ONE ? 'mediaRepeatOne' : 'mediaRepeat'}
                         iconProps={{
@@ -52,6 +56,7 @@ export const MobileFullscreenPlayerBottomControls = memo(
                         variant="transparent"
                     />
                     <ActionIcon
+                        aria-label={t('player.viewQueue')}
                         className={styles.bottomControlIcon}
                         icon="queue"
                         iconProps={{
@@ -62,6 +67,7 @@ export const MobileFullscreenPlayerBottomControls = memo(
                         variant="transparent"
                     />
                     <ActionIcon
+                        aria-label={t('player.lyrics')}
                         className={styles.bottomControlIcon}
                         icon="metadata"
                         iconProps={{
@@ -72,6 +78,7 @@ export const MobileFullscreenPlayerBottomControls = memo(
                         variant="transparent"
                     />
                     <ActionIcon
+                        aria-label={t('action.moreOptions')}
                         className={styles.bottomControlIcon}
                         icon="ellipsisVertical"
                         iconProps={{

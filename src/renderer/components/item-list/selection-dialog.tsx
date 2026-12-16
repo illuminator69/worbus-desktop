@@ -113,6 +113,7 @@ export const SelectionDialog = ({ internalState }: { internalState: ItemListStat
 
                         <Group gap="xs">
                             <ActionIcon
+                                aria-label={t('action.clearSelection')}
                                 icon="x"
                                 iconProps={{ size: 'xl' }}
                                 onClick={handleClearSelection}
@@ -120,6 +121,7 @@ export const SelectionDialog = ({ internalState }: { internalState: ItemListStat
                                 variant="subtle"
                             />
                             <ActionIcon
+                                aria-label={t('action.moreOptions')}
                                 icon="ellipsisHorizontal"
                                 iconProps={{ size: 'xl' }}
                                 onClick={handleOpenMoreActions}

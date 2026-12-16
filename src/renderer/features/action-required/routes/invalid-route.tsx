@@ -24,7 +24,12 @@ const InvalidRoute = () => {
                         <Text size="xl">{t('error.apiRouteError')}</Text>
                     </Group>
                     <Text>{location.pathname}</Text>
-                    <ActionIcon icon="arrowLeftS" onClick={() => navigate(-1)} variant="filled" />
+                    <ActionIcon
+                        aria-label={t('common.back')}
+                        icon="arrowLeftS"
+                        onClick={() => navigate(-1)}
+                        variant="filled"
+                    />
                 </Stack>
             </Center>
         </AnimatedPage>

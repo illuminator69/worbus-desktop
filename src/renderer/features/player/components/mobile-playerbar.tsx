@@ -147,6 +147,7 @@ export const MobilePlayerbar = () => {
                                         </Text>
                                         {isSongDefined && (
                                             <ActionIcon
+                                                aria-label={t('action.moreOptions')}
                                                 icon="ellipsisVertical"
                                                 onClick={handleToggleContextMenu}
                                                 size="xs"
