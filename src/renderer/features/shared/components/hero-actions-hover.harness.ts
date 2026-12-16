@@ -43,3 +43,12 @@ test('the_outline_variants_tint_on_hover_in_any_scheme', () => {
         /\[data-variant='accent-outline'\]:not\(:disabled\):hover\s*\{\s*background: alpha\(var\(--theme-colors-primary\)/,
     );
 });
+
+test('the_surface_buttons_tint_on_hover_with_the_text_colour', () => {
+    // B-601: the chip's black 10% hover overlay is invisible on a dark surface; Play stays accent.
+    const css = readFileSync(new URL('./hero-actions.module.css', import.meta.url), 'utf8');
+    assert.match(
+        css,
+        /\[data-variant='filled'\]:not\(:disabled, :focus-visible\):hover\s*\{\s*--chip-overlay: alpha\(var\(--theme-colors-foreground\)/,
+    );
+});

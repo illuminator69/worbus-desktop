@@ -75,6 +75,13 @@
         &[data-variant='accent-outline']:not(:disabled):hover {
             background: alpha(var(--theme-colors-primary), 0.14);
         }
+
+        /* B-601: the chip's black 10% hover overlay is invisible on a dark surface (20 -> 18).
+           The surface buttons (Shuffle, Radio, Play next, Add to queue) tint with the text
+           colour like the outline ones; focus-visible keeps the chip's own (black) overlay. */
+        &[data-variant='filled']:not(:disabled, :focus-visible):hover {
+            --chip-overlay: alpha(var(--theme-colors-foreground), 0.1);
+        }
     }
 
     @media (prefers-reduced-motion: no-preference) {
