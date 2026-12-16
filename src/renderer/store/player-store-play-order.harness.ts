@@ -367,6 +367,7 @@ test('mediaNext notes "user", and the index subscription binds it to the new ind
         moveCauseTracker: { causeFor(i: number): string | undefined; moved(i: number): void };
     };
     store().clearQueue();
+    store().setShuffle(PlayerShuffle.NONE as never); // earlier tests leave shuffle on
     store().setQueue(songs(4), 0, 0, false);
     const before = store().player.index;
     const unsubscribe = usePlayerStoreBase.subscribe(
@@ -391,6 +392,7 @@ test('a move the hub ordered (ordered() before the store action) binds no cause'
         };
     };
     store().clearQueue();
+    store().setShuffle(PlayerShuffle.NONE as never); // earlier tests leave shuffle on
     store().setQueue(songs(4), 0, 0, false);
     const unsubscribe = usePlayerStoreBase.subscribe(
         (state) => state.player.index,
