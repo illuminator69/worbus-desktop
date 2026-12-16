@@ -38,8 +38,9 @@ interface WebPlayerEngineProps {
      * seek is the queue's); the radio player renders this engine too and passes nothing.
      */
     onCurrentReady?: () => void;
-    onEndedPlayer1: () => void;
-    onEndedPlayer2: () => void;
+    /** The track ended; `error` when it could not play and the player moves on by itself (B-391). */
+    onEndedPlayer1: (cause?: 'error') => void;
+    onEndedPlayer2: (cause?: 'error') => void;
     onErrorPause: () => void;
     onProgressPlayer1: (e: PlayerOnProgressProps) => void;
     onProgressPlayer2: (e: PlayerOnProgressProps) => void;
@@ -231,7 +232,7 @@ export const WebPlayerEngine = (props: WebPlayerEngineProps) => {
         which: 1 | 2,
         audio: HTMLAudioElement,
         code: number | undefined,
-        onEnded: () => void,
+        onEnded: (cause?: 'error') => void,
         networkRetryCountRef: React.RefObject<number>,
     ) => {
         const label = mediaErrorLabel(code);
@@ -311,7 +312,7 @@ export const WebPlayerEngine = (props: WebPlayerEngineProps) => {
                     label,
                     position,
                 });
-                onEnded();
+                onEnded('error');
                 return;
             }
             logger.error('Playback error, pausing instead of skipping', {
@@ -339,7 +340,7 @@ export const WebPlayerEngine = (props: WebPlayerEngineProps) => {
     const handleOnError = (
         which: 1 | 2,
         playerRef: React.RefObject<null | ReactPlayer>,
-        onEnded: () => void,
+        onEnded: (cause?: 'error') => void,
         networkRetryCountRef: React.RefObject<number>,
     ) => {
         return ({ target }: ErrorEvent) => {
@@ -517,7 +518,12 @@ export const WebPlayerEngine = (props: WebPlayerEngineProps) => {
                 onBufferEnd={handleOnPlaying} // navi-connect (B-138)
                 onEnded={src1 && !loopPlayer1 ? () => onEndedPlayer1() : undefined}
                 // navi-connect (B-138)
-                onError={handleOnError(1, player1Ref, () => onEndedPlayer1(), networkRetryCount1)}
+                onError={handleOnError(
+                    1,
+                    player1Ref,
+                    (cause) => onEndedPlayer1(cause),
+                    networkRetryCount1,
+                )}
                 onProgress={onProgressPlayer1}
                 onReady={handleOnReadyPlayer1}
                 playbackRate={speed || 1}
@@ -540,7 +546,12 @@ export const WebPlayerEngine = (props: WebPlayerEngineProps) => {
                 onBufferEnd={handleOnPlaying} // navi-connect (B-138)
                 onEnded={src2 && !loopPlayer2 ? () => onEndedPlayer2() : undefined}
                 // navi-connect (B-138)
-                onError={handleOnError(2, player2Ref, () => onEndedPlayer2(), networkRetryCount2)}
+                onError={handleOnError(
+                    2,
+                    player2Ref,
+                    (cause) => onEndedPlayer2(cause),
+                    networkRetryCount2,
+                )}
                 onProgress={onProgressPlayer2}
                 onReady={handleOnReadyPlayer2}
                 playbackRate={speed || 1}

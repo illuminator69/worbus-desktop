@@ -24,6 +24,7 @@ import {
 import { type ArbitrationInput, claimStep, reevaluateClaims } from './arbitration';
 import { castHelloFrame } from './cast-hello';
 import { createCastLoader, type SendLoad } from './cast-load';
+import { type BoundCastMove, castReportFrame } from './cast-report';
 import {
     adoptable,
     CastStatusLike,
@@ -190,7 +191,6 @@ class CastDeviceBridge {
     private idleVolumeWanted: null | number = null;
 
     private index = 0;
-
     private lastPositionMs = 0;
 
     /** B-106: the load procedure, its deadline and its answer to the hub (cast-load.ts). */
@@ -220,6 +220,9 @@ class CastDeviceBridge {
      * for — so the race silently rewound playback.
      */
     private loadInFlight: null | Promise<boolean> = null;
+
+    /** B-391: why the bridge is at `index`, while it was its own doing (see cast-report.ts). */
+    private move: BoundCastMove | undefined;
 
     /** Worbus P2: the receiver app session this bridge launched or joined. */
     private ownAppSessionId: null | string = null;
@@ -533,6 +536,7 @@ class CastDeviceBridge {
                                         (tk) => streamIdentity(tk.streamUrl) === playingId,
                                     );
                                     if (idx >= 0) this.index = idx;
+                                    this.move = undefined; // B-391
                                 }
                             }
                             log.info(
@@ -1036,12 +1040,14 @@ class CastDeviceBridge {
         try {
             switch (msg.cmd) {
                 case 'jump':
+                    this.move = undefined; // B-391: a move the hub ordered carries no cause
                     this.index = msg.index ?? 0;
                     await this.loadCurrent(0, true);
                     break;
                 case 'load': {
                     this.releasing = false;
                     this.tracks = msg.tracks ?? [];
+                    this.move = undefined; // B-391
                     this.index = msg.index ?? 0;
                     // PROTOCOL §7.1-7.2: the loader answers it with `loaded`.
                     await this.loadCurrent(msg.positionMs ?? 0, msg.play !== false, msg);
@@ -1107,6 +1113,7 @@ class CastDeviceBridge {
                     break;
                 case 'queueChanged': {
                     const currentId = this.tracks[this.index]?.id;
+                    this.move = undefined; // B-391: the hub's edit, not the speaker's move
                     this.tracks = msg.tracks ?? [];
                     const newIndex = this.tracks.findIndex((track) => track.id === currentId);
                     this.index = newIndex >= 0 ? newIndex : (msg.index ?? 0);
@@ -1434,6 +1441,7 @@ class CastDeviceBridge {
         }
         this.adopted = true;
         this.tracks = session.queue ?? [];
+        this.move = undefined; // B-391
         this.index = session.index ?? 0;
         this.lastPositionMs = session.positionMs ?? 0;
         this.sessionMeta = {
@@ -1524,6 +1532,8 @@ class CastDeviceBridge {
             // Local auto-advance, like any real receiver.
             if (this.index < this.tracks.length - 1) {
                 this.index += 1;
+                // B-391: the speaker finished the track and the bridge moved on by itself.
+                this.move = { cause: 'end', index: this.index };
                 void this.loadCurrent(0, true);
             } else {
                 this.playing = false;
@@ -1643,13 +1653,17 @@ class CastDeviceBridge {
     }
 
     private report(extra?: Record<string, unknown>): void {
-        this.send({
-            index: this.index,
-            isPlaying: this.playing,
-            positionMs: this.lastPositionMs,
-            t: 'report',
-            ...extra,
-        });
+        this.send(
+            castReportFrame(
+                {
+                    index: this.index,
+                    isPlaying: this.playing,
+                    move: this.move,
+                    positionMs: this.lastPositionMs,
+                },
+                extra,
+            ),
+        );
     }
 
     /**

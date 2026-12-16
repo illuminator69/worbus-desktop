@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from 'react';
 
 import { api } from '/@/renderer/api';
 import { getItemImageUrl } from '/@/renderer/components/item-image/item-image';
+import { moveCauseTracker, withMoveCause } from '/@/renderer/features/hub/move-cause';
 import { NO_PINS } from '/@/renderer/features/hub/utils/act-pins';
 import {
     type ArmSeekOutcome,
@@ -667,13 +668,20 @@ export const useHub = () => {
         (overrides?: Record<string, unknown>, echo = false) => {
             if (!hub || (!echo && !isActive())) return;
             const player = readPlayer();
-            hub.send({
-                ...player,
-                applied: doEcho.current.applied,
-                positionMs: reportedPositionMs(livePendingLoad(), player.positionMs),
-                t: 'report',
-                ...overrides,
-            });
+            // B-391: why the player is at this index, when this app knows (contract C3). Read
+            // for the index in the report itself, never the one before.
+            hub.send(
+                withMoveCause(
+                    {
+                        ...player,
+                        applied: doEcho.current.applied,
+                        positionMs: reportedPositionMs(livePendingLoad(), player.positionMs),
+                        t: 'report',
+                    },
+                    moveCauseTracker,
+                    overrides,
+                ),
+            );
         },
         [livePendingLoad],
     );
@@ -1189,6 +1197,9 @@ export const useHub = () => {
             // comes through here is about the session; `setVolume` is not, and does not
             // (applyVolume).
             hubDriven.current.hold(2000);
+            // B-391: a move the hub ordered carries no cause. Marked BEFORE any player call, since
+            // a directive goes through the same store actions a tap uses (they note `user`).
+            moveCauseTracker.ordered();
             // B-111: a load still waiting for its outcome now waits for what this directive
             // makes of it (load-outcome.ts).
             const waitingLoad = livePendingLoad();
@@ -1726,6 +1737,7 @@ export const useHub = () => {
                 // went (a throw included), and the hub is owed a report read from the
                 // player AFTER it: until one arrives carrying this number, the hub
                 // drops what this device reports.
+                moveCauseTracker.settle(); // B-391: an order that moved nothing shadows no later note
                 const moved = echoSettled(doEcho.current, msg?.seq, conn);
                 if (moved) {
                     doEcho.current = moved;
@@ -2313,6 +2325,17 @@ export const useHub = () => {
             if (timeout !== null) clearTimeout(timeout);
         };
     }, [mediaPause]);
+
+    // B-391: the index the player is at changed. Binds the cause the player noted just before (or
+    // none), so every report at that index repeats it until the index changes.
+    useEffect(
+        () =>
+            usePlayerStoreBase.subscribe(
+                (state) => playingQueueIndex(state),
+                (index) => moveCauseTracker.moved(index),
+            ),
+        [],
+    );
 
     // I-033: report the volume when it changes. The selector is what the hub is told (0 while
     // muted), so muting and unmuting are changes and a slider dragged under mute is not.
