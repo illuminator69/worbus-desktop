@@ -1,4 +1,8 @@
+import type { LbBotActivityRequest } from '../../../../shared/utils/lbbot-activity.ts';
+import type { LedgerRow } from '../stores/active-fills.store.ts';
+
 import { needsYou } from '../../sidebar/utils/sidebar-groups.ts';
+import { ids } from './need-you.ts';
 
 /**
  * Activity's chips (the ledger's filters), pure so a harness can count them against the sidebar
@@ -34,3 +38,60 @@ export const FILTER_LABEL: Record<LedgerFilter, string> = {
 };
 
 export const FILTER_ORDER: LedgerFilter[] = ['all', 'needsYou', 'running', 'failed', 'done'];
+
+/** The ledger's states of a fill in flight (`_album_fill_view`). */
+const LIVE = new Set(['downloading', 'placed', 'placing', 'queued', 'searching']);
+
+/**
+ * B-439: the ledger the chips filter. For a request both this device and lb-bot know (joined by
+ * release, group or release group), lb-bot's state wins when its row is the NEWER state of it, as
+ * in Need you (`need-you.ts`): a request lb-bot lists as verified is not "Didn't land" because this
+ * device still holds an old failure. This device's row keeps its key and buttons and takes lb-bot's
+ * state, words and failure. Rows lb-bot does not list, and every row while its list is unread
+ * (`null`: an older lb-bot, a non-admin, a failed read), stay as this device holds them.
+ */
+export const withServerState = <R extends LedgerRow>(
+    rows: readonly R[],
+    activity: null | readonly LbBotActivityRequest[],
+): R[] => {
+    if (!activity || activity.length === 0) return [...rows];
+    const listed = new Map<string, LbBotActivityRequest>();
+    for (const req of activity) {
+        for (const id of ids(req)) {
+            const held = listed.get(id);
+            if (!held || req.updatedAt > held.updatedAt) listed.set(id, req);
+        }
+    }
+    return rows.map((row) => {
+        let theirs: LbBotActivityRequest | undefined;
+        for (const id of ids(row)) {
+            const req = listed.get(id);
+            if (req && (!theirs || req.updatedAt > theirs.updatedAt)) theirs = req;
+        }
+        if (!theirs || theirs.updatedAt * 1000 <= row.sortAt) return row;
+        const live = LIVE.has(theirs.state);
+        const outcome =
+            theirs.state === 'verified'
+                ? 'done'
+                : theirs.state === 'failed' || theirs.state === 'needs_match'
+                  ? 'failed'
+                  : theirs.state === 'cancelled'
+                    ? 'cancelled'
+                    : live
+                      ? 'running'
+                      : null;
+        if (!outcome) return row;
+        return {
+            ...row,
+            cancellable: false,
+            failureKind: theirs.failureKind as R['failureKind'],
+            outcome,
+            reason: theirs.reason,
+            retryable: theirs.retryable,
+            retryAt: 0,
+            settled: !live,
+            sortAt: theirs.updatedAt * 1000,
+            state: theirs.state,
+        };
+    });
+};

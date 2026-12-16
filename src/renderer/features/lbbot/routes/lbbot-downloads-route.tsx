@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, Link } from 'react-router';
 
@@ -13,6 +13,7 @@ import { describeFill } from '/@/renderer/features/lbbot/fill-vocabulary';
 import { useFillActions } from '/@/renderer/features/lbbot/hooks/use-fill-actions';
 import {
     caaCoverUrl,
+    useLbBotActivity,
     useLbBotAttention,
     useLbBotDownloadsShown,
     useLbBotWishlist,
@@ -25,6 +26,7 @@ import {
     FILTER_ORDER,
     LEDGER_MATCHES,
     LedgerFilter,
+    withServerState,
 } from '/@/renderer/features/lbbot/utils/activity-filters';
 import {
     drawnRow,
@@ -202,7 +204,10 @@ export const LbBotDownloadsPage = ({
 }: {
     initialSection?: DownloadsSection;
 }) => {
-    const rows = useFillLedger();
+    const ledger = useFillLedger();
+    // B-439: lb-bot's list says what lb-bot knows of a request this device also holds.
+    const activity = useLbBotActivity().data ?? null;
+    const rows = useMemo(() => withServerState(ledger, activity), [activity, ledger]);
     const [section, setSection] = useState<DownloadsSection>(initialSection);
     const wishlist = useLbBotWishlist();
     const wishlistCount = wishlist.data?.entries.length;
