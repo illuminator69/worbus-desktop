@@ -44,9 +44,9 @@ export const SearchResults = () => {
     const labelOf = (tab: string): string =>
         t(tab === 'advanced' ? 'page.setting.advanced' : `page.setting.${tab}Tab`);
 
-    const openAt = (tab: string) => (section: string) => {
+    const openAt = (tab: string) => (section: string, row?: string) => {
         setSettings({ tab });
-        setPendingScroll({ section, tab });
+        setPendingScroll({ row, section, tab });
         setSearch('');
     };
 

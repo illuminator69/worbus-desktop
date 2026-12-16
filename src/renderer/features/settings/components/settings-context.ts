@@ -8,7 +8,7 @@ export interface SettingsTabContextValue {
     /** Translated tab name, for the "Tab › Section" heading in the results. */
     label: string;
     /** In the search results only: leave the search and open the tab at this section. */
-    open?: (sectionTitle: string) => void;
+    open?: (sectionTitle: string, rowTitle?: string) => void;
     tab: string;
 }
 

@@ -4,7 +4,13 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { FORK_SEARCH_TERMS, KEYWORDS } from './settings-keywords.ts';
-import { extraShown, matchesSearch, sectionDrawn, sectionRows } from './settings-search.ts';
+import {
+    extraShown,
+    matchesSearch,
+    resultRowTitle,
+    sectionDrawn,
+    sectionRows,
+} from './settings-search.ts';
 
 /**
  * F5:  node --test src/renderer/features/settings/components/settings-search.harness.ts
@@ -172,4 +178,26 @@ test('searchReplacesTheTabsWithOneResultsListAcrossAllOfThem', () => {
     }
     const css = read('./settings-search-results.module.css');
     assert.match(css, /:not\(:has\(\[data-settings-section\]\)\)/);
+});
+
+// B-319: a result opens its tab at the row it found, not only at the section.
+test('aResultOpensAtTheFirstMatchingRowWhenTheSectionTitleDidNotMatch', () => {
+    // "queue" is in Autoplay's description, not in the section's title: the row is the result.
+    assert.equal(resultRowTitle('queue', 'Playback', ROWS), 'Autoplay');
+    // The section's own title matched: it is the result, no row.
+    assert.equal(resultRowTitle('playback', 'Playback', ROWS), undefined);
+    // No query, nothing found, or only a hidden row: no row.
+    assert.equal(resultRowTitle('', 'Playback', ROWS), undefined);
+    assert.equal(resultRowTitle('zzz', 'Playback', ROWS), undefined);
+    assert.equal(resultRowTitle('hidden one', 'Playback', ROWS), undefined);
+});
+
+test('theRowCarriesItsTitleForTheScrollAndTheHighlight', () => {
+    const option = read('./settings-option.tsx');
+    assert.match(option, /data-settings-row=/);
+    const section = read('./settings-section.tsx');
+    assert.match(section, /data-settings-row/);
+    assert.match(section, /data-settings-found/);
+    const css = read('./settings-option.module.css');
+    assert.match(css, /\[data-settings-found\]/);
 });
