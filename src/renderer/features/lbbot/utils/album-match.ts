@@ -93,9 +93,63 @@ export const normalizeArtistName = (value: string): string =>
  */
 const WORD_CHAR = String.raw`[\p{L}\p{M}\p{Nd}\p{Pc}]`;
 export const CREDIT_SEPARATORS = new RegExp(
-    String.raw`\s+-\s+|\s*(?:&|\+|,|;|•|(?<!${WORD_CHAR})(?:feat\.?|featuring|with|vs\.?|x)(?!${WORD_CHAR}))\s*`,
+    String.raw`\s+-\s+|\s*(?:&|\+|,|;|•|(?<!${WORD_CHAR})(?:feat\.?|featuring|with|vs\.?)(?!${WORD_CHAR}))\s*`,
     'iu',
 );
+
+/**
+ * B-398 (contract C4): `x` is the one keyword that is also a name ("X Ambassadors", "Malcolm X"), so
+ * it separates acts only as a whole word with an ordinary word on BOTH sides: the word right before
+ * it and the word right after it exist and neither is itself a separator (`feat`, `feat.`,
+ * `featuring`, `with`, `vs`, `vs.`, `x`, `&`, `+`, `,`, `;`, `•`, a spaced hyphen), nor written with
+ * one stuck to its inner end ("A, x B"). `A x B` and `X Ambassadors x Jamie N Commons` split; `X x X`
+ * does not.
+ */
+const CREDIT_X = new RegExp(String.raw`(?<!${WORD_CHAR})x(?!${WORD_CHAR})`, 'giu');
+const SEPARATOR_WORDS: ReadonlySet<string> = new Set([
+    '&',
+    '+',
+    ',',
+    '-',
+    ';',
+    '•',
+    'feat',
+    'feat.',
+    'featuring',
+    'vs',
+    'vs.',
+    'with',
+    'x',
+]);
+const SEPARATOR_EDGE = /[&+,;•]/u;
+const isOrdinaryWord = (word: string, edge: 'end' | 'start'): boolean => {
+    if (!word || SEPARATOR_WORDS.has(word.toLowerCase())) return false;
+    return !SEPARATOR_EDGE.test(edge === 'end' ? word[word.length - 1] : word[0]);
+};
+
+/** The credit with each `x` that separates acts written as `&`, which the split below knows. */
+const withXSeparators = (value: string): string => {
+    let out = value;
+    for (const match of value.matchAll(CREDIT_X)) {
+        const at = match.index;
+        const before = value.slice(0, at);
+        const after = value.slice(at + 1);
+        if (!/\s$/u.test(before) || !/^\s/u.test(after)) continue;
+        const prev = before.trimEnd().split(/\s+/u).pop() ?? '';
+        const next = after.trimStart().split(/\s+/u)[0] ?? '';
+        if (isOrdinaryWord(prev, 'end') && isOrdinaryWord(next, 'start')) {
+            out = `${out.slice(0, at)}&${out.slice(at + 1)}`;
+        }
+    }
+    return out;
+};
+
+/** A credit split into the acts it names, as written (trimmed, empty parts dropped). */
+export const splitCredit = (value: string): string[] =>
+    withXSeparators(value || '')
+        .split(CREDIT_SEPARATORS)
+        .map((part) => part.trim())
+        .filter(Boolean);
 
 /**
  * B-313 amendment (2026-11-12, the coordinator's ruling for both clients): an act written `A (B)`,
@@ -151,7 +205,7 @@ const creditedAct = (part: string): CreditedAct | null => {
 const creditedActs = (value: string): CreditedAct[] => {
     const whole = creditedAct(value || '');
     if (!whole) return [];
-    const parts = (value || '')
+    const parts = withXSeparators(value || '')
         .split(CREDIT_SEPARATORS)
         .map(creditedAct)
         .filter((act): act is CreditedAct => act !== null);
