@@ -2233,6 +2233,8 @@ export const applyFillStatus = (rgid: string, status: LbBotFillStatus, now = Dat
         lastSource: status.source,
         mp3WouldHelp: status.mp3WouldHelp,
         percent: status.percent,
+        // B-397: the walk-on sentence lives in `reason` while the fill is live too.
+        reason: status.reason,
         retryable: status.retryable,
         retryAt: status.retryAt ? status.retryAt * 1000 : 0,
         speedBps: status.speedBps,
