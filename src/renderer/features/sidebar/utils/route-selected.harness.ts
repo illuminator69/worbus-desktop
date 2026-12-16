@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { routeSelected } from './route-selected.ts';
+import { routeSelected, sidebarLinkTarget } from './route-selected.ts';
 
 const routes = ['/library', '/library/genres'];
 
@@ -12,4 +12,21 @@ test('libraryClaimsGenresOrdinarily', () => {
 test('libraryDoesNotClaimGenresFromBrowse', () => {
     assert.equal(routeSelected(routes, '/library/genres', '?from=browse'), false);
     assert.equal(routeSelected(routes, '/library', '?from=browse'), true);
+});
+
+test('a link to the page already open keeps its search, another page does not', () => {
+    const here = { pathname: '/listening', search: '?tab=history&period=2026' };
+    assert.deepEqual(sidebarLinkTarget('/listening', here), {
+        pathname: '/listening',
+        search: '?tab=history&period=2026',
+    });
+    assert.equal(sidebarLinkTarget('/downloads', here), '/downloads');
+    assert.equal(
+        sidebarLinkTarget('/listening', { pathname: '/listening', search: '' }),
+        '/listening',
+    );
+    assert.equal(
+        sidebarLinkTarget('/library', { pathname: '/library', search: '?x=1' }, ['/library']),
+        '/library',
+    );
 });

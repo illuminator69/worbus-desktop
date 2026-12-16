@@ -19,7 +19,10 @@ import { libraryToFixCount } from '/@/renderer/features/lbbot/lb-page-link';
 import { LIBRARY_FRAME_ROUTES } from '/@/renderer/features/library/library-routes';
 import { SidebarIcon } from '/@/renderer/features/sidebar/components/sidebar-icon';
 import { SidebarItem } from '/@/renderer/features/sidebar/components/sidebar-item';
-import { routeSelected } from '/@/renderer/features/sidebar/utils/route-selected';
+import {
+    routeSelected,
+    sidebarLinkTarget,
+} from '/@/renderer/features/sidebar/utils/route-selected';
 import {
     type SidebarEntry,
     type SidebarGroup,
@@ -225,6 +228,7 @@ export const SidebarGroups = ({ groups }: { groups: SidebarGroup[] }) => (
 export const SidebarMore = ({ entries }: { entries: SidebarEntry[] }) => {
     const { t } = useTranslation();
     const isSelected = useIsSelected();
+    const location = useLocation();
     // B-406: a badge folded into More still shows: a dot on More, the number on its entry.
     const badged = entries.filter((entry) => entry.badge);
 
@@ -270,7 +274,7 @@ export const SidebarMore = ({ entries }: { entries: SidebarEntry[] }) => {
                                 </span>
                             ) : undefined
                         }
-                        to={entry.route}
+                        to={sidebarLinkTarget(entry.route, location, entry.selectedRoutes)}
                     >
                         {entry.label}
                     </DropdownMenu.Item>

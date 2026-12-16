@@ -12,3 +12,19 @@ export const routeSelected = (
     }
     return selectedRoutes.includes(path);
 };
+
+/**
+ * B-465 review M-4: a sidebar link to the page already open keeps that page's search params
+ * (Listening's tab and range, Activity's chip), so the click stays where you are, as it did when
+ * those were component state. A link to another page, or a row that lists several routes, is as given.
+ */
+export const sidebarLinkTarget = (
+    to: string,
+    location: { pathname: string; search: string },
+    selectedRoutes?: readonly string[],
+): string | { pathname: string; search: string } => {
+    if (selectedRoutes || to === '') return to;
+    const path =
+        location.pathname.length > 1 ? location.pathname.replace(/\/+$/, '') : location.pathname;
+    return path === to && location.search ? { pathname: to, search: location.search } : to;
+};
