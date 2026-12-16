@@ -197,7 +197,8 @@ test('theRowCarriesItsTitleForTheScrollAndTheHighlight', () => {
     assert.match(option, /data-settings-row=/);
     const section = read('./settings-section.tsx');
     assert.match(section, /data-settings-row/);
-    assert.match(section, /data-settings-found/);
+    assert.match(section, /markFound\(row\)/);
+    assert.match(read('./mark-found.ts'), /data-settings-found/);
     const css = read('./settings-option.module.css');
     assert.match(css, /\[data-settings-found\]/);
 });

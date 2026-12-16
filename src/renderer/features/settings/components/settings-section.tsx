@@ -1,5 +1,6 @@
 import { Fragment, ReactNode, useContext, useEffect, useRef } from 'react';
 
+import { markFound } from './mark-found';
 import styles from './settings-search-results.module.css';
 import sectionStyles from './settings-section.module.css';
 
@@ -60,6 +61,10 @@ export const SettingsSection = ({ extra, extraKeywords, options, title }: Settin
         pendingScroll.section === titleText;
     // B-319: and, when the result was a row, to that row (centred), marked for a moment.
     const wantedRow = wanted ? pendingScroll.row : undefined;
+    // B-319: the mark's timer ends with the section, not with the effect below (which re-runs the
+    // moment the pending scroll is cleared).
+    const markCancel = useRef<(() => void) | null>(null);
+    useEffect(() => () => markCancel.current?.(), []);
     useEffect(() => {
         if (!wanted || !drawn) return;
         const row = wantedRow
@@ -69,8 +74,8 @@ export const SettingsSection = ({ extra, extraKeywords, options, title }: Settin
             : undefined;
         if (row) {
             row.scrollIntoView({ block: 'center' });
-            row.setAttribute('data-settings-found', '');
-            window.setTimeout(() => row.removeAttribute('data-settings-found'), 1700);
+            markCancel.current?.();
+            markCancel.current = markFound(row);
         } else {
             ref.current?.scrollIntoView({ block: 'start' });
         }
