@@ -92,3 +92,19 @@ test('B-397: an in-flight fill with an empty reason shows nothing new', () => {
     assert.deepEqual(describeFill(row({ lastSourcePeer: 'x', state: 'queued' })).sublines, ['@x']);
     assert.deepEqual(describeFill(row({ done: 1, state: 'downloading', total: 3 })).sublines, []);
 });
+
+test('B-397 review M-5: a failure sentence left on a re-queued row is not shown as a walk-on', () => {
+    // lb-bot clears `reason` and `failureKind` when a fill begins, but a row that went failed ->
+    // queued without a begin would carry both; a failure kind marks the sentence as the old failure.
+    for (const state of ['queued', 'downloading']) {
+        const view = describeFill(
+            row({
+                failureKind: 'transfer_failed',
+                lastSourcePeer: 'x',
+                reason: 'The download itself failed',
+                state,
+            }),
+        );
+        assert.ok(!view.sublines.includes('The download itself failed'), state);
+    }
+});

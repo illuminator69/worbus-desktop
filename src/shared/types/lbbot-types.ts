@@ -611,7 +611,7 @@ export interface LbBotFillStatus {
     /** Files COMPLETED — never completed+failed. `failed` is beside it. */
     done: number;
     failed: number;
-    /** Empty on anything that has not failed — read it unconditionally. */
+    /** Empty on anything that has not failed; a live row with one left over from an earlier failure shows no `reason`. */
     failureKind: LbBotFailureKind;
     /** lb-bot review group, when the album has one — required for Allow MP3. */
     groupId: string;
