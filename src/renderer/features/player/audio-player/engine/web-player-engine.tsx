@@ -11,6 +11,7 @@ import {
     retryStillApplies,
     whenToActOnError,
 } from '/@/renderer/features/player/audio-player/engine/retry-decision';
+import { createRetryTimer } from '/@/renderer/features/player/audio-player/engine/retry-timer';
 import { AudioPlayer, PlayerOnProgressProps } from '/@/renderer/features/player/audio-player/types';
 import { convertToLogVolume } from '/@/renderer/features/player/audio-player/utils/player-utils';
 import { setEngineSeekProbe } from '/@/renderer/features/player/hooks/startup-seek';
@@ -109,6 +110,8 @@ export const WebPlayerEngine = (props: WebPlayerEngineProps) => {
     // keeps its MediaError until it loads another source, so that object IS the failure, and it
     // cannot outlive its track); which element is current and whether the player plays, read
     // by event handlers and timers; and the last (element, playing) pair a render saw.
+    // B-413: the pending retry of each element, dropped on unmount and on a new source.
+    const retryTimers = useRef({ 1: createRetryTimer(), 2: createRetryTimer() });
     const failedInARow = useRef(0);
     const handledErrors = useRef(new WeakSet<MediaError>());
     const playerNumRef = useRef(playerNum);
@@ -118,6 +121,17 @@ export const WebPlayerEngine = (props: WebPlayerEngineProps) => {
     const lastTurn = useRef('');
     const [ReactPlayerComponent, setReactPlayerComponent] = useState<any>(null);
     const [isLoading, setIsLoading] = useState(true);
+
+    // B-413: no retry outlives the player, or the source it was for.
+    useEffect(() => {
+        const timers = retryTimers.current;
+        return () => {
+            timers[1].cancel();
+            timers[2].cancel();
+        };
+    }, []);
+    useEffect(() => () => retryTimers.current[1].cancel(), [src1]);
+    useEffect(() => () => retryTimers.current[2].cancel(), [src2]);
 
     useEffect(() => {
         let isMounted = true;
@@ -262,7 +276,7 @@ export const WebPlayerEngine = (props: WebPlayerEngineProps) => {
                     playingNow: playerNumRef.current,
                     srcNow: audio.src,
                 });
-            setTimeout(() => {
+            retryTimers.current[which].schedule(() => {
                 if (!stillApplies()) return;
                 if (!isPlayingRef.current) {
                     // Paused during the wait: no play nobody asked for. A later play retries.
