@@ -30,3 +30,16 @@ test('the_overlay_keeps_the_outline', () => {
     const rules = [...chip.matchAll(/\.chip[^{]*\{([^}]*)\}/g)].map((m) => m[1]).join('\n');
     assert.doesNotMatch(rules, /box-shadow/);
 });
+
+test('the_outline_variants_tint_on_hover_in_any_scheme', () => {
+    // B-461: not white (the chip overlay is white 5%, invisible on a light page).
+    const css = readFileSync(new URL('./hero-actions.module.css', import.meta.url), 'utf8');
+    assert.match(
+        css,
+        /\[data-variant='outline'\]:not\(:disabled\):hover\s*\{\s*background: alpha\(var\(--theme-colors-foreground\)/,
+    );
+    assert.match(
+        css,
+        /\[data-variant='accent-outline'\]:not\(:disabled\):hover\s*\{\s*background: alpha\(var\(--theme-colors-primary\)/,
+    );
+});

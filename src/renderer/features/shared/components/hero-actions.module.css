@@ -63,6 +63,25 @@
         cursor: default;
         opacity: 0.45;
     }
+
+    /* B-461: the chip overlay is white 5%, invisible over a light page's transparent outline
+       buttons. A tint of the text colour (and of the accent) reads in both schemes. */
+    @media (hover: hover) {
+        &[data-variant='outline']:not(:disabled):hover {
+            background: alpha(var(--theme-colors-foreground), 0.08);
+        }
+
+        &[data-variant='accent-outline']:not(:disabled):hover {
+            background: alpha(var(--theme-colors-primary), 0.14);
+        }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        &[data-variant='outline'],
+        &[data-variant='accent-outline'] {
+            transition: background-color 0.2s ease-in-out;
+        }
+    }
 }
 
 .play,
