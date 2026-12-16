@@ -158,6 +158,7 @@ import {
 } from '/@/renderer/features/lbbot/utils/artist-override';
 import { artistTapKey, createTapGuard } from '/@/renderer/features/lbbot/utils/artist-tap';
 import { artistLinkPath } from '/@/renderer/features/lbbot/utils/external-paths';
+import { frameInvalidations } from '/@/renderer/features/lbbot/utils/fill-frame-routing';
 import { followsAfterWrite, followsQueryKey } from '/@/renderer/features/lbbot/utils/follows';
 import { forgetAlbumCovers } from '/@/renderer/features/lbbot/utils/forget-album-covers';
 import {
@@ -2365,12 +2366,12 @@ export const applyFillFrame = (frame: LbBotFillFrame): void => {
         const { fills } = useActiveFillsStore.getState();
         const rgid = fills[key] ? key : fills[status.rgid] ? status.rgid : key || status.rgid;
         if (rgid) applyFillStatus(rgid, status);
-    } else if (frame.kind === 'gap') {
-        // The frame is a summary; the poll carries the tracks. Re-read now.
-        if (key) void registry.queryClient?.invalidateQueries({ queryKey: ['lbbot', 'gap', key] });
-        void registry.queryClient?.invalidateQueries({ queryKey: ['lbbot', 'fills'] });
-    } else if (frame.kind === 'wishlist') {
-        void registry.queryClient?.invalidateQueries({ queryKey: ['lbbot', 'wishlist'] });
+    } else {
+        // A gap frame is a summary and the poll carries the tracks: re-read the open gaps box now
+        // (B-387, contract C5); a wishlist frame re-reads the wishlist.
+        for (const queryKey of frameInvalidations(frame)) {
+            void registry.queryClient?.invalidateQueries({ queryKey: [...queryKey] });
+        }
     }
 };
 
