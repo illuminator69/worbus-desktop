@@ -63,7 +63,11 @@ const LbBotExternalArtistRoute = () => {
     const meta = useLbBotArtistMeta(artistMbid, artistName).data;
 
     // The Discography's own items (the same query, deduplicated), for "Get this artist".
-    const { discography, items } = useDiscographyItems({ artistMbid, ndId, owned: null });
+    const { discography: itemsRead, items } = useDiscographyItems({
+        artistMbid,
+        ndId,
+        owned: null,
+    });
 
     const releaseCount = discography.data?.indexed ? discography.data.releases.length : null;
     const links = [
@@ -99,7 +103,7 @@ const LbBotExternalArtistRoute = () => {
                             <GetArtistButton
                                 artistName={artistName}
                                 items={items}
-                                loading={discography.isLoading}
+                                loading={itemsRead.isLoading}
                             />
                         </Group>
                     </>
