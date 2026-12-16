@@ -619,3 +619,17 @@ test("with no index row the tag's id is used, and with no tag the row's", () => 
         'rg-index',
     );
 });
+
+// B-505 review M-3: a row for the tag's id AND a row naming this album's Navidrome id.
+test("the row naming the album's own id wins over a row for the tag's release-group id", () => {
+    const items = buildItems(
+        [owned({ id: 'al-1', rgid: 'rg-tag' })],
+        [
+            row({ navidromeAlbumIds: [], rgid: 'rg-tag', status: 'missing' }),
+            row({ navidromeAlbumIds: ['al-1'], rgid: 'rg-index', status: 'complete' }),
+        ],
+        [],
+    );
+    const mine = items.find((item) => item.albumId === 'al-1');
+    assert.equal(mine?.rgid, 'rg-index');
+});

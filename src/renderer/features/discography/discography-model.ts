@@ -106,8 +106,7 @@ const yearOf = (year: string): null | number => {
 };
 
 /**
- * One item per release. An owned album joins lb-bot's row by release-group id, else by the row naming
- * its Navidrome id; it takes its kind from that row (Call 6), and is partly owned when the row is
+ * One item per release. An owned album joins lb-bot's row naming its Navidrome id, else by release-group id; it takes its kind from that row (Call 6), and is partly owned when the row is
  * incomplete with a review group to act on. Rows nothing joined become missing (lb-bot says so) or
  * syncing (lb-bot no longer says missing but Navidrome has no album yet); a row that names a
  * Navidrome album the page has not listed is owned. A missing row whose title an owned album already
@@ -130,7 +129,8 @@ export const buildItems = (
     const items: DiscographyItem[] = [];
 
     for (const album of owned) {
-        const row = (album.rgid && byRgid.get(album.rgid)) || byAlbumId.get(album.id);
+        // B-505: the row naming this album's own Navidrome id first, then the tag's release group.
+        const row = byAlbumId.get(album.id) || (album.rgid && byRgid.get(album.rgid)) || undefined;
         if (row) joined.add(row);
         const compilation =
             album.isCompilation ||
