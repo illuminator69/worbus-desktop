@@ -7,7 +7,11 @@ import { generatePath, Link, useParams } from 'react-router';
 import styles from './album-artist-detail-content.module.css';
 
 import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
-import { HeldRows, nextHeldRows } from '/@/renderer/features/artists/artist-track-list-model';
+import {
+    HeldRows,
+    nextHeldRows,
+    uniqueById,
+} from '/@/renderer/features/artists/artist-track-list-model';
 import { AlbumArtistGridCarousel } from '/@/renderer/features/artists/components/album-artist-grid-carousel';
 import { ArtistShelves } from '/@/renderer/features/artists/components/artist-shelves';
 import {
@@ -196,11 +200,13 @@ const ArtistPopular = ({
         }),
         enabled: canStartQuery,
     });
-    const songs = useHeldRows(
+    const heldSongs = useHeldRows(
         topSongsQuery.data?.items ?? NO_SONGS,
         topSongsQuery.isFetching,
         `${serverId}:${routeId}:${type}`,
     );
+    // One row per song, in the list and in the queue "play" builds from it (B-596).
+    const songs = useMemo(() => uniqueById(heldSongs), [heldSongs]);
     const isLoading = topSongsQuery.isLoading;
 
     if (!canStartQuery) return null;

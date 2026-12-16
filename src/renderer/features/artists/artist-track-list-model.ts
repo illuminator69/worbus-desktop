@@ -8,6 +8,26 @@
 export type TrackListToggle = 'less' | 'more' | null;
 
 /**
+ * The songs with each id once, the first occurrence kept and the order kept (B-596). Everyone's
+ * list is Navidrome's `getTopSongs`, which can name one library song for two chart entries; two
+ * rows with one key are not removed cleanly when the list changes, and "5" would not mean five
+ * different songs. An item with no id is kept.
+ */
+export const uniqueById = <T>(
+    items: readonly T[],
+    idOf: (item: T) => string | undefined = (item) => (item as null | { id?: string })?.id,
+): T[] => {
+    const seen = new Set<string>();
+    return items.filter((item) => {
+        const id = idOf(item);
+        if (id === undefined) return true;
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+    });
+};
+
+/**
  * The rows on screen: `initial` folded, at most `max` unfolded. The toggle is "See more" while
  * folded and there is more to show, "Show less" while unfolded and there was something folded away,
  * and absent when everything fits folded.
@@ -24,9 +44,10 @@ export const visibleTracks = <T>({
     songs: readonly T[];
 }): { rows: T[]; toggle: TrackListToggle } => {
     const cap = Math.max(initial, max);
-    if (songs.length <= initial) return { rows: [...songs], toggle: null };
-    if (!expanded) return { rows: songs.slice(0, initial), toggle: 'more' };
-    return { rows: songs.slice(0, cap), toggle: 'less' };
+    const unique = uniqueById(songs);
+    if (unique.length <= initial) return { rows: unique, toggle: null };
+    if (!expanded) return { rows: unique.slice(0, initial), toggle: 'more' };
+    return { rows: unique.slice(0, cap), toggle: 'less' };
 };
 
 /**

@@ -10,6 +10,7 @@ import { ItemTableListColumn } from '/@/renderer/components/item-list/item-table
 import { ItemControls } from '/@/renderer/components/item-list/types';
 import { ListContext } from '/@/renderer/context/list-context';
 import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
+import { uniqueById } from '/@/renderer/features/artists/artist-track-list-model';
 import { AlbumArtistDetailTopSongsListHeader } from '/@/renderer/features/artists/components/album-artist-detail-top-songs-list-header';
 import { useRemoteAwarePlayerSong } from '/@/renderer/features/hub/hooks/use-remote-aware';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
@@ -53,8 +54,11 @@ const AlbumArtistDetailTopSongsListRoute = () => {
         }),
     );
 
-    const itemCount = topSongsQuery?.data?.items?.length || 0;
-    const songs = useMemo(() => topSongsQuery?.data?.items || [], [topSongsQuery?.data?.items]);
+    const songs = useMemo(
+        () => uniqueById(topSongsQuery?.data?.items || []),
+        [topSongsQuery?.data?.items],
+    );
+    const itemCount = songs.length;
 
     const tableConfig = useSettingsStore((state) => state.lists[ItemListKey.SONG]?.table);
     const currentSong = useRemoteAwarePlayerSong();
