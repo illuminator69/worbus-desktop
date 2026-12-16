@@ -20,8 +20,12 @@ test('the_unowned_cover_returns_to_full_colour_on_hover_and_focus', () => {
     assert.match(css, /\.cover\.unowned\s*\{\s*transition: opacity 0\.2s ease-in-out;/);
 });
 
-test('the_unowned_tile_lifts_the_hover_shade_and_keeps_its_dashed_border', () => {
-    assert.match(css, /\.shade\.shade-unowned:hover\s*\{[^]*?&::before\s*\{\s*opacity: 0;/);
+test('the_unowned_tile_keeps_only_a_light_hover_shade_and_its_dashed_border', () => {
+    // The owner's ruling of 2026-12-16: a light shade stays (the card's own is 0.7 dark / 0.5 light).
+    assert.match(
+        css,
+        /\.shade\.shade-unowned:hover\s*\{\s*@mixin dark\s*\{\s*&::before\s*\{\s*opacity: 0\.2;[^]*?@mixin light\s*\{\s*&::before\s*\{\s*opacity: 0\.15;/,
+    );
     assert.match(tsx, /\[styles\.shadeUnowned\]: isUnowned && !cover/);
     assert.match(css, /\.cover\.unowned\s*\{\s*border: 1px dashed/);
 });
