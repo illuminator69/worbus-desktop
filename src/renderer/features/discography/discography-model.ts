@@ -142,7 +142,9 @@ export const buildItems = (
                   compilation,
               );
         const partly = row?.status === 'incomplete' && !!row.groupId;
-        const rgid = album.rgid || row?.rgid || '';
+        // B-505: lb-bot's index row first, so a retag or an album override does not hide the album
+        // from ListenBrainz's plays and label; the file's tag only where no row joined.
+        const rgid = row?.rgid || album.rgid || '';
         items.push({
             addedAt: album.addedAt,
             albumId: album.id,
