@@ -215,6 +215,13 @@ export const rowNotice = (
     return gone[shown.entry.rgid]?.how === 'withdrawn' ? 'naviConnect.asks.goneWithdrawn' : null;
 };
 
+/** B-520: the "Asked for" heading is for a server where asks wait for an admin. With approval off
+ *  the rows keep their place (Ruling 18) but the heading goes. An answer that does not say keeps it. */
+export const showAskedHeading = (
+    askedRows: number,
+    asksNeedApproval: boolean | undefined,
+): boolean => askedRows > 0 && asksNeedApproval !== false;
+
 /** Every row read during this visit, as last read (for a row that then leaves elsewhere). */
 export const rememberRows = <T extends { rgid: string }>(
     seen: Readonly<Record<string, T>>,

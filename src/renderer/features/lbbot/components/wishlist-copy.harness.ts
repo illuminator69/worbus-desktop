@@ -12,6 +12,7 @@ import {
     rowActions,
     rowNotice,
     sectionRows,
+    showAskedHeading,
     wishlistAfterWrite,
     wishlistAsRead,
     wishlistChangedReads,
@@ -573,4 +574,13 @@ test('a_stale_row_and_a_withdrawn_row_say_so_on_the_row', () => {
 test('the_goneElsewhere_words_exist', () => {
     const en = JSON.parse(readFileSync('src/i18n/locales/en.json', 'utf8'));
     assert.equal(en.naviConnect.asks.goneElsewhere, 'No longer on the list');
+});
+
+// B-520: with approval switched off the "Asked for" heading leaves, the rows stay where they are.
+test('asked_heading_follows_the_approval_switch', () => {
+    assert.equal(showAskedHeading(2, true), true);
+    assert.equal(showAskedHeading(2, false), false);
+    assert.equal(showAskedHeading(0, true), false);
+    // an answer that does not say (older lb-bot) keeps the heading as before
+    assert.equal(showAskedHeading(2, undefined), true);
 });

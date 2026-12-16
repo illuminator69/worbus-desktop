@@ -14,6 +14,7 @@ import {
     rowActions,
     rowNotice,
     sectionRows,
+    showAskedHeading,
     wishlistEmptyLine,
     WishlistGone,
     WishlistPlacement,
@@ -390,22 +391,25 @@ export const WishlistList = () => {
         );
     };
 
+    const askedHeading = showAskedHeading(asked.length, data?.asksNeedApproval);
     const waiting = asked.filter((r) => r.kind === 'row' && r.entry.state === 'asked').length;
 
     return (
         <Stack gap="lg">
             {asked.length > 0 && (
                 <Stack data-wishlist-section="asked" gap="sm">
-                    <Text fw={600}>
-                        {t('naviConnect.asks.askedFor')}
-                        {waiting > 0 ? ` (${waiting})` : ''}
-                    </Text>
+                    {askedHeading && (
+                        <Text fw={600}>
+                            {t('naviConnect.asks.askedFor')}
+                            {waiting > 0 ? ` (${waiting})` : ''}
+                        </Text>
+                    )}
                     {asked.map(row)}
                 </Stack>
             )}
             {list.length > 0 && (
                 <Stack data-wishlist-section="list" gap="sm">
-                    {asked.length > 0 && <Text fw={600}>{t('naviConnect.asks.onTheList')}</Text>}
+                    {askedHeading && <Text fw={600}>{t('naviConnect.asks.onTheList')}</Text>}
                     {list.map(row)}
                 </Stack>
             )}
