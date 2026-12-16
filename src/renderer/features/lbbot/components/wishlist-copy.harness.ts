@@ -6,6 +6,7 @@ import {
     activityPageCopy,
     askLine,
     failedRowWishlistExplain,
+    othersAsking,
     placeRows,
     refusalToasts,
     rememberRows,
@@ -583,4 +584,55 @@ test('asked_heading_follows_the_approval_switch', () => {
     assert.equal(showAskedHeading(0, true), false);
     // an answer that does not say (older lb-bot) keeps the heading as before
     assert.equal(showAskedHeading(2, undefined), true);
+});
+
+// B-507: an admin removing an album other people asked for is asked first, with their number.
+test('others_asking_counts_people_other_than_the_admin', () => {
+    const at = 1;
+    assert.equal(othersAsking([], 'root'), 0);
+    // the admin's own ask only: no confirm
+    assert.equal(othersAsking([{ askedAt: at, user: 'root' }], 'root'), 0);
+    assert.equal(
+        othersAsking([{ askedAt: at, user: 'Root' }], 'root'),
+        0,
+        'names compare without case',
+    );
+    assert.equal(
+        othersAsking(
+            [
+                { askedAt: at, user: 'root' },
+                { askedAt: at, user: 'bob' },
+                { askedAt: at, user: 'carol' },
+            ],
+            'root',
+        ),
+        2,
+    );
+    // the same person twice is one person
+    assert.equal(
+        othersAsking(
+            [
+                { askedAt: at, user: 'bob' },
+                { askedAt: at, user: 'bob' },
+            ],
+            'root',
+        ),
+        1,
+    );
+    // who the admin is not known: every asker counts, which errs toward asking first
+    assert.equal(othersAsking([{ askedAt: at, user: 'root' }], ''), 1);
+    // an lb-bot that does not name askers gives none
+    assert.equal(othersAsking(undefined, 'root'), 0);
+});
+
+test('the_remove_confirm_words_exist', () => {
+    const en = JSON.parse(readFileSync('src/i18n/locales/en.json', 'utf8'));
+    assert.equal(
+        en.naviConnect.asks.removeConfirm_one,
+        'Remove {{title}}? {{count}} person asked for it.',
+    );
+    assert.equal(
+        en.naviConnect.asks.removeConfirm_other,
+        'Remove {{title}}? {{count}} people asked for it.',
+    );
 });

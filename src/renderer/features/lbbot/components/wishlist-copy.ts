@@ -204,6 +204,21 @@ export type WishlistShownRow<T> =
     | { entry: T; kind: 'row' | 'stale' }
     | { how: WishlistGone['how']; kind: 'gone'; rgid: string; title: string };
 
+/** B-507: how many people other than `me` asked for a row, from the askers an admin's answer
+ *  names (distinct names, compared without case). Zero for an answer that names nobody. */
+export const othersAsking = (
+    askers: readonly { user: string }[] | undefined,
+    me: string,
+): number => {
+    const mine = me.trim().toLowerCase();
+    const others = new Set<string>();
+    for (const asker of askers ?? []) {
+        const name = asker.user.trim().toLowerCase();
+        if (name !== mine || !mine) others.add(name);
+    }
+    return others.size;
+};
+
 /** B-521, B-522: the words a row carries about what happened to it, or null. A row gone on another
  *  device is `stale` ("No longer on the list"); one this page withdrew from that stays, because
  *  someone else still wants it, says "Withdrawn". */

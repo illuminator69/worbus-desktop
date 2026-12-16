@@ -7,8 +7,10 @@ import styles from '../routes/lbbot-downloads-route.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { ReleasePill } from '/@/renderer/features/discography/components/release-pill';
+import { confirmRemoveAsk } from '/@/renderer/features/lbbot/components/remove-ask-confirm';
 import {
     askLine,
+    othersAsking,
     placeRows,
     rememberRows,
     rowActions,
@@ -244,7 +246,20 @@ export const WishlistList = () => {
             <Button
                 disabled={off}
                 key="remove"
-                onClick={() => void takeOff(entry, 'removed')}
+                onClick={() => {
+                    // B-507: an admin's removal takes other people's asks along: ask first.
+                    const others = othersAsking(entry.askers, account);
+                    if (others === 0) {
+                        void takeOff(entry, 'removed');
+                        return;
+                    }
+                    confirmRemoveAsk({
+                        count: others,
+                        onConfirm: () => void takeOff(entry, 'removed'),
+                        removeLabel: t('naviConnect.wishlist.remove'),
+                        title: name(entry),
+                    });
+                }}
                 variant="subtle"
             >
                 {t('naviConnect.wishlist.remove')}

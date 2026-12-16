@@ -1973,6 +1973,8 @@
             "goneWithdrawn": "Withdrawn",
             "noteLabel": "A note for whoever asked (optional)",
             "onTheList": "On the list",
+            "removeConfirm_one": "Remove {{title}}? {{count}} person asked for it.",
+            "removeConfirm_other": "Remove {{title}}? {{count}} people asked for it.",
             "show": "Show",
             "wanted": "On the list. The server is looking for it.",
             "wantedGaps": "On the list. The server is looking for the missing tracks.",

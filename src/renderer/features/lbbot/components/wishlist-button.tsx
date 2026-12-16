@@ -2,11 +2,14 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { WishlistControl } from '/@/renderer/features/discography/album-page-state';
+import { confirmRemoveAsk } from '/@/renderer/features/lbbot/components/remove-ask-confirm';
+import { othersAsking } from '/@/renderer/features/lbbot/components/wishlist-copy';
 import {
     useHubSupports,
     useLbBotWishlist,
     useWishlistActions,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { useHubStore } from '/@/renderer/store/hub.store';
 import { Button } from '/@/shared/components/button/button';
 import { Icon } from '/@/shared/components/icon/icon';
 import { LbBotResult, LbBotWishlistKind, LbBotWishlistWrite } from '/@/shared/types/lbbot-types';
@@ -43,6 +46,7 @@ export const WishlistButton = ({
     const supported = useHubSupports('GET /lb/wishlist');
     const wishlist = useLbBotWishlist();
     const { add, remove } = useWishlistActions();
+    const me = useHubStore((state) => state.user?.name ?? '');
     const [busy, setBusy] = useState(false);
     if (!supported || !rgid || !wishlist.data) return null;
     const act = async (action: () => Promise<boolean>) => {
@@ -80,7 +84,26 @@ export const WishlistButton = ({
                 <Button
                     data-wishlist-remove={control.action ?? ''}
                     loading={busy}
-                    onClick={() => void act(() => remove(rgid))}
+                    onClick={() => {
+                        // B-507: an admin's removal takes other people's asks along: ask first.
+                        const others =
+                            control.action === 'remove'
+                                ? othersAsking(
+                                      wishlist.data?.entries.find((e) => e.rgid === rgid)?.askers,
+                                      me,
+                                  )
+                                : 0;
+                        if (others === 0) {
+                            void act(() => remove(rgid));
+                            return;
+                        }
+                        confirmRemoveAsk({
+                            count: others,
+                            onConfirm: () => void act(() => remove(rgid)),
+                            removeLabel: t('naviConnect.wishlist.remove'),
+                            title,
+                        });
+                    }}
                     size={size}
                     variant="subtle"
                 >
