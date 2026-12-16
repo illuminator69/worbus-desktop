@@ -248,6 +248,7 @@ const VolumeButton = () => {
                  */}
                 <div style={{ alignItems: 'center', display: 'flex' }}>
                     <ActionIcon
+                        aria-label={muted ? t('player.muted') : t('player.mute')}
                         icon={muted ? 'volumeMute' : volume > 50 ? 'volumeMax' : 'volumeNormal'}
                         iconProps={{
                             color: muted ? 'muted' : undefined,

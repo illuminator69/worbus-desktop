@@ -105,3 +105,16 @@ test('a_label_that_names_a_state_follows_the_state', () => {
     );
     assert.doesNotMatch(visualizer, /aria-label=\{t\('action\.openLink'\)\}/);
 });
+
+test('buttons_whose_tooltip_is_not_text_name_themselves', () => {
+    // B-456 (the lane D walk, 2026-12-16): the player bar's Previous and Next have an element for a
+    // tooltip and the volume's is a number: none of them gave the button a name; nor did the sticky
+    // header bar's round Play (DefaultPlayButton).
+    const center = read('features/player/components/center-controls.tsx');
+    assert.match(center, /aria-label=\{t\('player\.previous'\)\}/);
+    assert.match(center, /aria-label=\{t\('player\.next'\)\}/);
+    const volume = read('features/player/components/volume-group.tsx');
+    assert.match(volume, /aria-label=\{muted \? t\('player\.muted'\) : t\('player\.mute'\)\}/);
+    const play = read('features/shared/components/play-button.tsx');
+    assert.match(play, /aria-label=\{t\('player\.play'\)\}/);
+});
