@@ -59,6 +59,10 @@ export interface LbBotDownloadResult {
     /** A fill for this release was already in flight; the second tap is a no-op. */
     existing: boolean;
     ok: boolean;
+    /** B-650: what lb-bot understood of `overruleNames` (on `existing`, the running fill's own
+     *  value). Undefined when the answer carries none (an older lb-bot, or a hub that dropped the
+     *  key): the app then claims nothing about how the files are filed. */
+    overruleNames?: boolean;
     releaseMbid: string;
     /** HTTP status, or 0 when the request never left this process. */
     status: number;
@@ -613,6 +617,9 @@ export interface LbBotFillStatus {
     failed: number;
     /** Empty on anything that has not failed; a live row with one left over from an earlier failure shows no `reason`. */
     failureKind: LbBotFailureKind;
+    /** B-650 (contract C-5): lb-bot will start this fill's "download it anyway" (the failure card's
+     *  request, with no source). Only ever true for an admin. Undefined when not carried. */
+    forceable?: boolean;
     /** lb-bot review group, when the album has one — required for Allow MP3. */
     groupId: string;
     /** B-084: audio files of the current source's folder (the peer's full listing,
@@ -621,11 +628,18 @@ export interface LbBotFillStatus {
     leftOut?: number;
     /** The search rejected mp3s and would have found something with them. */
     mp3WouldHelp: boolean;
+    /** B-650: the fill's CURRENT source was asked for at the person's word and its files are filed
+     *  under their own titles (true to the source, as `allFiles` is). Undefined when not carried. */
+    overruleNames?: boolean;
     percent: number;
     /** The per-fill quality override this download was started with, if any. */
     quality: string;
     /** lb-bot's own sentence for a failure. Shown verbatim. */
     reason: string;
+    /** B-650: why the fill was refused beyond `failureKind`: `"other_versions"` (the picked folder's
+     *  files are named as other versions of the album's tracks), or `""`. Undefined when not
+     *  carried: absent keeps the last said value, `""` replaces it. */
+    refusal?: string;
     releaseMbid: string;
     /**
      * Whether a *plain* Retry is worth offering. Deliberately false for a format
@@ -901,7 +915,7 @@ export interface LbBotGapSource {
      */
     files: LbBotSourceFile[];
     filesTruncated: boolean;
-    /** live / compilation / risk. */
+    /** live / compilation / risk, and lb-bot's own labels (shown as sent). */
     flags: string[];
     /** → `sourceFolder` on an album download. */
     folder: string;
@@ -909,6 +923,10 @@ export interface LbBotGapSource {
     freeSlot: boolean;
     /** → `sourceId` on a gap fetch. Its index in this list. */
     id: number;
+    /** B-650 (contract C-7): the folder's files are named as other versions of the album's
+     *  tracks; its label is in `flags`. Such a row is never recommended and never taken by one tap.
+     *  Undefined from an lb-bot that does not check (not known). */
+    otherVersions?: boolean;
     /** → `sourceUsername` on an album download. */
     peer: string;
     queueLength: number;

@@ -257,12 +257,16 @@ const downloadAlbum = (
     allowMp3?: boolean,
     /** B-084: ask the picked folder for every audio file (needs `source`). */
     allFiles?: boolean,
+    /** B-650: download it anyway - the picked `source`, or (with no source) the folder lb-bot
+     *  refused for this release. */
+    overruleNames?: boolean,
 ): Promise<LbBotDownloadResult> =>
     ipcRenderer.invoke('lbbot-download-album', {
         allFiles,
         allowMp3,
         artist: edition?.artist,
         excludeUsers,
+        overruleNames,
         quality,
         releaseMbid: edition?.releaseMbid,
         rgid,

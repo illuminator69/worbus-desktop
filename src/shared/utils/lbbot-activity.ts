@@ -12,6 +12,9 @@ export interface LbBotActivityRequest {
     gapFill: boolean;
     groupId: string;
     reason: string;
+    /** B-650 (contract C-5, review F12): lb-bot's refusal beyond `failureKind`
+     *  (`"other_versions"`), or "" (none, or an lb-bot that does not say). */
+    refusal: string;
     releaseMbid: string;
     retryable: boolean;
     rgid: string;
@@ -47,6 +50,7 @@ export const activityRequests = (answer: unknown): LbBotActivityRequest[] | null
                 gapFill: r.gapFill === true,
                 groupId,
                 reason: str(r.reason),
+                refusal: str(r.refusal),
                 releaseMbid,
                 retryable: r.retryable === true,
                 rgid: str(r.rgid),

@@ -253,16 +253,35 @@ export const mergePreviewParams = (plan: {
 }): { from_nd_id: string; nd_id: string } => ({ from_nd_id: plan.fromNdId, nd_id: plan.ndId });
 
 /**
+ * B-650 (contract C-1): which of the two "download it anyway" requests these arguments are.
+ * `picked`: the picker's row, with the peer AND the folder. `card`: the failure card, with neither
+ * (lb-bot takes the folder from the fill it refused). `bad`: one without the other, which lb-bot
+ * answers 400 and the client never sends. null: not asked.
+ */
+export const overruleShape = (args: {
+    overruleNames?: boolean;
+    sourceFolder?: string;
+    sourceUsername?: string;
+}): 'bad' | 'card' | 'picked' | null => {
+    if (args.overruleNames !== true) return null;
+    if (args.sourceUsername && args.sourceFolder) return 'picked';
+    if (!args.sourceUsername && !args.sourceFolder) return 'card';
+    return 'bad';
+};
+
+/**
  * The body of `POST /lb/album/download`. `allFiles` (B-084) rides only when it is
  * `true` AND a source was picked (`sourceUsername`): lb-bot answers 400 to all-files
  * without a pick, so the client never sends one. The hub drops unlisted keys, so
- * every key here is in its allowlist.
+ * every key here is in its allowlist. `overruleNames` (B-650) rides only as `true`, and only in one
+ * of `overruleShape`'s two shapes.
  */
 export const albumDownloadBody = (args: {
     allFiles?: boolean;
     allowMp3?: boolean;
     artist?: string;
     excludeUsers?: string[];
+    overruleNames?: boolean;
     quality?: string;
     releaseMbid?: string;
     rgid: string;
@@ -288,4 +307,7 @@ export const albumDownloadBody = (args: {
     ...(args.excludeUsers?.length ? { excludeUsers: args.excludeUsers } : {}),
     ...(args.allowMp3 ? { allowMp3: true } : {}),
     ...(args.allFiles === true && args.sourceUsername ? { allFiles: true } : {}),
+    ...(overruleShape(args) === 'picked' || overruleShape(args) === 'card'
+        ? { overruleNames: true }
+        : {}),
 });
