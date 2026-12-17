@@ -62,7 +62,7 @@ test('every_context_menu_offers_select_only_through_select_action', () => {
 test('select_mode_acts_as_ctrl_click_and_ends_three_ways', () => {
     assert.match(
         read('src/renderer/components/item-list/helpers/item-list-controls.ts'),
-        /event\.ctrlKey \|\| event\.metaKey \|\| isTouchSelecting\(\)/,
+        /event\.ctrlKey \|\| event\.metaKey \|\| isTouchSelecting\(internalState\)/,
     );
     const bar = read('src/renderer/components/item-list/selection-dialog.tsx');
     assert.match(bar, /event\.key === 'Escape'/);
@@ -74,4 +74,10 @@ test('select_mode_acts_as_ctrl_click_and_ends_three_ways', () => {
         /<TouchSelectBar /,
     );
     assert.match(bar, /if \(!isTouchSelecting\) return null/);
+    // I1: only a list that mounts the bar offers Select, and the controls pass that list
+    assert.match(
+        read('src/renderer/components/item-list/helpers/item-list-controls.ts'),
+        /selectList: hasSelectBar\(internalState\)/,
+    );
+    assert.match(bar, /registerSelectBar\(internalState\)/);
 });

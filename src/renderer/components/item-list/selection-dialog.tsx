@@ -10,7 +10,8 @@ import {
     useItemListStateSubscription,
 } from '/@/renderer/components/item-list/helpers/item-list-state';
 import {
-    setTouchSelecting,
+    endTouchSelecting,
+    registerSelectBar,
     useTouchSelecting,
 } from '/@/renderer/components/item-list/helpers/touch-select';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
@@ -53,7 +54,7 @@ export const SelectionDialog = ({ internalState }: { internalState: ItemListStat
         state ? state.selected.size : 0,
     );
 
-    const isTouchSelecting = useTouchSelecting();
+    const isTouchSelecting = useTouchSelecting(internalState);
     // The key hint opens under the pointer, and on a tap, which has no hover to wait for.
     const [isHintOpen, setIsHintOpen] = useState(false);
 
@@ -64,19 +65,19 @@ export const SelectionDialog = ({ internalState }: { internalState: ItemListStat
             hadSelection.current = true;
         } else if (hadSelection.current) {
             hadSelection.current = false;
-            setTouchSelecting(false);
+            endTouchSelecting(internalState);
         }
-    }, [selectedCount]);
+    }, [internalState, selectedCount]);
 
     useEffect(() => {
         if (!isTouchSelecting) return;
 
         const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') setTouchSelecting(false);
+            if (event.key === 'Escape') endTouchSelecting(internalState);
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [isTouchSelecting]);
+    }, [internalState, isTouchSelecting]);
 
     const handleClearSelection = () => {
         internalState.clearSelected();
@@ -155,7 +156,7 @@ export const SelectionDialog = ({ internalState }: { internalState: ItemListStat
                         <Group gap="xs">
                             {isTouchSelecting && (
                                 <Button
-                                    onClick={() => setTouchSelecting(false)}
+                                    onClick={() => endTouchSelecting(internalState)}
                                     size="compact-xs"
                                     variant="filled"
                                 >
@@ -189,7 +190,10 @@ export const SelectionDialog = ({ internalState }: { internalState: ItemListStat
  * while the touch menu's Select mode is on, so its count and Done are there and the mouse list is as before.
  */
 export const TouchSelectBar = ({ internalState }: { internalState: ItemListStateActions }) => {
-    const isTouchSelecting = useTouchSelecting();
+    const isTouchSelecting = useTouchSelecting(internalState);
+
+    // This list has the bar: its touch menu may offer Select, and the mode ends with the list.
+    useEffect(() => registerSelectBar(internalState), [internalState]);
 
     if (!isTouchSelecting) return null;
 

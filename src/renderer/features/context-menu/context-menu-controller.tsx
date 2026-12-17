@@ -31,12 +31,12 @@ import {
 interface ContextMenuControllerProps {
     cmd: ContextMenuCommand;
     event: React.MouseEvent<unknown>;
-    /** The menu was opened from a list row (a selection bar exists): its touch menu offers Select. */
-    selectable?: boolean;
+    /** The list (its state) the menu was opened from, when that list has a selection bar: the touch menu offers Select. */
+    selectList?: object;
 }
 
 export const ContextMenuController = createCallable<ContextMenuControllerProps, void>(
-    ({ call, cmd, event, selectable }) => {
+    ({ call, cmd, event, selectList }) => {
         const { libraryId } = useParams() as { libraryId: string };
         const queryClient = useQueryClient();
 
@@ -78,7 +78,7 @@ export const ContextMenuController = createCallable<ContextMenuControllerProps, 
 
         return (
             <ContextMenu input={input}>
-                <MenuSelectableContext.Provider value={!!selectable}>
+                <MenuSelectableContext.Provider value={selectList ?? null}>
                     <ContextMenu.Target>
                         <div
                             ref={triggerRef}
