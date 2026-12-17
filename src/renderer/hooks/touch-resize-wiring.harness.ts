@@ -49,3 +49,10 @@ test('sidebar_playlist_moves_are_touch_only_and_reuse_the_drop_paths', () => {
     assert.match(list, /buildPlaylistNameInFolder\(/);
     assert.match(list, /handleReorder\(\[playlist\.id\]/);
 });
+
+test('a_second_finger_ends_a_started_resize_instead_of_leaving_it_armed', () => {
+    const hook = read('src/renderer/hooks/use-touch-resize-edge.ts');
+    const touchstart = hook.slice(hook.indexOf("'touchstart'"), hook.indexOf("'touchmove'"));
+    assert.match(touchstart, /endPress\(\);/);
+    assert.doesNotMatch(touchstart, /press = null;\s+const touch/);
+});

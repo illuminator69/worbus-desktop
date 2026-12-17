@@ -112,7 +112,8 @@ const install = () => {
     document.addEventListener(
         'touchstart',
         (event) => {
-            press = null;
+            // A second finger ends a resize that has started (feeds the mouseup), so no handle stays armed.
+            endPress();
             const touch = event.touches[0];
             if (!touch || event.touches.length !== 1) return;
             const target = hitUncovered(touch.clientX, touch.clientY);
