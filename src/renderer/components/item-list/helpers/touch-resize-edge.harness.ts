@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { pickEdge, TOUCH_EDGE_SLOP } from './touch-resize-edge.ts';
+import { decideEdgeDrag, pickEdge, TOUCH_EDGE_SLOP } from './touch-resize-edge.ts';
 
 /** I-085 T5:  node --test src/renderer/components/item-list/helpers/touch-resize-edge.harness.ts */
 
@@ -51,4 +51,14 @@ test('a_horizontal_edge_is_measured_in_y', () => {
     assert.equal(pickEdge([top], 1000, 510), 'queue');
     assert.equal(pickEdge([top], 1000, 520), null);
     assert.equal(pickEdge([top], 800, 502), null);
+});
+
+test('a_tap_waits_a_sideways_move_resizes_a_vertical_move_passes_through', () => {
+    assert.equal(decideEdgeDrag('x', 0, 0), 'wait');
+    assert.equal(decideEdgeDrag('x', 2, 1), 'wait');
+    assert.equal(decideEdgeDrag('x', 6, 1), 'resize');
+    assert.equal(decideEdgeDrag('x', -6, 2), 'resize');
+    assert.equal(decideEdgeDrag('x', 1, 30), 'pass'); // a flick down: the list scrolls
+    assert.equal(decideEdgeDrag('y', 1, 30), 'resize');
+    assert.equal(decideEdgeDrag('y', 30, 1), 'pass');
 });

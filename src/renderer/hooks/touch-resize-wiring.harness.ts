@@ -28,7 +28,11 @@ test('the_three_resize_handles_register_a_touch_edge', () => {
 
 test('the_touch_zone_is_decided_by_pointer_type_not_by_a_wider_handle', () => {
     const hook = read('src/renderer/hooks/use-touch-resize-edge.ts');
-    assert.match(hook, /isFingerOrPen\(event\.pointerType\)/);
+    assert.match(hook, /event\.pointerType !== 'pen'/);
+    assert.match(hook, /'touchstart'/);
+    // tap versus drag: nothing starts on the press, and only a cancelable first move is cancelled
+    assert.match(hook, /decideEdgeDrag\(/);
+    assert.doesNotMatch(hook, /'touchstart',\s*\(event\) => \{[^]*?preventDefault/);
     assert.doesNotMatch(
         read('src/renderer/features/shared/components/resize-handle.module.css'),
         /12px/,

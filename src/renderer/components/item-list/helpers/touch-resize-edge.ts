@@ -45,3 +45,23 @@ export const pickEdge = <T>(
     }
     return best;
 };
+
+/** Movement below this many px decides nothing yet (the press may still be a tap). */
+export const TOUCH_DRAG_START_PX = 4;
+
+/**
+ * Tap versus drag in the zone: no movement yet waits (a tap passes through to the control under it); a first
+ * move that is mainly along the resize axis starts the resize; a move mainly along the other axis passes
+ * through, so the list scrolls. 'x' edges are dragged sideways, 'y' edges up and down.
+ */
+export const decideEdgeDrag = (
+    axis: 'x' | 'y',
+    dx: number,
+    dy: number,
+    threshold = TOUCH_DRAG_START_PX,
+): 'pass' | 'resize' | 'wait' => {
+    const along = Math.abs(axis === 'x' ? dx : dy);
+    const across = Math.abs(axis === 'x' ? dy : dx);
+    if (Math.max(along, across) < threshold) return 'wait';
+    return along > across ? 'resize' : 'pass';
+};
