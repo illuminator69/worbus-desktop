@@ -42,3 +42,19 @@ test('leaving_the_list_ends_its_mode', () => {
     unregister(); // the table unmounts (a page change)
     assert.equal(isTouchSelecting(), false);
 });
+
+// Owner's walk 2026-12-17: Select seemed to do nothing. A tap on a row's title or artist (links) opened
+// their page instead of selecting. In Select mode both table cell kinds take a tap on any of the row's
+// controls as a selection.
+test('in_select_mode_a_tap_on_a_rows_link_selects_the_row', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(
+        new URL('../item-table-list/item-table-list-column.tsx', import.meta.url),
+        'utf8',
+    );
+    const guards = src.match(
+        /onClickCapture=\{\(event\) => \{[^]*?selectsInsteadOfControl\(event, props\.internalState\)[^]*?props\.controls\.onClick\?\.\(/g,
+    );
+    assert.equal(guards?.length, 2);
+    assert.match(src, /const selectsInsteadOfControl = [^]*?isTouchSelecting\(internalState\)/);
+});

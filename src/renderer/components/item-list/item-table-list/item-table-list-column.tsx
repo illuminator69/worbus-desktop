@@ -25,6 +25,7 @@ import styles from './item-table-list-column.module.css';
 
 import i18n from '/@/i18n/i18n';
 import { useItemSelectionState } from '/@/renderer/components/item-list/helpers/item-list-state';
+import { isTouchSelecting } from '/@/renderer/components/item-list/helpers/touch-select';
 import { isNoHorizontalPaddingColumn } from '/@/renderer/components/item-list/item-detail-list/utils';
 import { ActionsColumn } from '/@/renderer/components/item-list/item-table-list/columns/actions-column';
 import { AlbumArtistsColumn } from '/@/renderer/components/item-list/item-table-list/columns/album-artists-column';
@@ -96,6 +97,19 @@ const queueActiveEdge = (columnIndex: number, isLastColumn: boolean): string | u
           : isLastColumn
             ? 'last'
             : undefined;
+
+const ROW_CONTROL = 'button, a, input, select, textarea, [role="button"]';
+
+/**
+ * In Select mode (I-085, the touch menu's Select) a tap anywhere on a row of the list selects or unselects it,
+ * also on the row's links and buttons: the title and artist names would otherwise open their page (owner's
+ * walk 2026-12-17: Select seemed to do nothing), the play button would play.
+ */
+const selectsInsteadOfControl = (event: React.MouseEvent<HTMLElement>, internalState: object) => {
+    if (!isTouchSelecting(internalState)) return false;
+    const control = (event.target as Element | null)?.closest?.(ROW_CONTROL);
+    return !!control && event.currentTarget.contains(control);
+};
 
 export interface ItemTableListColumn extends CellComponentProps<TableItemProps> {
     columnType?: TableColumn;
@@ -835,6 +849,20 @@ export const TableColumnTextContainer = (
             }
             data-row-index={isDataRow ? `${props.tableId}-${props.rowIndex}` : undefined}
             onClick={handleClick}
+            onClickCapture={(event) => {
+                if (!isDataRow || !item || !props.enableSelection) return;
+                if (!selectsInsteadOfControl(event, props.internalState)) return;
+                event.preventDefault();
+                event.stopPropagation();
+                const rowId = props.internalState.extractRowId(item);
+                props.controls.onClick?.({
+                    event,
+                    index: rowId ? props.internalState.findItemIndex(rowId) : -1,
+                    internalState: props.internalState,
+                    item: item as ItemListItem,
+                    itemType: props.itemType,
+                });
+            }}
             onContextMenu={handleContextMenu}
             ref={mergedRef}
             style={clampHeight !== null ? { height: clampHeight } : props.style}
@@ -1031,6 +1059,20 @@ export const TableColumnContainer = (
             }
             data-row-index={isDataRow ? `${props.tableId}-${props.rowIndex}` : undefined}
             onClick={handleClick}
+            onClickCapture={(event) => {
+                if (!isDataRow || !item || !props.enableSelection) return;
+                if (!selectsInsteadOfControl(event, props.internalState)) return;
+                event.preventDefault();
+                event.stopPropagation();
+                const rowId = props.internalState.extractRowId(item);
+                props.controls.onClick?.({
+                    event,
+                    index: rowId ? props.internalState.findItemIndex(rowId) : -1,
+                    internalState: props.internalState,
+                    item: item as ItemListItem,
+                    itemType: props.itemType,
+                });
+            }}
             onContextMenu={handleContextMenu}
             ref={mergedRef}
             style={
