@@ -112,3 +112,17 @@ test('a_row_inside_a_scope_is_the_owner_and_a_touch_beside_the_row_is_the_scopes
     assert.equal(touched.getTouchedKey(), 'scope-r');
     assert.equal(scope.hasAttribute('data-touched'), true);
 });
+
+// Owner's walk 2026-12-17: a card shows its overlay on a touch, and the press that showed it opens the card,
+// not the control that appeared under the finger. The card asks which press made it the owner.
+test('the_press_that_makes_the_owner_is_known_a_second_press_on_it_is_not', () => {
+    const card = new FakeElement();
+    card.id = 'card';
+    const first = { pointerType: 'touch', target: new FakeElement(card) };
+    handlers.pointerdown(first);
+    assert.equal(touched.isOwnerMadeBy(first as unknown as Event), true);
+    const second = { pointerType: 'touch', target: new FakeElement(card) };
+    handlers.pointerdown(second);
+    assert.equal(touched.isOwnerMadeBy(second as unknown as Event), false);
+    assert.equal(touched.isOwnerMadeBy(first as unknown as Event), false);
+});

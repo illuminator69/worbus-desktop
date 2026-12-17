@@ -19,6 +19,8 @@ let owner: TouchedOwner = null;
 let scopeElement: Element | null = null;
 let observer: MutationObserver | null = null;
 let rafId: null | number = null;
+/** The press that made the current owner (null when the owner did not change on the last press). */
+let ownerMadeBy: Event | null = null;
 const listeners = new Set<() => void>();
 
 const rowCells = (key: string) => document.querySelectorAll(`[data-row-index="${key}"]`);
@@ -45,8 +47,10 @@ const clear = () => {
     }
 };
 
-const setOwner = (next: TouchedOwner, element: Element | null) => {
-    if (owner?.key === next?.key && owner?.kind === next?.kind && scopeElement === element) return;
+/** Returns whether the owner changed. */
+const setOwner = (next: TouchedOwner, element: Element | null): boolean => {
+    if (owner?.key === next?.key && owner?.kind === next?.kind && scopeElement === element)
+        return false;
     clear();
     owner = next;
     scopeElement = element;
@@ -63,6 +67,7 @@ const setOwner = (next: TouchedOwner, element: Element | null) => {
         element?.setAttribute('data-touched', 'true');
     }
     listeners.forEach((fn) => fn());
+    return true;
 };
 
 /** What the owner is after a press on `target`: the row or scope it is inside, or nothing. */
@@ -97,7 +102,7 @@ export const installTouchedOwner = () => {
             const { element, keep, owner: next } = ownerFromTarget(event.target);
             if (keep) return;
             if (isFingerOrPen(event.pointerType)) {
-                setOwner(next, element);
+                ownerMadeBy = setOwner(next, element) ? event : null;
                 return;
             }
             // A mouse never sets an owner, but a press outside the touched one ends its reveal
@@ -110,7 +115,16 @@ export const installTouchedOwner = () => {
 
 export const getTouchedKey = () => owner?.key ?? null;
 
-export const clearTouched = () => setOwner(null, null);
+/**
+ * Whether this press is the one that made the current owner. A handler on the element runs after the document
+ * listener (and after React has re-rendered for it), so the element already reads as touched; this tells a
+ * first touch, which reveals, from a press on an element already revealed.
+ */
+export const isOwnerMadeBy = (event: Event) => ownerMadeBy === event;
+
+export const clearTouched = () => {
+    setOwner(null, null);
+};
 
 const subscribe = (fn: () => void) => {
     listeners.add(fn);

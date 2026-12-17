@@ -1,6 +1,15 @@
 import clsx from 'clsx';
 import { AnimatePresence } from 'motion/react';
-import { Fragment, memo, ReactNode, useCallback, useMemo, useState } from 'react';
+import {
+    Fragment,
+    memo,
+    ReactNode,
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
 import { generatePath, Link } from 'react-router';
 
 import styles from './item-card.module.css';
@@ -14,6 +23,11 @@ import {
     useItemDraggingState,
     useItemSelectionState,
 } from '/@/renderer/components/item-list/helpers/item-list-state';
+import {
+    isFingerOrPen,
+    isOwnerMadeBy,
+    useIsTouchedElement,
+} from '/@/renderer/components/item-list/helpers/touched';
 import { ItemControls } from '/@/renderer/components/item-list/types';
 import { JoinedArtists } from '/@/renderer/features/albums/components/joined-artists';
 import { ArtistAwareImage } from '/@/renderer/features/photos/components/artist-photo';
@@ -47,6 +61,9 @@ import {
 import { DragOperation, DragTarget } from '/@/shared/types/drag-and-drop';
 import { stringToColor } from '/@/shared/utils/string-to-color';
 
+/** How long after the revealing finger lifts the card's controls start taking taps. */
+const CARD_CONTROLS_ARM_MS = 350;
+
 export type DataRow = {
     align?: 'center' | 'end' | 'start';
     format: (
@@ -71,6 +88,64 @@ export interface ItemCardProps {
     rows?: DataRow[];
     type?: 'compact' | 'default' | 'poster';
     withControls?: boolean;
+}
+
+/**
+ * The overlay a resting mouse shows on a card, for a finger or a pen too (I-085, owner's walk 2026-12-17): a
+ * touch on the card shows it, and it stays while this is the card last touched (a touch elsewhere moves it),
+ * so touching a card and scrolling away leaves its controls there to tap. The tap that showed them still opens
+ * the card: the controls take no taps until shortly after that finger lifts.
+ */
+function useCardOverlay(withControls: boolean | undefined) {
+    const [hovered, setHovered] = useState(false);
+    const [arming, setArming] = useState(false);
+    const ref = useRef<HTMLElement | null>(null);
+    const armTimer = useRef<null | number>(null);
+    const touched = useIsTouchedElement(ref);
+
+    useEffect(
+        () => () => {
+            if (armTimer.current !== null) window.clearTimeout(armTimer.current);
+        },
+        [],
+    );
+
+    const arm = () => {
+        if (armTimer.current !== null) window.clearTimeout(armTimer.current);
+        armTimer.current = window.setTimeout(() => {
+            armTimer.current = null;
+            setArming(false);
+        }, CARD_CONTROLS_ARM_MS);
+    };
+
+    return {
+        onMouseEnter: () => {
+            if (withControls) setHovered(true);
+        },
+        onMouseLeave: () => {
+            if (withControls) setHovered(false);
+        },
+        showControls: !!withControls && (hovered || touched),
+        touchProps: {
+            'data-overlay-arming': arming || undefined,
+            'data-touch-scope': 'card',
+            onPointerCancel: (event: React.PointerEvent) => {
+                if (isFingerOrPen(event.pointerType)) arm();
+            },
+            onPointerDown: (event: React.PointerEvent) => {
+                // A touch that reveals the card's controls must not hit them: the same press opens the card.
+                if (isFingerOrPen(event.pointerType) && isOwnerMadeBy(event.nativeEvent)) {
+                    setArming(true);
+                }
+            },
+            onPointerUp: (event: React.PointerEvent) => {
+                if (isFingerOrPen(event.pointerType)) arm();
+            },
+            ref: (element: HTMLElement | null) => {
+                ref.current = element;
+            },
+        },
+    };
 }
 
 export const ItemCard = ({
@@ -215,19 +290,12 @@ const ItemCardStandardImageArea = memo(function ItemCardStandardImageArea({
     variant: 'default' | 'poster';
     withControls?: boolean;
 }) {
-    const [showControls, setShowControls] = useState(false);
-
-    const handleMouseEnter = () => {
-        if (withControls) {
-            setShowControls(true);
-        }
-    };
-
-    const handleMouseLeave = () => {
-        if (withControls) {
-            setShowControls(false);
-        }
-    };
+    const {
+        onMouseEnter: handleMouseEnter,
+        onMouseLeave: handleMouseLeave,
+        showControls,
+        touchProps,
+    } = useCardOverlay(withControls);
 
     const imageContainerClassName = clsx(styles.imageContainer, {
         [styles.isRound]: isRound,
@@ -298,6 +366,7 @@ const ItemCardStandardImageArea = memo(function ItemCardStandardImageArea({
             onDragStart={handleLinkDragStart}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
+            {...touchProps}
             state={{ item: data }}
             to={navigationPath}
         >
@@ -310,6 +379,7 @@ const ItemCardStandardImageArea = memo(function ItemCardStandardImageArea({
             onContextMenu={handleContextMenu}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
+            {...touchProps}
         >
             {imageContainerContent}
         </div>
@@ -355,19 +425,12 @@ const CompactItemCardImageArea = memo(function CompactItemCardImageArea({
     showRating: boolean;
     withControls?: boolean;
 }) {
-    const [showControls, setShowControls] = useState(false);
-
-    const handleMouseEnter = () => {
-        if (withControls) {
-            setShowControls(true);
-        }
-    };
-
-    const handleMouseLeave = () => {
-        if (withControls) {
-            setShowControls(false);
-        }
-    };
+    const {
+        onMouseEnter: handleMouseEnter,
+        onMouseLeave: handleMouseLeave,
+        showControls,
+        touchProps,
+    } = useCardOverlay(withControls);
 
     const imageContainerClassName = clsx(styles.imageContainer, {
         [styles.isRound]: isRound,
@@ -454,6 +517,7 @@ const CompactItemCardImageArea = memo(function CompactItemCardImageArea({
             onDragStart={handleLinkDragStart}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
+            {...touchProps}
             state={{ item: data }}
             to={navigationPath}
         >
@@ -466,6 +530,7 @@ const CompactItemCardImageArea = memo(function CompactItemCardImageArea({
             onContextMenu={handleContextMenu}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
+            {...touchProps}
         >
             {imageContainerContent}
         </div>

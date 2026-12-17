@@ -234,3 +234,8 @@
     -webkit-box-orient: vertical;
     white-space: normal;
 }
+
+/* A finger has just shown this card's controls (I-085): the same press opens the card, not a control. */
+.image-container[data-overlay-arming] * {
+    pointer-events: none;
+}

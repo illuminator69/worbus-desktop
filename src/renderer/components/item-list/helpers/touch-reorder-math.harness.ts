@@ -134,6 +134,6 @@ test('only_a_finger_or_pen_sets_data_touched', () => {
     const src = read('src/renderer/components/item-list/helpers/touched.ts');
     assert.match(
         src,
-        /if \(isFingerOrPen\(event\.pointerType\)\) \{\s+setOwner\(next, element\);\s+return;/,
+        /if \(isFingerOrPen\(event\.pointerType\)\) \{\s+ownerMadeBy = setOwner\(next, element\) \? event : null;\s+return;/,
     );
 });
