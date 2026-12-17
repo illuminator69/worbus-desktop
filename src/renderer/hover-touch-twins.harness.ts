@@ -119,10 +119,6 @@ const ALLOWED: Record<string, Allowed> = {
         reason: "a search card's overlay buttons show on hover or focus; a tap opens the card (no tap-to-reveal): a follow-up",
         selectors: ['> .card-overlay'],
     },
-    'src/renderer/features/shared/components/library-header.module.css': {
-        reason: "the cover overlay is a mouse shortcut to play; the header's Play button is always visible",
-        selectors: ['.image-section .image-overlay'],
-    },
     'src/renderer/features/shared/components/play-button.module.css': {
         reason: 'hover only restores a visible button to full opacity',
         selectors: ['.play-button'],

@@ -194,6 +194,7 @@ export const LibraryHeader = forwardRef(
                     <DragDropZone
                         accept="image/*"
                         className={styles.imageSection}
+                        data-touch-scope="library-header-cover"
                         mode="file"
                         onFileSelected={(file) => void onImageFileDrop(file)}
                         {...imageSectionSharedProps}
@@ -225,7 +226,11 @@ export const LibraryHeader = forwardRef(
                         )}
                     </DragDropZone>
                 ) : (
-                    <div className={styles.imageSection} {...imageSectionSharedProps}>
+                    <div
+                        className={styles.imageSection}
+                        data-touch-scope="library-header-cover"
+                        {...imageSectionSharedProps}
+                    >
                         <ItemImage
                             blurHash={item.blurHash}
                             className={styles.image}
