@@ -198,7 +198,10 @@ export const SourceCards = ({
             {sources.map((source) => {
                 const isSelected = source.id === selected;
                 const view = files(source);
-                const extra = onDownloadAll ? extraFilesView(source) : null;
+                // B-650: a row named as other versions offers only "Download it anyway…" (lb-bot
+                // asks such a folder for every file itself); a plain "Download all" would be refused.
+                const extra =
+                    onDownloadAll && source.otherVersions !== true ? extraFilesView(source) : null;
                 const quality = qualityLine(source);
                 const peer = peerLine(source);
                 return (

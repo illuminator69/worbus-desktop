@@ -20,7 +20,10 @@ import {
     useActiveFillsActions,
     usePreferredQuality,
 } from '/@/renderer/features/lbbot/stores/active-fills.store';
-import { allFilesConfirmation } from '/@/renderer/features/lbbot/utils/album-download';
+import {
+    allFilesConfirmation,
+    downloadAnywayAnswer,
+} from '/@/renderer/features/lbbot/utils/album-download';
 import { toast } from '/@/shared/components/toast/toast';
 import { LbBotGapSource, LbBotResolvedEdition } from '/@/shared/types/lbbot-types';
 
@@ -246,6 +249,9 @@ export const useAlbumRequest = ({
             options: {
                 allFiles?: boolean;
                 allowMp3?: boolean;
+                /** B-650: "Download it anyway" this card (C-1's first shape), after the person's
+                 *  yes to the one confirmation. */
+                overruleNames?: boolean;
                 source?: LbBotGapSource;
             } = {},
         ) => {
@@ -266,6 +272,7 @@ export const useAlbumRequest = ({
                     { album: title, artist },
                     options.allowMp3 === true,
                     options.allFiles === true,
+                    options.overruleNames === true,
                 );
                 if (!result.ok) {
                     // lb-bot's own sentence, verbatim, under the button that was pressed.
@@ -274,6 +281,18 @@ export const useAlbumRequest = ({
                         sourceKey: sourceKey(source),
                         stale: refusalSaysListIsStale(result),
                     });
+                    return;
+                }
+                if (options.overruleNames === true) {
+                    // C-8: said from the echo; nothing about filing unless lb-bot took it.
+                    const answer = downloadAnywayAnswer({
+                        code: result.code,
+                        echo: result.overruleNames,
+                        error: result.error,
+                        existing: result.existing,
+                        ok: result.ok,
+                    });
+                    if (answer.text) toast.show({ message: answer.text });
                     return;
                 }
                 const confirmation = allFilesConfirmation({

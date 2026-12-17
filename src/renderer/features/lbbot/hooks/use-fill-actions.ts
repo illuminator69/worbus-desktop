@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { generatePath, useNavigate } from 'react-router';
 
-import { FillButton } from '/@/renderer/features/lbbot/fill-vocabulary';
+import { confirmDownloadAnyway } from '/@/renderer/features/lbbot/components/download-anyway-confirm';
+import { FillButton, offeredButtons } from '/@/renderer/features/lbbot/fill-vocabulary';
 import {
     allowMp3AndRetry,
     cancelFill,
+    downloadAnywayFill,
     downloadsShownNow,
     retryFill,
     useLbBotDownloadsShown,
@@ -14,6 +16,10 @@ import {
     LedgerRow,
     useActiveFillsActions,
 } from '/@/renderer/features/lbbot/stores/active-fills.store';
+import {
+    DOWNLOAD_ANYWAY,
+    downloadAnywayAnswer,
+} from '/@/renderer/features/lbbot/utils/album-download';
 import { AppRoute } from '/@/renderer/router/routes';
 import { toast } from '/@/shared/components/toast/toast';
 
@@ -22,14 +28,12 @@ export const FILL_BUTTON_LABEL: Record<FillButton, string> = {
     allowMp3: 'Allow MP3 and retry',
     cancel: 'Cancel',
     dismiss: 'Dismiss',
+    downloadAnyway: DOWNLOAD_ANYWAY.action,
     openAlbum: 'Open album',
     retry: 'Retry',
     tryAnother: 'Try another source',
     wishlist: 'Add to wishlist',
 };
-
-/** The buttons that ask lb-bot to fetch something: none is offered while downloading is off. */
-const FETCHING_BUTTONS = new Set<FillButton>(['allowMp3', 'cancel', 'retry', 'tryAnother']);
 
 /**
  * What each of `describeFill`'s buttons does for one ledger row (F7 Task 7): one set of actions for
@@ -60,6 +64,27 @@ export const useFillActions = (row: LedgerRow) => {
         }
     };
 
+    // The answer in its own words (C-8): lb-bot's sentence for a refusal (409 `force_stale`
+    // included), and never a claim about filing when the server did not take the request.
+    const downloadAnyway = async () => {
+        setBusy(true);
+        const result = await downloadAnywayFill(row);
+        setBusy(false);
+        if (!result) return;
+        const answer = downloadAnywayAnswer({
+            code: result.code,
+            echo: result.overruleNames,
+            error: result.error,
+            existing: result.existing,
+            ok: result.ok,
+        });
+        if (answer.kind === 'refused') {
+            if (downloadsShownNow()) toast.error({ message: answer.text });
+        } else if (answer.text) {
+            toast.show({ message: answer.text });
+        }
+    };
+
     const actions: Record<FillButton, () => void> = {
         allowMp3: () =>
             void call(() =>
@@ -67,6 +92,8 @@ export const useFillActions = (row: LedgerRow) => {
             ),
         cancel: () => void call(() => cancelFill(row)),
         dismiss: () => dismiss(row.key),
+        // B-650 (C-8): the one confirmation, then C-1's second shape.
+        downloadAnyway: () => confirmDownloadAnyway(() => void downloadAnyway()),
         openAlbum: () => {
             if (row.rgid)
                 navigate(generatePath(AppRoute.EXTERNAL_ALBUM_DETAIL, { rgid: row.rgid }));
@@ -91,7 +118,6 @@ export const useFillActions = (row: LedgerRow) => {
         label: (button: FillButton) => FILL_BUTTON_LABEL[button],
         run: (button: FillButton) => actions[button](),
         /** `describeFill`'s buttons as offered now (the fetching ones dropped while off). */
-        shown: (buttons: FillButton[]): FillButton[] =>
-            downloadsShown ? buttons : buttons.filter((button) => !FETCHING_BUTTONS.has(button)),
+        shown: (buttons: FillButton[]): FillButton[] => offeredButtons(buttons, downloadsShown),
     };
 };
