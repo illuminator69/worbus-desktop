@@ -12,3 +12,12 @@ export type SubmenuOpenCause = 'key' | 'mouse' | 'pen' | 'touch';
  */
 export const submenuOpenAllowed = (cause: string | undefined): boolean =>
     cause === 'touch' || cause === 'pen' || cause === 'key';
+
+/**
+ * Whether a click on a submenu row's inner item is taken over to open the submenu instead of running the
+ * item's own action (Play, the three radios, Add to playlist). Only a finger or a pen tap is: Enter and Space
+ * click the focused item exactly as before, so the keyboard still plays; ArrowRight (and Enter or Space on
+ * a row whose own item does nothing) opens through Radix's own key handling, accepted by `submenuOpenAllowed`.
+ */
+export const clickOpensSubmenu = (cause: string | undefined): boolean =>
+    cause === 'touch' || cause === 'pen';

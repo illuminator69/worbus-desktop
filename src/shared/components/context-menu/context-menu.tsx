@@ -27,6 +27,7 @@ import {
     menuInputFromPointerType,
 } from '/@/shared/components/context-menu/menu-input';
 import {
+    clickOpensSubmenu,
     submenuOpenAllowed,
     type SubmenuOpenCause,
 } from '/@/shared/components/context-menu/submenu-open';
@@ -422,18 +423,16 @@ function PopupSubmenuTarget(props: SubmenuTargetProps) {
         setCloseTimeout(timeout);
     };
 
-    // A touch or pen tap, or Enter/Space, on a row that acts by itself (Play, the radios, Add to
+    // A touch or pen tap on a row that acts by itself (Play, the radios, Add to
     // playlist) opens its submenu instead: the row's own select never runs, and its action is the
     // first item inside. The click is stopped before it reaches the inner Item.
     const handleClickCapture = (event: MouseEvent<HTMLElement>) => {
         const cause = causeRef.current;
-        const byKeyboard = cause === 'key' && event.detail === 0;
-        const byFinger = cause === 'touch' || cause === 'pen';
-        if (disabled || (!byKeyboard && !byFinger)) return;
+        if (disabled || !clickOpensSubmenu(cause)) return;
         event.stopPropagation();
         event.preventDefault();
         cancelCloseTimeout();
-        setOpenedBy(byKeyboard ? 'key' : (cause as SubmenuOpenCause));
+        setOpenedBy(cause as SubmenuOpenCause);
         setOpen(true);
     };
 
