@@ -89,12 +89,14 @@
 }
 
 .row:hover .play,
-.row:focus-within .play {
+.row:focus-within .play,
+.row[data-touched] .play {
     opacity: 1;
 }
 
 .row:hover .mark,
-.row:focus-within .mark {
+.row:focus-within .mark,
+.row[data-touched] .mark {
     visibility: hidden;
 }
 
@@ -172,7 +174,8 @@
 }
 
 .row:hover .more,
-.row:focus-within .more {
+.row:focus-within .more,
+.row[data-touched] .more {
     opacity: 1;
 }
 
@@ -223,7 +226,8 @@
 }
 
 .row:hover .hover-only,
-.row:focus-within .hover-only {
+.row:focus-within .hover-only,
+.row[data-touched] .hover-only {
     visibility: visible;
 }
 

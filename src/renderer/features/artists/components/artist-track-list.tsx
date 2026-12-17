@@ -286,6 +286,7 @@ const TrackRow = ({ active, artistId, controls, index, onPlay, playing, song }: 
             className={styles.row}
             data-active={active || undefined}
             data-dragging={isDragging || undefined}
+            data-touch-scope="artist-track-row"
             onBlur={onBlur}
             onContextMenu={openMenu}
             onDoubleClick={() => onPlay(song)}

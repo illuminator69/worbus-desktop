@@ -110,6 +110,7 @@ const RadioListItem = ({ station }: RadioListItemProps) => {
             className={clsx(styles['radio-item'], {
                 [styles['radio-item-active']]: isCurrentStation,
             })}
+            data-touch-scope="radio-item"
             p="md"
         >
             <Flex align="center" gap="md" justify="space-between" wrap="nowrap">

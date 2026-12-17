@@ -91,7 +91,10 @@ const CollectionRow = ({
             width={280}
         >
             <Popover.Target>
-                <div className={clsx(styles.row, { [styles.rowActive]: isActive })}>
+                <div
+                    className={clsx(styles.row, { [styles.rowActive]: isActive })}
+                    data-touch-scope="sidebar-collection-row"
+                >
                     <Link className={styles.rowLink} to={to}>
                         <Group className={styles.rowContent} wrap="nowrap">
                             <SidebarIcon

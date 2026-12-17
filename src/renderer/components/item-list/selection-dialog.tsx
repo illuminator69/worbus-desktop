@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './selection-dialog.module.css';
@@ -18,9 +18,9 @@ import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { animationProps } from '/@/shared/components/animations/animation-props';
 import { Button } from '/@/shared/components/button/button';
 import { Group } from '/@/shared/components/group/group';
-import { HoverCard } from '/@/shared/components/hover-card/hover-card';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Kbd } from '/@/shared/components/kbd/kbd';
+import { Popover } from '/@/shared/components/popover/popover';
 import { Table } from '/@/shared/components/table/table';
 import { Text } from '/@/shared/components/text/text';
 
@@ -54,6 +54,8 @@ export const SelectionDialog = ({ internalState }: { internalState: ItemListStat
     );
 
     const isTouchSelecting = useTouchSelecting();
+    // The key hint opens under the pointer, and on a tap, which has no hover to wait for.
+    const [isHintOpen, setIsHintOpen] = useState(false);
 
     // Select mode (a tap acts as Ctrl+click) ends when this list's selection has been emptied, or on Escape.
     const hadSelection = useRef(false);
@@ -108,13 +110,23 @@ export const SelectionDialog = ({ internalState }: { internalState: ItemListStat
                 >
                     <Group gap="xl" justify="space-between">
                         <Group gap="sm">
-                            <HoverCard offset={20} position="top">
-                                <HoverCard.Target>
-                                    <span className={styles.infoIcon}>
+                            <Popover
+                                offset={20}
+                                onChange={setIsHintOpen}
+                                opened={isHintOpen}
+                                position="top"
+                            >
+                                <Popover.Target>
+                                    <span
+                                        className={styles.infoIcon}
+                                        onClick={() => setIsHintOpen(true)}
+                                        onMouseEnter={() => setIsHintOpen(true)}
+                                        onMouseLeave={() => setIsHintOpen(false)}
+                                    >
                                         <Icon icon="keyboard" />
                                     </span>
-                                </HoverCard.Target>
-                                <HoverCard.Dropdown>
+                                </Popover.Target>
+                                <Popover.Dropdown>
                                     <Table>
                                         <Table.Tbody>
                                             {controls.map((control) => (
@@ -133,8 +145,8 @@ export const SelectionDialog = ({ internalState }: { internalState: ItemListStat
                                             ))}
                                         </Table.Tbody>
                                     </Table>
-                                </HoverCard.Dropdown>
-                            </HoverCard>
+                                </Popover.Dropdown>
+                            </Popover>
                             <Text fw={500} isNoSelect size="sm">
                                 {t('common.countSelected', { count: selectedCount })}
                             </Text>

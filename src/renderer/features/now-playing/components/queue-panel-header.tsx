@@ -155,7 +155,13 @@ export const QueuePanelHeader = ({
                             <span className={clsx(styles.caption, styles.fromCaption)}>
                                 {t('naviConnect.queue.playingFrom')}
                             </span>
-                            <Tooltip label={from.title} multiline openDelay={500} w={320}>
+                            <Tooltip
+                                events={{ focus: false, hover: true, touch: true }}
+                                label={from.title}
+                                multiline
+                                openDelay={500}
+                                w={320}
+                            >
                                 <span className={styles.title}>{from.title}</span>
                             </Tooltip>
                             {/* What the queue is, not the autoplay state (B-251): the switch
@@ -192,7 +198,13 @@ export const QueuePanelHeader = ({
                 />
             </div>
             {statusLine && (
-                <Tooltip label={statusLine} multiline openDelay={300} w={320}>
+                <Tooltip
+                    events={{ focus: false, hover: true, touch: true }}
+                    label={statusLine}
+                    multiline
+                    openDelay={300}
+                    w={320}
+                >
                     <span className={styles.status}>{statusLine}</span>
                 </Tooltip>
             )}
@@ -209,7 +221,13 @@ export const QueuePanelHeader = ({
                         const label = words.characterLabel(chip);
                         return {
                             label: description ? (
-                                <Tooltip label={description} multiline openDelay={500} w={260}>
+                                <Tooltip
+                                    events={{ focus: false, hover: true, touch: true }}
+                                    label={description}
+                                    multiline
+                                    openDelay={500}
+                                    w={260}
+                                >
                                     <span>{label}</span>
                                 </Tooltip>
                             ) : (

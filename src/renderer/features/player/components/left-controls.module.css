@@ -91,6 +91,7 @@
 }
 
 .title-line:hover .kebab,
+.title-line[data-touched] .kebab,
 .kebab:focus-visible {
     opacity: 1;
 }

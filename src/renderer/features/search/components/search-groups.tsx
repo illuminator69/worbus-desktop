@@ -167,6 +167,7 @@ export const SearchRows = ({
         return (
             <div
                 className={`${styles.row} ${arrive ? styles.arrive : ''}`}
+                data-touch-scope="search-row"
                 key={row.key}
                 onClick={() => {
                     if (!path) return;

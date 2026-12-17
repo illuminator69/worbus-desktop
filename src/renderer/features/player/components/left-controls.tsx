@@ -222,6 +222,7 @@ export const LeftControls = () => {
                     <>
                         <div
                             className={clsx(styles.lineItem, styles.titleLine)}
+                            data-touch-scope="player-title-line"
                             onClick={stopPropagation}
                         >
                             <Group align="center" gap={4} wrap="nowrap">

@@ -4,6 +4,9 @@ import { createPortal } from 'react-dom';
 
 import styles from './row-play-control-popover.module.css';
 
+import { isTouchSelecting } from '/@/renderer/components/item-list/helpers/touch-select';
+import { isFingerOrPen } from '/@/renderer/components/item-list/helpers/touched';
+
 interface RowPlayControlPopoverProps {
     children: ReactNode;
     className?: string;
@@ -28,6 +31,8 @@ export const RowPlayControlPopover = ({
     const popoverRef = useRef<HTMLDivElement>(null);
     const closeTimer = useRef<null | number>(null);
     const openTimer = useRef<null | number>(null);
+    // What the last press on the target was: the mouse events a browser sends after a tap are not a hover.
+    const lastPointerType = useRef<string>('mouse');
 
     const cancelClose = useCallback(() => {
         if (closeTimer.current !== null) {
@@ -63,6 +68,10 @@ export const RowPlayControlPopover = ({
 
     // Wait for hover before opening
     const scheduleOpen = useCallback(() => {
+        // In Select mode a tap on a row is for selecting it, not for opening the popover.
+        if (isFingerOrPen(lastPointerType.current) && isTouchSelecting()) {
+            return;
+        }
         cancelClose();
         cancelOpen();
         if (openDelay === 0) {
@@ -131,6 +140,16 @@ export const RowPlayControlPopover = ({
                 onFocus={scheduleOpen}
                 onMouseEnter={scheduleOpen}
                 onMouseLeave={scheduleClose}
+                onPointerDownCapture={(event) => {
+                    lastPointerType.current = event.pointerType;
+                }}
+                // A finger or pen has no hover to wait for: lifting it opens the popover at once.
+                onPointerUp={(event) => {
+                    if (isFingerOrPen(event.pointerType) && !isTouchSelecting()) {
+                        cancelOpen();
+                        openNow();
+                    }
+                }}
                 ref={targetRef}
             >
                 {children}

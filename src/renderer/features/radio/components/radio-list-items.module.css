@@ -68,7 +68,8 @@
 }
 
 .radio-item:hover .radio-item-actions,
-.radio-item:focus-within .radio-item-actions {
+.radio-item:focus-within .radio-item-actions,
+.radio-item[data-touched] .radio-item-actions {
     pointer-events: auto;
     opacity: 1;
 }

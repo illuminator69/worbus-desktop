@@ -35,6 +35,7 @@ import { askForPassword } from '/@/renderer/features/servers/utils/ask-for-passw
 import { openRestartRequiredToast } from '/@/renderer/features/settings/restart-toast';
 import { takeRestartOwedAfterReset } from '/@/renderer/store/reset-restart';
 import { logger } from '/@/renderer/utils/logger';
+import { installTouchedOwner } from '/@/renderer/components/item-list/helpers/touched';
 import { sanitizeCss } from '/@/renderer/utils/sanitize';
 import { WebAudio } from '/@/shared/types/types';
 import '/@/shared/styles/global.css';
@@ -64,6 +65,11 @@ export const App = () => {
     // selected theme is a custom one would flash the default theme first.
     // Cover seeds likewise, so a cached cover is coloured in the first frame.
     const [ready, setReady] = useState(false);
+
+    // The one owner of data-touched (I-085): a finger or pen's last press, for the touch twins of hover rules.
+    useEffect(() => {
+        installTouchedOwner();
+    }, []);
 
     useEffect(() => {
         Promise.all([

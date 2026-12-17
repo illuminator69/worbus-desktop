@@ -10,6 +10,7 @@
 }
 
 tr:hover .remove-button,
+tr[data-touched] .remove-button,
 .remove-button:focus-visible,
 .remove-button-visible {
     opacity: 1;

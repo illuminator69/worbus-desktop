@@ -149,6 +149,7 @@ export const TagFieldRow = ({
                 [styles.removedRow]: isRemoved,
             })}
             data-field-key={tagKey}
+            data-touch-scope="tag-field-row"
             key={tagKey}
         >
             <Table.Th className={clsx({ [styles.dirtyLabel]: isDirty })}>{meta.tagName}</Table.Th>

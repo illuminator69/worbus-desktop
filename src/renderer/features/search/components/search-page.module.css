@@ -139,13 +139,15 @@
 }
 
 .row:hover .actions,
-.row:focus-within .actions {
+.row:focus-within .actions,
+.row[data-touched] .actions {
     pointer-events: auto;
     opacity: 1;
 }
 
 .row:hover .extra[data-actions='true'] .meta,
-.row:focus-within .extra[data-actions='true'] .meta {
+.row:focus-within .extra[data-actions='true'] .meta,
+.row[data-touched] .extra[data-actions='true'] .meta {
     opacity: 0;
 }
 

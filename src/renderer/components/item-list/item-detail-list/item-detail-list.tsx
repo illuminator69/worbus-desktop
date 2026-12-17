@@ -43,6 +43,7 @@ import {
     useItemSelectionState,
 } from '/@/renderer/components/item-list/helpers/item-list-state';
 import { parseTableColumns } from '/@/renderer/components/item-list/helpers/parse-table-columns';
+import { useIsTouchedElement } from '/@/renderer/components/item-list/helpers/touched';
 import { useListHotkeys } from '/@/renderer/components/item-list/helpers/use-list-hotkeys';
 import { getDetailListCellComponent } from '/@/renderer/components/item-list/item-detail-list/columns';
 import {
@@ -187,7 +188,12 @@ const TrackRow = memo(
             itemType: LibraryItem.SONG,
             playerContext,
         });
-        const [isRowHovered, setIsRowHovered] = useState(false);
+        const [isMouseOverRow, setIsRowHovered] = useState(false);
+        const touchRowRef = useRef<HTMLDivElement | null>(null);
+        // A finger or pen that last went down on this row reveals what the mouse's hover does.
+        const isRowTouched = useIsTouchedElement(touchRowRef);
+        const isRowHovered = isMouseOverRow || isRowTouched;
+        const mergedRowRef = useMergedRef(dragRef ?? null, touchRowRef);
         const isSelected = useItemSelectionState(internalState, song.id);
 
         const handleDoubleClick = useCallback(
@@ -347,11 +353,12 @@ const TrackRow = memo(
                     [styles.trackRowSizeLarge]: size === 'large',
                     [styles.trackRowWithHorizontalBorder]: rowIndex > 0,
                 })}
+                data-touch-scope="detail-track-row"
                 onClick={handleClick}
                 onContextMenu={handleContextMenu}
                 onMouseEnter={() => setIsRowHovered(true)}
                 onMouseLeave={() => setIsRowHovered(false)}
-                ref={dragRef ?? undefined}
+                ref={mergedRowRef}
                 role="row"
             >
                 {columns.map((col, colIndex) => {

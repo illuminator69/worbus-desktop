@@ -4,7 +4,8 @@
     border-radius: var(--theme-radius-md);
 }
 
-.row:hover .more-button {
+.row:hover .more-button,
+.row[data-touched] .more-button {
     opacity: 1;
 }
 

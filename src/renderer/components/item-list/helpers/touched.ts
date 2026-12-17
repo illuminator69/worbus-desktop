@@ -114,4 +114,8 @@ const subscribe = (fn: () => void) => {
 
 export const useTouchedKey = () => useSyncExternalStore(subscribe, getTouchedKey);
 
+/** Whether this element (one that carries `data-touch-scope`) is the one a finger or pen last went down on. */
+export const useIsTouchedElement = (ref: { current: Element | null }) =>
+    useSyncExternalStore(subscribe, () => scopeElement !== null && scopeElement === ref.current);
+
 installTouchedOwner();

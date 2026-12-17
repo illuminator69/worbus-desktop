@@ -83,6 +83,7 @@
     transition: opacity 0.2s ease;
 }
 
-.lyrics-container:hover .settings-icon {
+.lyrics-container:hover .settings-icon,
+.lyrics-container[data-touched] .settings-icon {
     opacity: 1;
 }

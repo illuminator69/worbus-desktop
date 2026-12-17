@@ -606,7 +606,7 @@ const PanelReorderControls = ({ panelType }: { panelType: 'lyrics' | 'visualizer
 
 const LyricsPanel = () => {
     return (
-        <div className={styles.lyricsSection}>
+        <div className={styles.lyricsSection} data-touch-scope="panel">
             <PanelReorderControls panelType="lyrics" />
             <Lyrics fadeOutNoLyricsMessage={false} settingsKey="sidebar" />
         </div>
@@ -617,7 +617,7 @@ const VisualizerPanel = () => {
     const visualizerType = useSettingsStore((store) => store.visualizer.type);
 
     return (
-        <div className={styles.visualizerSection}>
+        <div className={styles.visualizerSection} data-touch-scope="panel">
             <PanelReorderControls panelType="visualizer" />
             <Suspense fallback={<></>}>
                 {visualizerType === 'butterchurn' ? (
@@ -672,7 +672,7 @@ const CombinedLyricsAndVisualizerPanel = () => {
     }, [lyricsData]);
 
     return (
-        <div className={styles.lyricsSection}>
+        <div className={styles.lyricsSection} data-touch-scope="panel">
             <PanelReorderControls panelType="lyrics" />
             {showLyricsInSidebar && <Lyrics fadeOutNoLyricsMessage={true} settingsKey="sidebar" />}
             {showVisualizer && (
