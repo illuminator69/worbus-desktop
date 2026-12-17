@@ -4,6 +4,7 @@ import { createCallable } from 'react-call';
 import { useParams } from 'react-router';
 
 import { MenuSelectableContext } from '/@/renderer/features/context-menu/actions/select-action';
+import { SidebarPlaylistMenu } from '/@/renderer/features/context-menu/actions/sidebar-playlist-move-action';
 import { AlbumArtistContextMenu } from '/@/renderer/features/context-menu/menus/album-artist-context-menu';
 import { AlbumContextMenu } from '/@/renderer/features/context-menu/menus/album-context-menu';
 import { ArtistContextMenu } from '/@/renderer/features/context-menu/menus/artist-context-menu';
@@ -145,6 +146,8 @@ type GenreContextMenuProps = {
 
 type PlaylistContextMenuProps = {
     items: Playlist[];
+    /** Set by the sidebar list: what its drops do, offered as menu items for a finger. */
+    sidebar?: SidebarPlaylistMenu;
     type: LibraryItem.PLAYLIST;
 };
 

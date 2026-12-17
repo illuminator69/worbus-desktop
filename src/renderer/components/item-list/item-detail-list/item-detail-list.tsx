@@ -67,6 +67,7 @@ import { useIsMutatingCreateFavorite } from '/@/renderer/features/shared/mutatio
 import { useIsMutatingDeleteFavorite } from '/@/renderer/features/shared/mutations/delete-favorite-mutation';
 import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
 import { useDragDrop } from '/@/renderer/hooks/use-drag-drop';
+import { useTouchResizeEdge } from '/@/renderer/hooks/use-touch-resize-edge';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useSettingsStore, useShowFavorites, useShowRatings } from '/@/renderer/store';
 import { formatDurationString, formatPartialIsoDateUTC } from '/@/renderer/utils';
@@ -1123,6 +1124,8 @@ const DetailListColumnResizeHandle = ({
         document.body.style.cursor = 'col-resize';
         document.body.style.userSelect = 'none';
     };
+
+    useTouchResizeEdge(handleRef, 'x', handleMouseDown, disabled);
 
     return (
         <div

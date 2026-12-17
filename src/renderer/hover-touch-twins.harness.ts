@@ -24,13 +24,13 @@ const ALLOWED: Record<string, string> = {
     'src/renderer/components/item-list/item-detail-list/columns/image-column.module.css':
         'the overlay play button rests at 0.6 opacity (visible, tappable); hover makes it full',
     'src/renderer/components/item-list/item-detail-list/item-detail-list.module.css':
-        'the resize handle is T5 (a touch near an edge starts a resize); the other rules hide badges on hover',
+        'the resize handle is grabbed by touch from 12 px away (use-touch-resize-edge.ts); the other rules hide badges on hover',
     'src/renderer/components/item-list/item-table-list/columns/image-column.module.css':
         'the overlay play button rests at 0.6 opacity (visible, tappable); hover makes it full',
     'src/renderer/components/item-list/item-table-list/columns/title-combined-column.module.css':
         'the overlay play button rests at 0.6 opacity (visible, tappable); hover makes it full',
     'src/renderer/components/item-list/item-table-list/item-table-list-column.module.css':
-        'the column resize handle is T5 (a touch near an edge starts a resize)',
+        'the column resize handle is grabbed by touch from 12 px away (use-touch-resize-edge.ts)',
     'src/renderer/components/sideways-row/sideways-row.module.css':
         'chips shown on hover or keyboard focus in a row that scrolls sideways: out of the plan, a follow-up',
     'src/renderer/components/simple-item-table/simple-item-table.module.css':
@@ -56,7 +56,7 @@ const ALLOWED: Record<string, string> = {
     'src/renderer/features/shared/components/play-button.module.css':
         'hover only restores a visible button to full opacity',
     'src/renderer/features/shared/components/resize-handle.module.css':
-        'the sidebar resize handle is T5 (a touch near an edge starts a resize)',
+        'the sidebar resize handle is grabbed by touch from 12 px away (use-touch-resize-edge.ts)',
     'src/renderer/features/visualizer/components/audiomotionanalyzer/visualizer.module.css':
         'visualizer icon group shown on hover: out of the plan, a follow-up',
     'src/renderer/features/visualizer/components/butternchurn/visualizer.module.css':

@@ -6,6 +6,10 @@ import { EditPlaylistAction } from '/@/renderer/features/context-menu/actions/ed
 import { GetInfoAction } from '/@/renderer/features/context-menu/actions/get-info-action';
 import { PlayAction } from '/@/renderer/features/context-menu/actions/play-action';
 import { SelectAction } from '/@/renderer/features/context-menu/actions/select-action';
+import {
+    SidebarPlaylistMenu,
+    SidebarPlaylistMoveAction,
+} from '/@/renderer/features/context-menu/actions/sidebar-playlist-move-action';
 import { ContextMenuPreview } from '/@/renderer/features/context-menu/components/context-menu-preview';
 import { usePermissions } from '/@/renderer/store';
 import { ContextMenu } from '/@/shared/components/context-menu/context-menu';
@@ -13,10 +17,11 @@ import { LibraryItem, Playlist } from '/@/shared/types/domain-types';
 
 interface PlaylistContextMenuProps {
     items: Playlist[];
+    sidebar?: SidebarPlaylistMenu;
     type: LibraryItem.PLAYLIST;
 }
 
-export const PlaylistContextMenu = ({ items, type }: PlaylistContextMenuProps) => {
+export const PlaylistContextMenu = ({ items, sidebar, type }: PlaylistContextMenuProps) => {
     const { ids } = useMemo(() => {
         const ids = items.map((item) => item.id);
         return { ids };
@@ -40,6 +45,7 @@ export const PlaylistContextMenu = ({ items, type }: PlaylistContextMenuProps) =
             <ContextMenu.Divider />
             <AddToPlaylistAction items={ids} itemType={LibraryItem.PLAYLIST} />
             <ContextMenu.Divider />
+            <SidebarPlaylistMoveAction sidebar={sidebar} />
             <EditPlaylistAction disabled={!canEditPlaylist} items={items} />
             <DeletePlaylistAction disabled={!canDeletePlaylist} items={items} />
             <ContextMenu.Divider />

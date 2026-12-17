@@ -13,10 +13,16 @@ import { ContextMenuController } from '/@/renderer/features/context-menu/context
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { playlistsQueries } from '/@/renderer/features/playlists/api/playlists-api';
 import { openCreatePlaylistModal } from '/@/renderer/features/playlists/components/create-playlist-form';
-import { useIsMutatingSidebarPlaylistFolderMove } from '/@/renderer/features/playlists/mutations/sidebar-playlist-folder-move-mutation';
+import {
+    useIsMutatingSidebarPlaylistFolderMove,
+    useSidebarPlaylistFolderMove,
+} from '/@/renderer/features/playlists/mutations/sidebar-playlist-folder-move-mutation';
 import { ItemRowPlayControls } from '/@/renderer/features/shared/components/item-row-play-controls';
 import {
+    buildPlaylistNameInFolder,
+    buildPlaylistTree,
     collectFolderPaths,
+    getPlaylistLeafName,
     PlaylistFolderDragExpandProvider,
     PlaylistFolderViews,
     PlaylistRootAccordionControl,
@@ -32,6 +38,8 @@ import {
     useCurrentServer,
     useCurrentServerId,
     usePermissions,
+    useSidebarPlaylistFolders,
+    useSidebarPlaylistFolderSeparator,
     useSidebarPlaylistListFilterRegex,
     useSidebarPlaylistMode,
     useSidebarPlaylistSorting,
@@ -46,6 +54,7 @@ import { Group } from '/@/shared/components/group/group';
 import { Icon } from '/@/shared/components/icon/icon';
 import { LoadingOverlay } from '/@/shared/components/loading-overlay/loading-overlay';
 import { Text } from '/@/shared/components/text/text';
+import { toast } from '/@/shared/components/toast/toast';
 import { useLocalStorage } from '/@/shared/hooks/use-local-storage';
 import {
     LibraryItem,
@@ -407,18 +416,6 @@ export const SidebarPlaylistList = () => {
         [player, server.id],
     );
 
-    const handleContextMenu = useCallback(
-        (e: MouseEvent<HTMLAnchorElement>, playlist: Playlist) => {
-            e.preventDefault();
-            e.stopPropagation();
-            ContextMenuController.call({
-                cmd: { items: [playlist], type: LibraryItem.PLAYLIST },
-                event: e,
-            });
-        },
-        [],
-    );
-
     const [playlistOrder, setPlaylistOrder] = useLocalStorage<string[]>({
         defaultValue: [],
         key: getPlaylistOrderKey(server.id, 'owned'),
@@ -508,6 +505,81 @@ export const SidebarPlaylistList = () => {
         ];
 
         setPlaylistOrder(reorderedIds);
+    };
+
+    // A finger has no drag onto a folder header or a row edge: the touch menu offers the same two
+    // moves, run by the same mutation and the same reorder the drops call.
+    const separator = useSidebarPlaylistFolderSeparator();
+    const foldersEnabled = useSidebarPlaylistFolders();
+    const folderMoveMutation = useSidebarPlaylistFolderMove();
+    const knownFolders = useMemo(
+        () =>
+            foldersEnabled && playlistItems?.items
+                ? collectFolderPaths(buildPlaylistTree(playlistItems.items, separator))
+                : [],
+        [foldersEnabled, playlistItems?.items, separator],
+    );
+
+    const handleContextMenu = (e: MouseEvent<HTMLAnchorElement>, playlist: Playlist) => {
+        e.preventDefault();
+        e.stopPropagation();
+
+        const folderOf = (name: string) =>
+            foldersEnabled && separator
+                ? name
+                      .split(separator)
+                      .filter((segment) => segment.length > 0)
+                      .slice(0, -1)
+                      .join(separator)
+                : '';
+        const currentFolder = folderOf(playlist.name);
+        const list = playlistItems?.items ?? [];
+        const index = list.findIndex((p) => p.id === playlist.id);
+        const neighbour = (offset: -1 | 1) => {
+            const other = list[index + offset];
+            return sidebarPlaylistSorting && index !== -1 ? other : undefined;
+        };
+        const above = neighbour(-1);
+        const below = neighbour(1);
+        const sameFolder = (other: Playlist | undefined) =>
+            other && folderOf(other.name) === currentFolder ? other : undefined;
+        const up = sameFolder(above);
+        const down = sameFolder(below);
+
+        const onMoveToFolder = (folderPath: string) => {
+            if (!server?.id) return;
+            const newName = buildPlaylistNameInFolder(
+                folderPath,
+                getPlaylistLeafName(playlist.name, separator),
+                separator,
+            );
+            if (newName === playlist.name) return;
+            folderMoveMutation
+                .mutateAsync({ serverId: server.id, updates: [{ newName, playlist }] })
+                .catch((err: unknown) => {
+                    toast.error({
+                        message: err instanceof Error ? err.message : undefined,
+                        title: t('error.genericError'),
+                    });
+                });
+        };
+
+        ContextMenuController.call({
+            cmd: {
+                items: [playlist],
+                sidebar: {
+                    currentFolder,
+                    folders: knownFolders,
+                    onMoveDown: down
+                        ? () => handleReorder([playlist.id], down.id, 'bottom')
+                        : undefined,
+                    onMoveToFolder,
+                    onMoveUp: up ? () => handleReorder([playlist.id], up.id, 'top') : undefined,
+                },
+                type: LibraryItem.PLAYLIST,
+            },
+            event: e,
+        });
     };
 
     const handleCreatePlaylistModal = (e: MouseEvent<HTMLButtonElement>) => {

@@ -76,6 +76,7 @@ import {
     showFullTextWhenCut,
 } from '/@/renderer/components/item-list/item-table-list/utils/full-text-when-cut';
 import { ItemControls, ItemListItem } from '/@/renderer/components/item-list/types';
+import { useTouchResizeEdge } from '/@/renderer/hooks/use-touch-resize-edge';
 import { Flex } from '/@/shared/components/flex/flex';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
@@ -1142,6 +1143,8 @@ const ColumnResizeHandle = ({
         document.body.style.cursor = 'col-resize';
         document.body.style.userSelect = 'none';
     };
+
+    useTouchResizeEdge(handleRef, 'x', handleMouseDown, disabled);
 
     return (
         <div
