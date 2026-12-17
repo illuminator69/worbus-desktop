@@ -61,6 +61,16 @@ export const TouchQueueReorder = ({
     const drag = useRef<DragState | null>(null);
     const dataRef = useRef(data);
     const onBlurRef = useRef<() => void>(() => {});
+    // The function actually added to window, so the same one is removed whatever `finish` became since.
+    const blurListener = useRef<(() => void) | null>(null);
+    const removeBlur = useCallback(() => {
+        if (blurListener.current) window.removeEventListener('blur', blurListener.current);
+        blurListener.current = null;
+    }, []);
+    const internalStateRef = useRef(internalState);
+    useEffect(() => {
+        internalStateRef.current = internalState;
+    }, [internalState]);
     useEffect(() => {
         dataRef.current = data;
     }, [data]);
@@ -203,7 +213,7 @@ export const TouchQueueReorder = ({
             showIndicator(state, null);
             internalState.setDragging([]);
             setIsDragging(false);
-            window.removeEventListener('blur', onBlurRef.current);
+            removeBlur();
 
             if (!commit || !state.target) return;
             const targetItem = itemAt(state.target.key);
@@ -214,12 +224,31 @@ export const TouchQueueReorder = ({
             playerContext.moveSelectedTo(state.items, state.target.edge, targetItem._uniqueId);
             clearTouched();
         },
-        [internalState, itemAt, playerContext, showIndicator, stopScroll],
+        [internalState, itemAt, playerContext, removeBlur, showIndicator, stopScroll],
     );
 
     useEffect(() => {
         onBlurRef.current = () => finish(false);
     }, [finish]);
+
+    // The reveal follows the song, not the row index: when the touched row now holds another song (the queue
+    // was changed or replaced), the controls must not stay on it. The key is only this list's if its cell is here.
+    const touchedSongId = useRef<null | string>(null);
+    useEffect(() => {
+        if (
+            !touchedKey ||
+            !containerRef.current?.querySelector(`[data-row-index="${touchedKey}"]`)
+        ) {
+            touchedSongId.current = null;
+            return;
+        }
+        touchedSongId.current = itemAt(touchedKey)?._uniqueId ?? null;
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new touch records the song
+    }, [touchedKey]);
+    useEffect(() => {
+        if (!touchedKey || drag.current || touchedSongId.current === null) return;
+        if (itemAt(touchedKey)?._uniqueId !== touchedSongId.current) clearTouched();
+    }, [data, itemAt, touchedKey]);
 
     // A queue replaced under the finger (a hub update, a new play) cancels the drag: the songs are gone.
     useEffect(() => {
@@ -229,7 +258,18 @@ export const TouchQueueReorder = ({
         if (!state.draggedIds.every((id) => ids.has(id))) finish(false);
     }, [data, finish]);
 
-    useEffect(() => () => stopScroll(), [stopScroll]);
+    // Unmounting mid-drag (a page change) leaves nothing behind: no listener, no scroll loop, no drag state.
+    useEffect(
+        () => () => {
+            stopScroll();
+            removeBlur();
+            if (drag.current) {
+                drag.current = null;
+                internalStateRef.current.setDragging([]);
+            }
+        },
+        [removeBlur, stopScroll],
+    );
 
     const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
         if (!isFingerOrPen(event.pointerType) || !touchedKey || drag.current) return;
@@ -250,7 +290,9 @@ export const TouchQueueReorder = ({
         };
         internalState.setDragging(items as never);
         setIsDragging(true);
-        window.addEventListener('blur', onBlurRef.current);
+        removeBlur();
+        blurListener.current = () => onBlurRef.current();
+        window.addEventListener('blur', blurListener.current);
         updateTarget();
     };
 

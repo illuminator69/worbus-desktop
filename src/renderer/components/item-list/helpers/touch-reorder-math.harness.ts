@@ -117,6 +117,11 @@ test('touch_reorder_drops_through_the_players_move_and_cancels_on_the_three_even
     );
     assert.match(src, /onPointerCancel=\{\(\) => finish\(false\)\}/);
     assert.match(src, /window\.addEventListener\('blur'/);
+    // M1: the listener that is removed is the one that was added, on every path including unmount
+    assert.match(src, /window\.removeEventListener\('blur', blurListener\.current\)/);
+    assert.doesNotMatch(src, /removeEventListener\('blur', onBlurRef/);
+    // M8: the reveal does not stay on a row that now holds another song
+    assert.match(src, /touchedSongId/);
     assert.match(src, /dropStillValid\(/);
     assert.match(src, /isFingerOrPen\(event\.pointerType\)/);
     assert.match(

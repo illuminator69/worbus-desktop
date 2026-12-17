@@ -156,6 +156,7 @@ export const SelectionDialog = ({ internalState }: { internalState: ItemListStat
                         <Group gap="xs">
                             {isTouchSelecting && (
                                 <Button
+                                    className={styles.doneButton}
                                     onClick={() => endTouchSelecting(internalState)}
                                     size="compact-xs"
                                     variant="filled"

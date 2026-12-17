@@ -20,3 +20,9 @@
     display: flex;
     cursor: pointer;
 }
+
+/* Only shown in a finger's Select mode: a finger-sized target (44 px). */
+.done-button {
+    min-height: 44px;
+    padding-inline: var(--theme-spacing-lg);
+}
