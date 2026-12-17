@@ -292,6 +292,7 @@ const PlayerContainer = memo(
                 animate="open"
                 className={styles.container}
                 custom={{ background, dynamicBackground }}
+                data-touch-scope="full-screen-player"
                 exit="closed"
                 initial="closed"
                 transition={{ duration: 2 }}

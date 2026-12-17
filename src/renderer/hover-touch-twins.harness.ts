@@ -119,10 +119,6 @@ const ALLOWED: Record<string, Allowed> = {
         reason: 'the panel opens by focus-within too: a tap on the button focuses it; out of the plan, a follow-up',
         selectors: ['.root .group-panel'],
     },
-    'src/renderer/features/player/components/full-screen-player.module.css': {
-        reason: "the full-screen player's controls show on hover: out of the plan, a follow-up",
-        selectors: ['.container :global(.full-screen-player-controls-container)'],
-    },
     'src/renderer/features/player/components/playerbar-slider.module.css': {
         reason: 'the seek thumb shows on hover; the bar itself is always there and a finger drags it. A follow-up if the owner wants the thumb visible',
         selectors: ['.root .thumb'],

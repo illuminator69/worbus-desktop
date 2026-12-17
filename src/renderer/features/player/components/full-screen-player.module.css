@@ -16,7 +16,9 @@
         transition: opacity 0.2s ease;
     }
 
-    &:hover :global(.full-screen-player-controls-container) {
+    &:hover :global(.full-screen-player-controls-container),
+    &[data-touched] :global(.full-screen-player-controls-container),
+    &:has([data-touched]) :global(.full-screen-player-controls-container) {
         opacity: 1;
     }
 }
