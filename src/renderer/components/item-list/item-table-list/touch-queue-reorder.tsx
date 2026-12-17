@@ -34,7 +34,8 @@ interface DragState {
 interface TouchQueueReorderProps {
     containerRef: React.RefObject<HTMLDivElement | null>;
     data: unknown[];
-    enableHeader: boolean;
+    /** The table's own row -> item lookup: null for the column header and the group header rows. */
+    getRowItem: (rowIndex: number) => null | undefined | unknown;
     internalState: ItemListStateActions;
     playerContext: PlayerContext;
 }
@@ -48,7 +49,7 @@ interface TouchQueueReorderProps {
 export const TouchQueueReorder = ({
     containerRef,
     data,
-    enableHeader,
+    getRowItem,
     internalState,
     playerContext,
 }: TouchQueueReorderProps) => {
@@ -66,13 +67,17 @@ export const TouchQueueReorder = ({
     const scrollFrame = useRef<null | number>(null);
     const handleRef = useRef<HTMLDivElement | null>(null);
 
-    const itemAt = useCallback(
-        (key: string) => {
-            const index = rowIndexFromKey(key) - (enableHeader ? 1 : 0);
-            return index >= 0 ? (dataRef.current[index] as QueueSong | undefined) : undefined;
-        },
-        [enableHeader],
-    );
+    const getRowItemRef = useRef(getRowItem);
+    useEffect(() => {
+        getRowItemRef.current = getRowItem;
+    }, [getRowItem]);
+
+    const itemAt = useCallback((key: string) => {
+        const index = rowIndexFromKey(key);
+        return index >= 0
+            ? ((getRowItemRef.current(index) ?? undefined) as QueueSong | undefined)
+            : undefined;
+    }, []);
 
     const rowCells = useCallback(
         (key: string) => containerRef.current?.querySelectorAll(`[data-row-index="${key}"]`),
@@ -118,11 +123,13 @@ export const TouchQueueReorder = ({
         root.querySelectorAll('[data-row-index]').forEach((node) => {
             const key = node.getAttribute('data-row-index');
             if (!key || seen.has(key)) return;
+            // Column and group header rows are not drop targets.
+            if (!itemAt(key)) return;
             const rect = node.getBoundingClientRect();
             seen.set(key, { height: rect.height, key, top: rect.top });
         });
         return [...seen.values()].sort((a, b) => a.top - b.top);
-    }, [containerRef]);
+    }, [containerRef, itemAt]);
 
     const showIndicator = useCallback(
         (state: DragState, next: DragState['target']) => {

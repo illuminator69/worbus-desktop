@@ -23,8 +23,16 @@ export const resolveDrop = (
     const last = rows[rows.length - 1];
     if (pointerY < first.top) return { edge: 'top', key: first.key };
     if (pointerY >= last.top + last.height) return { edge: 'bottom', key: last.key };
-    const hit = rows.find((row) => pointerY >= row.top && pointerY < row.top + row.height) ?? last;
-    return { edge: dropEdge(pointerY, hit.top, hit.height), key: hit.key };
+    const hit = rows.find((row) => pointerY >= row.top && pointerY < row.top + row.height);
+    if (hit) return { edge: dropEdge(pointerY, hit.top, hit.height), key: hit.key };
+    // Over a gap (a group header row left out of `rows`): snap to the nearest edge of the rows around it.
+    const before = [...rows].reverse().find((row) => row.top + row.height <= pointerY) ?? first;
+    const after = rows.find((row) => row.top > pointerY) ?? last;
+    const gapAbove = pointerY - (before.top + before.height);
+    const gapBelow = after.top - pointerY;
+    return gapAbove <= gapBelow
+        ? { edge: 'bottom', key: before.key }
+        : { edge: 'top', key: after.key };
 };
 
 export const AUTO_SCROLL_EDGE_PX = 40;

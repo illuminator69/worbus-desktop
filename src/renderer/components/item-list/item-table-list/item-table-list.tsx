@@ -1392,6 +1392,12 @@ const BaseItemTableList = ({
         return groups?.length ? groups.length : 0;
     }, [groupHeaderRowCountFromModel, groups, shouldUseAccessor]);
 
+    // The row model the cells render from: the column header and each group header row are null.
+    const getRowItemForReorder = useCallback(
+        (rowIndex: number) => dataWithGroupsFromModel[rowIndex],
+        [dataWithGroupsFromModel],
+    );
+
     const pinnedRowCount = enableHeader ? 1 : 0;
 
     // Group headers are inserted at specific indexes, so they add to the total row count
@@ -1984,7 +1990,7 @@ const BaseItemTableList = ({
                 <TouchQueueReorder
                     containerRef={containerRef}
                     data={data}
-                    enableHeader={!!enableHeader}
+                    getRowItem={getRowItemForReorder}
                     internalState={internalState}
                     playerContext={playerContext}
                 />

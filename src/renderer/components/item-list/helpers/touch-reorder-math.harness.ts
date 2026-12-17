@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { buildRowModel } from '../item-table-list/hooks/table-row-model.ts';
 import {
     autoScrollDirection,
     dropEdge,
@@ -44,6 +45,54 @@ test('a_replaced_queue_cancels_the_drop', () => {
     assert.equal(dropStillValid(['a'], 'c', ['x', 'y', 'c']), false); // source gone
     assert.equal(dropStillValid(['a'], 'z', ['a', 'b']), false); // target gone
     assert.equal(dropStillValid([], 'b', ['a', 'b']), false);
+});
+
+// C1: a grouped queue has group header rows between the songs; the row under the finger is a row of the
+// table's own model, not data[rowIndex - 1].
+test('grouped_queue_rows_map_to_the_song_under_the_finger_first_and_last_group_too', () => {
+    const songs = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const model = buildRowModel(songs, false, [
+        { itemCount: 3 },
+        { itemCount: 1 },
+        { itemCount: 2 },
+    ]);
+    // rows: 0 H1, 1 a, 2 b, 3 c, 4 H2, 5 d, 6 H3, 7 e, 8 f
+    const at = (key: string) => model[rowIndexFromKey(key)] ?? null;
+    assert.equal(at('t-0'), null);
+    assert.equal(at('t-1'), 'a');
+    assert.equal(at('t-3'), 'c');
+    assert.equal(at('t-4'), null);
+    assert.equal(at('t-5'), 'd');
+    assert.equal(at('t-8'), 'f');
+    // with the column header row too
+    const withHeader = buildRowModel(songs, true, [{ itemCount: 3 }, { itemCount: 3 }]);
+    assert.equal(withHeader[0], null);
+    assert.equal(withHeader[rowIndexFromKey('x-2')], 'a');
+    assert.equal(withHeader[rowIndexFromKey('x-8')], 'f');
+    // rows: 0 column header, 1 G1, 2 a, 3 b, 4 c, 5 G2, 6 d: the old `data[row - 1]` said 'd' for row 5's
+    // neighbour... and 'c' for row 6; the model says row 6 is 'd'.
+    assert.equal(withHeader[5], null);
+    assert.equal(withHeader[6], 'd');
+    assert.notEqual(songs[6 - 1], withHeader[6]);
+});
+
+test('a_finger_over_a_group_header_row_snaps_to_the_nearest_song_edge', () => {
+    // songs at rows 1 and 3, a group header row (not measured) at top 140..180 between them
+    const measured = [
+        { height: 40, key: 't-1', top: 100 },
+        { height: 40, key: 't-3', top: 180 },
+    ];
+    assert.deepEqual(resolveDrop(measured, 150), { edge: 'bottom', key: 't-1' });
+    assert.deepEqual(resolveDrop(measured, 175), { edge: 'top', key: 't-3' });
+});
+
+test('the_reorder_asks_the_tables_row_model_not_its_own_arithmetic', () => {
+    const src = readFileSync(
+        new URL('../item-table-list/touch-queue-reorder.tsx', import.meta.url),
+        'utf8',
+    );
+    assert.match(src, /getRowItemRef\.current\(index\)/);
+    assert.doesNotMatch(src, /enableHeader/);
 });
 
 // The guards below read the source: they fail when the behaviour they describe is taken out.
