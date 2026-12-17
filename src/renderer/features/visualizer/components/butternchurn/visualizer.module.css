@@ -16,7 +16,9 @@
     opacity: 0;
 }
 
-.container:hover .icon-group > * {
+.container:hover .icon-group > *,
+.container[data-touched] .icon-group > *,
+.container:has([data-touched]) .icon-group > * {
     opacity: 1;
 }
 
@@ -43,6 +45,8 @@
     transition: opacity 0.2s ease-in-out;
 }
 
-.container:hover .preset-overlay {
+.container:hover .preset-overlay,
+.container[data-touched] .preset-overlay,
+.container:has([data-touched]) .preset-overlay {
     opacity: 1;
 }

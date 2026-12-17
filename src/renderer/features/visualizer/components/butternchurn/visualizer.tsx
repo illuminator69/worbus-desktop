@@ -525,6 +525,7 @@ const VisualizerInner = () => {
     return (
         <div
             className={styles.container}
+            data-touch-scope="visualizer"
             ref={containerRef}
             style={{ opacity: isVisualizerReady ? opacity : 0 }}
         >
@@ -678,7 +679,7 @@ export const Visualizer = () => {
     };
 
     return (
-        <div className={styles.container}>
+        <div className={styles.container} data-touch-scope="visualizer">
             <Group
                 className={styles.iconGroup}
                 gap="xs"

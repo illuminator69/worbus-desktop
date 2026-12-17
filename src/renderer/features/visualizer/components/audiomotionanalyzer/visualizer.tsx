@@ -373,7 +373,7 @@ export const Visualizer = () => {
     };
 
     return (
-        <div className={styles.container}>
+        <div className={styles.container} data-touch-scope="visualizer">
             <Group
                 className={styles.iconGroup}
                 gap="xs"

@@ -143,18 +143,6 @@ const ALLOWED: Record<string, Allowed> = {
         reason: 'the sidebar resize handle is grabbed by touch from 12 px away (use-touch-resize-edge.ts)',
         selectors: ['.handle'],
     },
-    'src/renderer/features/visualizer/components/audiomotionanalyzer/visualizer.module.css': {
-        reason: 'visualizer icon group shown on hover: out of the plan, a follow-up',
-        selectors: ['.container .icon-group > *'],
-    },
-    'src/renderer/features/visualizer/components/butternchurn/visualizer.module.css': {
-        reason: 'visualizer icon group and preset overlay shown on hover: out of the plan, a follow-up',
-        selectors: ['.container .icon-group > *', '.container .preset-overlay'],
-    },
-    'src/renderer/features/visualizer/components/visualizer.module.css': {
-        reason: 'visualizer icon group shown on hover: out of the plan, a follow-up',
-        selectors: ['.container .icon-group > *'],
-    },
 };
 
 interface Rule {
@@ -301,6 +289,7 @@ test('the_plans_rows_4_to_8_have_their_twins', () => {
         'src/renderer/features/radio/components/radio-list-items.module.css',
         'src/renderer/features/tag-editor/components/tag-field-row.module.css',
         'src/renderer/features/now-playing/components/sidebar-play-queue.module.css',
+        'src/renderer/features/visualizer/components/visualizer.module.css',
     ];
     for (const file of twins) {
         assert.ok(
@@ -318,6 +307,7 @@ test('a_mouse_never_sets_data_touched_and_the_scopes_exist', () => {
         'src/renderer/features/player/components/left-controls.tsx': 'player-title-line',
         'src/renderer/features/radio/components/radio-list-items.tsx': 'radio-item',
         'src/renderer/features/tag-editor/components/tag-field-row.tsx': 'tag-field-row',
+        'src/renderer/features/visualizer/components/visualizer.tsx': 'visualizer',
     };
     for (const [file, scope] of Object.entries(scopes)) {
         assert.ok(

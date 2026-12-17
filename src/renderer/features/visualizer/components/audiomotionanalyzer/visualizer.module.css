@@ -29,6 +29,10 @@
     opacity: 1;
 }
 
+.container[data-touched] .icon-group > * {
+    opacity: 1;
+}
+
 .visualizer {
     width: 100%;
     max-width: 100%;
