@@ -13,6 +13,8 @@
         "createRadioStation": "Create $t(entity.radioStation, {\"count\": 1})",
         "deletePlaylist": "Delete $t(entity.playlist, {\"count\": 1})",
         "deleteRadioStation": "Delete $t(entity.radioStation, {\"count\": 1})",
+        "select": "Select",
+        "doneSelecting": "Done",
         "selectAll": "Select all",
         "deselectAll": "Deselect all",
         "downloadStarted": "Started download of {{count}} items",

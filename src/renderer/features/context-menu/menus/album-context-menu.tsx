@@ -10,6 +10,7 @@ import { GoToAction } from '/@/renderer/features/context-menu/actions/go-to-acti
 import { PlayAction } from '/@/renderer/features/context-menu/actions/play-action';
 import { PlayAlbumRadioAction } from '/@/renderer/features/context-menu/actions/play-album-radio-action';
 import { RefreshAboutAction } from '/@/renderer/features/context-menu/actions/refresh-about-action';
+import { SelectAction } from '/@/renderer/features/context-menu/actions/select-action';
 import { SetFavoriteAction } from '/@/renderer/features/context-menu/actions/set-favorite-action';
 import { SetRatingAction } from '/@/renderer/features/context-menu/actions/set-rating-action';
 import { ShareAction } from '/@/renderer/features/context-menu/actions/share-action';
@@ -32,6 +33,7 @@ export const AlbumContextMenu = ({ items, type }: AlbumContextMenuProps) => {
         <ContextMenu.Content
             bottomStickyContent={<ContextMenuPreview items={items} itemType={type} />}
         >
+            <SelectAction />
             <PlayAction ids={ids} itemType={LibraryItem.ALBUM} />
             <PlayAlbumRadioAction album={items[0]} disabled={items.length > 1} />
             <ContextMenu.Divider />

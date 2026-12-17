@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './selection-dialog.module.css';
@@ -8,9 +9,14 @@ import {
     ItemListStateActions,
     useItemListStateSubscription,
 } from '/@/renderer/components/item-list/helpers/item-list-state';
+import {
+    setTouchSelecting,
+    useTouchSelecting,
+} from '/@/renderer/components/item-list/helpers/touch-select';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { animationProps } from '/@/shared/components/animations/animation-props';
+import { Button } from '/@/shared/components/button/button';
 import { Group } from '/@/shared/components/group/group';
 import { HoverCard } from '/@/shared/components/hover-card/hover-card';
 import { Icon } from '/@/shared/components/icon/icon';
@@ -46,6 +52,29 @@ export const SelectionDialog = ({ internalState }: { internalState: ItemListStat
     const selectedCount = useItemListStateSubscription(internalState, (state) =>
         state ? state.selected.size : 0,
     );
+
+    const isTouchSelecting = useTouchSelecting();
+
+    // Select mode (a tap acts as Ctrl+click) ends when this list's selection has been emptied, or on Escape.
+    const hadSelection = useRef(false);
+    useEffect(() => {
+        if (selectedCount > 0) {
+            hadSelection.current = true;
+        } else if (hadSelection.current) {
+            hadSelection.current = false;
+            setTouchSelecting(false);
+        }
+    }, [selectedCount]);
+
+    useEffect(() => {
+        if (!isTouchSelecting) return;
+
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setTouchSelecting(false);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [isTouchSelecting]);
 
     const handleClearSelection = () => {
         internalState.clearSelected();
@@ -112,6 +141,15 @@ export const SelectionDialog = ({ internalState }: { internalState: ItemListStat
                         </Group>
 
                         <Group gap="xs">
+                            {isTouchSelecting && (
+                                <Button
+                                    onClick={() => setTouchSelecting(false)}
+                                    size="compact-xs"
+                                    variant="filled"
+                                >
+                                    {t('action.doneSelecting')}
+                                </Button>
+                            )}
                             <ActionIcon
                                 icon="x"
                                 iconProps={{ size: 'xl' }}
@@ -132,4 +170,16 @@ export const SelectionDialog = ({ internalState }: { internalState: ItemListStat
             )}
         </AnimatePresence>
     );
+};
+
+/**
+ * The selection bar is not part of the mouse's list (upstream stopped mounting it); it is mounted only
+ * while the touch menu's Select mode is on, so its count and Done are there and the mouse list is as before.
+ */
+export const TouchSelectBar = ({ internalState }: { internalState: ItemListStateActions }) => {
+    const isTouchSelecting = useTouchSelecting();
+
+    if (!isTouchSelecting) return null;
+
+    return <SelectionDialog internalState={internalState} />;
 };

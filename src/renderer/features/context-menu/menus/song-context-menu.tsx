@@ -8,6 +8,7 @@ import { GoToAction } from '/@/renderer/features/context-menu/actions/go-to-acti
 import { PlayAction } from '/@/renderer/features/context-menu/actions/play-action';
 import { PlayTrackJourneyAction } from '/@/renderer/features/context-menu/actions/play-track-journey-action';
 import { PlayTrackRadioAction } from '/@/renderer/features/context-menu/actions/play-track-radio-action';
+import { SelectAction } from '/@/renderer/features/context-menu/actions/select-action';
 import { SetFavoriteAction } from '/@/renderer/features/context-menu/actions/set-favorite-action';
 import { SetRatingAction } from '/@/renderer/features/context-menu/actions/set-rating-action';
 import { ShareAction } from '/@/renderer/features/context-menu/actions/share-action';
@@ -31,6 +32,7 @@ export const SongContextMenu = ({ items, type }: SongContextMenuProps) => {
         <ContextMenu.Content
             bottomStickyContent={<ContextMenuPreview items={items} itemType={type} />}
         >
+            <SelectAction />
             <PlayAction ids={ids} itemType={LibraryItem.SONG} songs={items} />
             <PlayTrackRadioAction disabled={items.length > 1} song={items[0]} />
             <PlayTrackJourneyAction disabled={items.length > 1} song={items[0]} />

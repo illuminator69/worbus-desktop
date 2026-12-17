@@ -9,6 +9,7 @@ import { MoveQueueItemsAction } from '/@/renderer/features/context-menu/actions/
 import { PlayAction } from '/@/renderer/features/context-menu/actions/play-action';
 import { PlayTrackRadioAction } from '/@/renderer/features/context-menu/actions/play-track-radio-action';
 import { RemoveFromQueueAction } from '/@/renderer/features/context-menu/actions/remove-from-queue-action';
+import { SelectAction } from '/@/renderer/features/context-menu/actions/select-action';
 import { SetFavoriteAction } from '/@/renderer/features/context-menu/actions/set-favorite-action';
 import { SetRatingAction } from '/@/renderer/features/context-menu/actions/set-rating-action';
 import { ShareAction } from '/@/renderer/features/context-menu/actions/share-action';
@@ -32,6 +33,7 @@ export const QueueContextMenu = ({ items }: QueueContextMenuProps) => {
         <ContextMenu.Content
             bottomStickyContent={<ContextMenuPreview items={items} itemType={LibraryItem.SONG} />}
         >
+            <SelectAction />
             <RemoveFromQueueAction items={items} />
             <ContextMenu.Divider />
             <PlayAction ids={ids} itemType={LibraryItem.SONG} songs={items} />

@@ -69,6 +69,7 @@ import {
     type TableScrollShadowStore,
 } from '/@/renderer/components/item-list/item-table-list/table-scroll-shadow-store';
 import { ownWidthForResize } from '/@/renderer/components/item-list/item-table-list/utils/fit-column-widths';
+import { TouchSelectBar } from '/@/renderer/components/item-list/selection-dialog';
 import {
     ItemControls,
     ItemListHandle,
@@ -1977,6 +1978,7 @@ const BaseItemTableList = ({
                 totalColumnCount={totalColumnCount}
                 totalRowCount={totalRowCount}
             />
+            <TouchSelectBar internalState={internalState} />
         </div>
     );
 

@@ -105,3 +105,8 @@
 .max-height {
     max-height: 36rem;
 }
+
+/* A menu opened by a finger or a pen (data-input="touch"): rows a thumb can hit. */
+.content[data-input='touch'] .item {
+    min-height: 44px;
+}

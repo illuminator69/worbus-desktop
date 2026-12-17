@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import test from 'node:test';
+
+import { menuInputFromPointerType } from './menu-input.ts';
+
+/**
+ * I-085 T2:  node --test src/shared/components/context-menu/menu-input.harness.ts
+ *
+ * A menu is a touch menu when the event that opened it came from a finger or a pen; the mouse menu is
+ * what a mouse, a trackpad and an event with no pointer type get.
+ */
+
+const read = (path: string) =>
+    readFileSync(new URL(`../../../../${path}`, import.meta.url), 'utf8');
+
+test('finger_and_pen_open_the_touch_menu', () => {
+    assert.equal(menuInputFromPointerType('touch'), 'touch');
+    assert.equal(menuInputFromPointerType('pen'), 'touch');
+});
+
+test('mouse_and_unknown_do_not_open_the_touch_menu', () => {
+    assert.equal(menuInputFromPointerType('mouse'), 'mouse');
+    assert.equal(menuInputFromPointerType(undefined), undefined);
+    assert.equal(menuInputFromPointerType(''), undefined);
+});
+
+test('controller_reads_pointer_type_before_the_resend', () => {
+    const src = read('src/renderer/features/context-menu/context-menu-controller.tsx');
+    const read_ = src.indexOf('menuInputFromPointerType(');
+    const resend = src.indexOf("new MouseEvent('contextmenu'");
+    assert.ok(
+        read_ > 0 && resend > 0 && read_ < resend,
+        'pointerType is read from the original event first',
+    );
+    assert.match(src, /<ContextMenu input=\{input\}>/);
+});
+
+test('touch_menu_has_rows_of_44px_and_drills_in_place', () => {
+    assert.match(
+        read('src/shared/components/context-menu/context-menu.module.css'),
+        /\[data-input='touch'\] \.item\s*\{\s*min-height: 44px/,
+    );
+    const src = read('src/shared/components/context-menu/context-menu.tsx');
+    assert.match(src, /data-input=\{isTouch \? 'touch' : undefined\}/);
+    assert.match(src, /createPortal\(/);
+    assert.match(src, /common\.back/);
+});
+
+test('every_context_menu_offers_select_only_through_select_action', () => {
+    const dir = 'src/renderer/features/context-menu/menus';
+    const files = readdirSync(new URL(`../../../../${dir}`, import.meta.url)).filter((f) =>
+        f.endsWith('-context-menu.tsx'),
+    );
+    assert.ok(files.length >= 9);
+    for (const f of files)
+        assert.match(read(`${dir}/${f}`), /<SelectAction \/>/, `${f} has Select`);
+    const action = read('src/renderer/features/context-menu/actions/select-action.tsx');
+    assert.match(action, /menu\?\.input !== 'touch'/);
+});
+
+test('select_mode_acts_as_ctrl_click_and_ends_three_ways', () => {
+    assert.match(
+        read('src/renderer/components/item-list/helpers/item-list-controls.ts'),
+        /event\.ctrlKey \|\| event\.metaKey \|\| isTouchSelecting\(\)/,
+    );
+    const bar = read('src/renderer/components/item-list/selection-dialog.tsx');
+    assert.match(bar, /event\.key === 'Escape'/);
+    assert.match(bar, /action\.doneSelecting/);
+    assert.match(bar, /hadSelection/);
+    // upstream stopped mounting the selection bar: it is mounted only while Select mode is on
+    assert.match(
+        read('src/renderer/components/item-list/item-table-list/item-table-list.tsx'),
+        /<TouchSelectBar /,
+    );
+    assert.match(bar, /if \(!isTouchSelecting\) return null/);
+});

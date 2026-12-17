@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 
 import { getTitlePath } from '/@/renderer/components/item-list/helpers/get-title-path';
 import { ItemListStateItemWithRequiredProperties } from '/@/renderer/components/item-list/helpers/item-list-state';
+import { isTouchSelecting } from '/@/renderer/components/item-list/helpers/touch-select';
 import { DefaultItemControlProps, ItemControls } from '/@/renderer/components/item-list/types';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import { notePlayRequest } from '/@/renderer/features/hub/utils/play-request';
@@ -69,7 +70,7 @@ export const useDefaultItemListControls = (args?: UseDefaultItemListControlsArgs
                 const itemListItem = item as ItemListStateItemWithRequiredProperties;
 
                 // Check if ctrl/cmd key is held for multi-selection
-                if (event.ctrlKey || event.metaKey) {
+                if (event.ctrlKey || event.metaKey || isTouchSelecting()) {
                     const isCurrentlySelected = internalState.isSelected(rowId);
 
                     if (isCurrentlySelected) {
@@ -346,6 +347,7 @@ export const useDefaultItemListControls = (args?: UseDefaultItemListControlsArgs
                     return ContextMenuController.call({
                         cmd: { items: [item] as any[], type: actualItemType as any },
                         event,
+                        selectable: true,
                     });
                 }
 
@@ -357,6 +359,7 @@ export const useDefaultItemListControls = (args?: UseDefaultItemListControlsArgs
                     return ContextMenuController.call({
                         cmd: { items: [item] as any[], type: actualItemType as any },
                         event,
+                        selectable: true,
                     });
                 }
 
@@ -366,6 +369,7 @@ export const useDefaultItemListControls = (args?: UseDefaultItemListControlsArgs
                     return ContextMenuController.call({
                         cmd: { items: [item] as any[], type: actualItemType as any },
                         event,
+                        selectable: true,
                     });
                 }
                 // If this item is not already selected, replace the selection with this item
@@ -374,6 +378,7 @@ export const useDefaultItemListControls = (args?: UseDefaultItemListControlsArgs
                     return ContextMenuController.call({
                         cmd: { items: [item] as any[], type: actualItemType as any },
                         event,
+                        selectable: true,
                     });
                 }
 
@@ -391,6 +396,7 @@ export const useDefaultItemListControls = (args?: UseDefaultItemListControlsArgs
                 return ContextMenuController.call({
                     cmd: { items: selectedItems as any[], type: selectedItemType as any },
                     event,
+                    selectable: true,
                 });
             },
 

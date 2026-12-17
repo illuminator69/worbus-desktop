@@ -11,14 +11,21 @@ import {
     type ReactNode,
     useContext,
     useEffect,
+    useId,
     useMemo,
     useRef,
     useState,
 } from 'react';
+import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 
 import styles from './context-menu.module.css';
 
 import { animationVariants } from '/@/shared/components/animations/animation-variants';
+import {
+    type MenuInput,
+    menuInputFromPointerType,
+} from '/@/shared/components/context-menu/menu-input';
 import {
     submenuOpenAllowed,
     type SubmenuOpenCause,
@@ -27,8 +34,16 @@ import { AppIcon, Icon } from '/@/shared/components/icon/icon';
 import { ScrollArea } from '/@/shared/components/scroll-area/scroll-area';
 
 interface ContextMenuContext {
+    /** The submenu drilled into in place (touch-opened menus only), or null. */
+    drill: null | string;
+    input: MenuInput;
     open: boolean;
+    setDrill: Dispatch<SetStateAction<null | string>>;
+    setInput: Dispatch<SetStateAction<MenuInput>>;
     setOpen: Dispatch<SetStateAction<boolean>>;
+    setSlot: (element: HTMLElement | null) => void;
+    /** Where a drilled-into submenu's rows are drawn: inside the menu, under a Back row. */
+    slot: HTMLElement | null;
 }
 
 export const ContextMenuContext = createContext<ContextMenuContext | null>(null);
@@ -45,6 +60,8 @@ interface ContentProps {
 
 interface ContextMenuProps {
     children: ReactNode;
+    /** What opened the menu, when the opener knows it (ContextMenuController does). */
+    input?: MenuInput;
 }
 
 interface DividerProps {}
@@ -80,13 +97,29 @@ interface TargetProps {
 }
 
 export function ContextMenu(props: ContextMenuProps) {
-    const { children } = props;
+    const { children, input: inputProp } = props;
 
     const [open, setOpen] = useState(false);
-    const context = useMemo(() => ({ open, setOpen }), [open]);
+    const [input, setInput] = useState<MenuInput>(inputProp ?? 'mouse');
+    const [drill, setDrill] = useState<null | string>(null);
+    const [slot, setSlot] = useState<HTMLElement | null>(null);
+
+    useEffect(() => {
+        if (inputProp) setInput(inputProp);
+    }, [inputProp]);
+
+    const context = useMemo(
+        () => ({ drill, input, open, setDrill, setInput, setOpen, setSlot, slot }),
+        [drill, input, open, slot],
+    );
 
     return (
-        <RadixContextMenu.Root onOpenChange={setOpen}>
+        <RadixContextMenu.Root
+            onOpenChange={(next) => {
+                setOpen(next);
+                if (!next) setDrill(null);
+            }}
+        >
             <ContextMenuContext.Provider value={context}>{children}</ContextMenuContext.Provider>
         </RadixContextMenu.Root>
     );
@@ -94,7 +127,8 @@ export function ContextMenu(props: ContextMenuProps) {
 
 function Content(props: ContentProps) {
     const { bottomStickyContent, children, stickyContent } = props;
-    const { open } = useContext(ContextMenuContext) as ContextMenuContext;
+    const { drill, input, open, setSlot } = useContext(ContextMenuContext) as ContextMenuContext;
+    const isTouch = input === 'touch';
 
     return (
         <AnimatePresence>
@@ -104,13 +138,23 @@ function Content(props: ContentProps) {
                         <motion.div
                             animate="show"
                             className={styles.content}
+                            data-input={isTouch ? 'touch' : undefined}
                             exit="hidden"
                             initial="hidden"
                             variants={animationVariants.fadeIn}
                         >
-                            {stickyContent}
-                            <ScrollArea className={styles.maxHeight}>{children}</ScrollArea>
-                            {bottomStickyContent}
+                            {!drill && stickyContent}
+                            <ScrollArea className={styles.maxHeight}>
+                                {isTouch ? (
+                                    <>
+                                        <div hidden={!!drill}>{children}</div>
+                                        <div ref={setSlot} />
+                                    </>
+                                ) : (
+                                    children
+                                )}
+                            </ScrollArea>
+                            {!drill && bottomStickyContent}
                         </motion.div>
                     </RadixContextMenu.Content>
                 </RadixContextMenu.Portal>
@@ -174,9 +218,21 @@ function Label(props: LabelProps) {
 
 function Target(props: TargetProps) {
     const { children } = props;
+    const { setInput } = useContext(ContextMenuContext) as ContextMenuContext;
 
     return (
-        <RadixContextMenu.Trigger asChild className={styles.target}>
+        <RadixContextMenu.Trigger
+            asChild
+            className={styles.target}
+            onContextMenu={(event) => {
+                // A menu opened straight from its trigger reads the input off the event. One opened by
+                // ContextMenuController gets it as a prop, and its re-sent MouseEvent has no pointerType.
+                const input = menuInputFromPointerType(
+                    (event.nativeEvent as { pointerType?: string }).pointerType,
+                );
+                if (input) setInput(input);
+            }}
+        >
             {children}
         </RadixContextMenu.Trigger>
     );
@@ -202,7 +258,16 @@ interface SubmenuTargetProps {
     children: ReactNode;
 }
 
-function Submenu(props: SubmenuProps) {
+/**
+ * Submenus in a touch-opened menu (data-input="touch") do not fly out beside the menu: the row drills in,
+ * the menu shows the submenu's rows under a Back row, and Back returns. There is no hover to wait for.
+ */
+interface TouchSubmenuContext {
+    disabled?: boolean;
+    id: string;
+}
+
+function PopupSubmenu(props: SubmenuProps) {
     const { children, disabled, isCloseDisabled, open: isManuallyOpen } = props;
     const [open, setOpen] = useState(isManuallyOpen ?? false);
     const closeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -264,7 +329,7 @@ function Submenu(props: SubmenuProps) {
     );
 }
 
-function SubmenuContent(props: SubmenuContentProps) {
+function PopupSubmenuContent(props: SubmenuContentProps) {
     const { children, leadingItemForFinger, stickyContent } = props;
     const { cancelCloseTimeout, isCloseDisabled, open, openedBy, setCloseTimeout, setOpen } =
         useContext(SubmenuContext) as SubmenuContext;
@@ -313,7 +378,7 @@ function SubmenuContent(props: SubmenuContentProps) {
     );
 }
 
-function SubmenuTarget(props: SubmenuTargetProps) {
+function PopupSubmenuTarget(props: SubmenuTargetProps) {
     const { children } = props;
     const { cancelCloseTimeout, causeRef, disabled, setCloseTimeout, setOpen, setOpenedBy } =
         useContext(SubmenuContext) as SubmenuContext;
@@ -402,6 +467,86 @@ function SubmenuTarget(props: SubmenuTargetProps) {
         >
             {children}
         </RadixContextMenu.SubTrigger>
+    );
+}
+
+const TouchSubmenuContext = createContext<null | TouchSubmenuContext>(null);
+
+function Submenu(props: SubmenuProps) {
+    const { input } = useContext(ContextMenuContext) as ContextMenuContext;
+
+    if (input === 'touch') return <TouchSubmenu {...props} />;
+
+    return <PopupSubmenu {...props} />;
+}
+
+function SubmenuContent(props: SubmenuContentProps) {
+    const touch = useContext(TouchSubmenuContext);
+
+    if (touch) return <TouchSubmenuContent {...props} id={touch.id} />;
+
+    return <PopupSubmenuContent {...props} />;
+}
+
+function SubmenuTarget(props: SubmenuTargetProps) {
+    const touch = useContext(TouchSubmenuContext);
+
+    if (touch) return <TouchSubmenuTarget {...props} disabled={touch.disabled} id={touch.id} />;
+
+    return <PopupSubmenuTarget {...props} />;
+}
+
+function TouchSubmenu(props: SubmenuProps) {
+    const { children, disabled } = props;
+    const id = useId();
+    const context = useMemo(() => ({ disabled, id }), [disabled, id]);
+
+    return <TouchSubmenuContext.Provider value={context}>{children}</TouchSubmenuContext.Provider>;
+}
+
+function TouchSubmenuContent(props: SubmenuContentProps & { id: string }) {
+    const { children, id, leadingItemForFinger, stickyContent } = props;
+    const { drill, setDrill, slot } = useContext(ContextMenuContext) as ContextMenuContext;
+    const { t } = useTranslation();
+
+    if (drill !== id || !slot) return null;
+
+    return createPortal(
+        <>
+            <Item
+                leftIcon="arrowLeftS"
+                onSelect={(event) => {
+                    event.preventDefault();
+                    setDrill(null);
+                }}
+            >
+                {t('common.back')}
+            </Item>
+            {stickyContent}
+            {leadingItemForFinger}
+            {children}
+        </>,
+        slot,
+    );
+}
+
+function TouchSubmenuTarget(props: SubmenuTargetProps & { disabled?: boolean; id: string }) {
+    const { children, disabled, id } = props;
+    const { setDrill } = useContext(ContextMenuContext) as ContextMenuContext;
+
+    // The click is stopped before the row's own Item sees it: a tap on Play, a radio or Add to playlist
+    // drills in, and its action is the first item inside.
+    return (
+        <div
+            className={clsx({ [styles.disabled]: disabled })}
+            onClickCapture={(event) => {
+                event.stopPropagation();
+                event.preventDefault();
+                if (!disabled) setDrill(id);
+            }}
+        >
+            {children}
+        </div>
     );
 }
 

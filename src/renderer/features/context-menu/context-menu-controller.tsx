@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { createCallable } from 'react-call';
 import { useParams } from 'react-router';
 
+import { MenuSelectableContext } from '/@/renderer/features/context-menu/actions/select-action';
 import { AlbumArtistContextMenu } from '/@/renderer/features/context-menu/menus/album-artist-context-menu';
 import { AlbumContextMenu } from '/@/renderer/features/context-menu/menus/album-context-menu';
 import { ArtistContextMenu } from '/@/renderer/features/context-menu/menus/artist-context-menu';
@@ -13,6 +14,7 @@ import { PlaylistSongContextMenu } from '/@/renderer/features/context-menu/menus
 import { QueueContextMenu } from '/@/renderer/features/context-menu/menus/queue-context-menu';
 import { SongContextMenu } from '/@/renderer/features/context-menu/menus/song-context-menu';
 import { ContextMenu } from '/@/shared/components/context-menu/context-menu';
+import { menuInputFromPointerType } from '/@/shared/components/context-menu/menu-input';
 import {
     Album,
     AlbumArtist,
@@ -28,12 +30,21 @@ import {
 interface ContextMenuControllerProps {
     cmd: ContextMenuCommand;
     event: React.MouseEvent<unknown>;
+    /** The menu was opened from a list row (a selection bar exists): its touch menu offers Select. */
+    selectable?: boolean;
 }
 
 export const ContextMenuController = createCallable<ContextMenuControllerProps, void>(
-    ({ call, cmd, event }) => {
+    ({ call, cmd, event, selectable }) => {
         const { libraryId } = useParams() as { libraryId: string };
         const queryClient = useQueryClient();
+
+        // What opened the menu is read off the original event, before the re-dispatch below drops it:
+        // a finger or a pen (also a tapped ... button, whose click is a PointerEvent) opens the touch menu.
+        const input =
+            menuInputFromPointerType(
+                (event?.nativeEvent as undefined | { pointerType?: string })?.pointerType,
+            ) ?? 'mouse';
 
         const triggerRef = useRef<HTMLDivElement>(null);
         const isExecuted = useRef<boolean>(false);
@@ -65,30 +76,32 @@ export const ContextMenuController = createCallable<ContextMenuControllerProps, 
         }, [call, cmd, event, event.clientX, event.clientY, libraryId, queryClient]);
 
         return (
-            <ContextMenu>
-                <ContextMenu.Target>
-                    <div
-                        ref={triggerRef}
-                        style={{
-                            height: 0,
-                            left: 0,
-                            pointerEvents: 'none',
-                            position: 'absolute',
-                            top: 0,
-                            userSelect: 'none',
-                            width: 0,
-                        }}
-                    />
-                </ContextMenu.Target>
-                {cmd.type === LibraryItem.QUEUE_SONG && <QueueContextMenu {...cmd} />}
-                {cmd.type === LibraryItem.ALBUM && <AlbumContextMenu {...cmd} />}
-                {cmd.type === LibraryItem.ALBUM_ARTIST && <AlbumArtistContextMenu {...cmd} />}
-                {cmd.type === LibraryItem.ARTIST && <ArtistContextMenu {...cmd} />}
-                {cmd.type === LibraryItem.FOLDER && <FolderContextMenu {...cmd} />}
-                {cmd.type === LibraryItem.GENRE && <GenreContextMenu {...cmd} />}
-                {cmd.type === LibraryItem.PLAYLIST && <PlaylistContextMenu {...cmd} />}
-                {cmd.type === LibraryItem.PLAYLIST_SONG && <PlaylistSongContextMenu {...cmd} />}
-                {cmd.type === LibraryItem.SONG && <SongContextMenu {...cmd} />}
+            <ContextMenu input={input}>
+                <MenuSelectableContext.Provider value={!!selectable}>
+                    <ContextMenu.Target>
+                        <div
+                            ref={triggerRef}
+                            style={{
+                                height: 0,
+                                left: 0,
+                                pointerEvents: 'none',
+                                position: 'absolute',
+                                top: 0,
+                                userSelect: 'none',
+                                width: 0,
+                            }}
+                        />
+                    </ContextMenu.Target>
+                    {cmd.type === LibraryItem.QUEUE_SONG && <QueueContextMenu {...cmd} />}
+                    {cmd.type === LibraryItem.ALBUM && <AlbumContextMenu {...cmd} />}
+                    {cmd.type === LibraryItem.ALBUM_ARTIST && <AlbumArtistContextMenu {...cmd} />}
+                    {cmd.type === LibraryItem.ARTIST && <ArtistContextMenu {...cmd} />}
+                    {cmd.type === LibraryItem.FOLDER && <FolderContextMenu {...cmd} />}
+                    {cmd.type === LibraryItem.GENRE && <GenreContextMenu {...cmd} />}
+                    {cmd.type === LibraryItem.PLAYLIST && <PlaylistContextMenu {...cmd} />}
+                    {cmd.type === LibraryItem.PLAYLIST_SONG && <PlaylistSongContextMenu {...cmd} />}
+                    {cmd.type === LibraryItem.SONG && <SongContextMenu {...cmd} />}
+                </MenuSelectableContext.Provider>
             </ContextMenu>
         );
     },
