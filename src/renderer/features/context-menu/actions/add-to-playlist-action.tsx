@@ -388,7 +388,14 @@ export const AddToPlaylistAction = ({ items, itemType }: AddToPlaylistActionProp
                     {t('page.contextMenu.addToPlaylist')}
                 </ContextMenu.Item>
             </ContextMenu.SubmenuTarget>
-            <ContextMenu.SubmenuContent stickyContent={searchInput}>
+            <ContextMenu.SubmenuContent
+                leadingItemForFinger={
+                    <ContextMenu.Item leftIcon="playlist" onSelect={handleOpenModal}>
+                        {t('page.contextMenu.addToPlaylistChoose')}
+                    </ContextMenu.Item>
+                }
+                stickyContent={searchInput}
+            >
                 {playlistsQuery.isLoading && (
                     <ContextMenu.Item disabled>
                         <Spinner container />

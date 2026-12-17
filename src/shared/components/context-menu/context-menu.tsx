@@ -6,6 +6,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
     createContext,
     Fragment,
+    type MouseEvent,
+    type MutableRefObject,
     type ReactNode,
     useContext,
     useEffect,
@@ -17,6 +19,10 @@ import {
 import styles from './context-menu.module.css';
 
 import { animationVariants } from '/@/shared/components/animations/animation-variants';
+import {
+    submenuOpenAllowed,
+    type SubmenuOpenCause,
+} from '/@/shared/components/context-menu/submenu-open';
 import { AppIcon, Icon } from '/@/shared/components/icon/icon';
 import { ScrollArea } from '/@/shared/components/scroll-area/scroll-area';
 
@@ -59,11 +65,14 @@ interface LabelProps extends React.ComponentPropsWithoutRef<'div'> {
 
 interface SubmenuContext {
     cancelCloseTimeout: () => void;
+    causeRef: MutableRefObject<string | undefined>;
     disabled?: boolean;
     isCloseDisabled?: boolean;
     open: boolean;
+    openedBy: SubmenuOpenCause;
     setCloseTimeout: (timeout: NodeJS.Timeout) => void;
     setOpen: Dispatch<SetStateAction<boolean>>;
+    setOpenedBy: Dispatch<SetStateAction<SubmenuOpenCause>>;
 }
 
 interface TargetProps {
@@ -177,6 +186,8 @@ const SubmenuContext = createContext<null | SubmenuContext>(null);
 
 interface SubmenuContentProps {
     children: ReactNode;
+    /** Shown first, only when a finger or the keyboard opened the submenu (the row's own action). */
+    leadingItemForFinger?: ReactNode;
     stickyContent?: ReactNode;
 }
 
@@ -195,6 +206,9 @@ function Submenu(props: SubmenuProps) {
     const { children, disabled, isCloseDisabled, open: isManuallyOpen } = props;
     const [open, setOpen] = useState(isManuallyOpen ?? false);
     const closeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+    // What last pressed or keyed on this submenu's row; read by Radix's onOpenChange below.
+    const causeRef = useRef<string | undefined>(undefined);
+    const [openedBy, setOpenedBy] = useState<SubmenuOpenCause>('mouse');
 
     useEffect(() => {
         return () => {
@@ -218,27 +232,42 @@ function Submenu(props: SubmenuProps) {
     const context = useMemo(
         () => ({
             cancelCloseTimeout,
+            causeRef,
             disabled,
             isCloseDisabled,
             open,
+            openedBy,
             setCloseTimeout,
             setOpen,
+            setOpenedBy,
         }),
-        [disabled, isCloseDisabled, open],
+        [disabled, isCloseDisabled, open, openedBy],
     );
 
     return (
-        <RadixContextMenu.Sub open={open}>
+        <RadixContextMenu.Sub
+            onOpenChange={(next) => {
+                if (!next) {
+                    setOpen(false);
+                    return;
+                }
+                if (submenuOpenAllowed(causeRef.current)) {
+                    cancelCloseTimeout();
+                    setOpenedBy(causeRef.current as SubmenuOpenCause);
+                    setOpen(true);
+                }
+            }}
+            open={open}
+        >
             <SubmenuContext.Provider value={context}>{children}</SubmenuContext.Provider>
         </RadixContextMenu.Sub>
     );
 }
 
 function SubmenuContent(props: SubmenuContentProps) {
-    const { children, stickyContent } = props;
-    const { cancelCloseTimeout, isCloseDisabled, open, setCloseTimeout, setOpen } = useContext(
-        SubmenuContext,
-    ) as SubmenuContext;
+    const { children, leadingItemForFinger, stickyContent } = props;
+    const { cancelCloseTimeout, isCloseDisabled, open, openedBy, setCloseTimeout, setOpen } =
+        useContext(SubmenuContext) as SubmenuContext;
 
     const handleMouseEnter = () => {
         cancelCloseTimeout();
@@ -272,7 +301,10 @@ function SubmenuContent(props: SubmenuContentProps) {
                             variants={animationVariants.fadeIn}
                         >
                             {stickyContent}
-                            <ScrollArea className={styles.maxHeight}>{children}</ScrollArea>
+                            <ScrollArea className={styles.maxHeight}>
+                                {openedBy !== 'mouse' && leadingItemForFinger}
+                                {children}
+                            </ScrollArea>
                         </motion.div>
                     </RadixContextMenu.SubContent>
                 </RadixContextMenu.Portal>
@@ -283,9 +315,8 @@ function SubmenuContent(props: SubmenuContentProps) {
 
 function SubmenuTarget(props: SubmenuTargetProps) {
     const { children } = props;
-    const { cancelCloseTimeout, disabled, setCloseTimeout, setOpen } = useContext(
-        SubmenuContext,
-    ) as SubmenuContext;
+    const { cancelCloseTimeout, causeRef, disabled, setCloseTimeout, setOpen, setOpenedBy } =
+        useContext(SubmenuContext) as SubmenuContext;
     const openTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
     useEffect(() => {
@@ -298,6 +329,8 @@ function SubmenuTarget(props: SubmenuTargetProps) {
 
     const handleMouseEnter = () => {
         if (disabled) return;
+        // The mouse events a browser sends after a touch or pen tap are not a hover.
+        if (causeRef.current === 'touch' || causeRef.current === 'pen') return;
 
         cancelCloseTimeout();
 
@@ -306,6 +339,7 @@ function SubmenuTarget(props: SubmenuTargetProps) {
         }
 
         openTimeoutRef.current = setTimeout(() => {
+            setOpenedBy('mouse');
             setOpen(true);
             openTimeoutRef.current = null;
         }, 150);
@@ -323,12 +357,48 @@ function SubmenuTarget(props: SubmenuTargetProps) {
         setCloseTimeout(timeout);
     };
 
+    // A touch or pen tap, or Enter/Space, on a row that acts by itself (Play, the radios, Add to
+    // playlist) opens its submenu instead: the row's own select never runs, and its action is the
+    // first item inside. The click is stopped before it reaches the inner Item.
+    const handleClickCapture = (event: MouseEvent<HTMLElement>) => {
+        const cause = causeRef.current;
+        const byKeyboard = cause === 'key' && event.detail === 0;
+        const byFinger = cause === 'touch' || cause === 'pen';
+        if (disabled || (!byKeyboard && !byFinger)) return;
+        event.stopPropagation();
+        event.preventDefault();
+        cancelCloseTimeout();
+        setOpenedBy(byKeyboard ? 'key' : (cause as SubmenuOpenCause));
+        setOpen(true);
+    };
+
     return (
         <RadixContextMenu.SubTrigger
             className={clsx({ [styles.disabled]: disabled })}
             disabled={disabled}
+            onClickCapture={handleClickCapture}
+            onKeyDown={(event) => {
+                if (event.key === 'ArrowRight' || event.key === 'Enter' || event.key === ' ') {
+                    causeRef.current = 'key';
+                }
+            }}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
+            onPointerDown={(event) => {
+                causeRef.current = event.pointerType;
+            }}
+            onPointerEnter={(event) => {
+                // A mouse, or a pen hovering above the screen, is a hover; a finger or a pen's tap is not.
+                if (
+                    event.pointerType === 'mouse' ||
+                    (event.pointerType === 'pen' && !event.buttons)
+                ) {
+                    causeRef.current = 'mouse';
+                }
+            }}
+            onPointerMove={(event) => {
+                if (event.pointerType === 'mouse') causeRef.current = 'mouse';
+            }}
         >
             {children}
         </RadixContextMenu.SubTrigger>

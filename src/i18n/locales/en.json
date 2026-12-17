@@ -619,6 +619,7 @@
             "addNext": "$t(player.addNext)",
             "addToFavorites": "$t(action.addToFavorites)",
             "addToPlaylist": "$t(action.addToPlaylist)",
+            "addToPlaylistChoose": "Choose a playlist…",
             "createPlaylist": "$t(action.createPlaylist)",
             "deletePlaylist": "$t(action.deletePlaylist)",
             "deselectAll": "$t(action.deselectAll)",
