@@ -274,6 +274,12 @@ test('the_plans_rows_4_to_8_have_their_twins', () => {
         'src/renderer/features/tag-editor/components/tag-field-row.module.css',
         'src/renderer/features/now-playing/components/sidebar-play-queue.module.css',
         'src/renderer/features/visualizer/components/visualizer.module.css',
+        'src/renderer/features/visualizer/components/audiomotionanalyzer/visualizer.module.css',
+        'src/renderer/features/visualizer/components/butternchurn/visualizer.module.css',
+        'src/renderer/features/player/components/full-screen-player.module.css',
+        'src/renderer/features/home/components/featured-genres.module.css',
+        'src/renderer/features/shared/components/library-header.module.css',
+        'src/renderer/features/player/components/dlna/volume-button.module.css',
     ];
     for (const file of twins) {
         assert.ok(
@@ -286,11 +292,18 @@ test('the_plans_rows_4_to_8_have_their_twins', () => {
 test('a_mouse_never_sets_data_touched_and_the_scopes_exist', () => {
     const scopes: Record<string, string> = {
         'src/renderer/features/artists/components/artist-track-list.tsx': 'artist-track-row',
+        'src/renderer/features/home/components/featured-genres.tsx': 'featured-genre',
         'src/renderer/features/lyrics/lyrics.tsx': 'lyrics',
         'src/renderer/features/now-playing/components/sidebar-play-queue.tsx': 'panel',
+        'src/renderer/features/player/components/dlna/volume-button.tsx': 'dlna-volume',
+        'src/renderer/features/player/components/full-screen-player.tsx': 'full-screen-player',
         'src/renderer/features/player/components/left-controls.tsx': 'player-title-line',
         'src/renderer/features/radio/components/radio-list-items.tsx': 'radio-item',
+        'src/renderer/features/shared/components/library-header.tsx': 'library-header-cover',
         'src/renderer/features/tag-editor/components/tag-field-row.tsx': 'tag-field-row',
+        'src/renderer/features/visualizer/components/audiomotionanalyzer/visualizer.tsx':
+            'visualizer',
+        'src/renderer/features/visualizer/components/butternchurn/visualizer.tsx': 'visualizer',
         'src/renderer/features/visualizer/components/visualizer.tsx': 'visualizer',
     };
     for (const [file, scope] of Object.entries(scopes)) {
