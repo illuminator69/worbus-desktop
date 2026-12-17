@@ -3,7 +3,12 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { clickOpensSubmenu, submenuOpenAllowed } from './submenu-open.ts';
+import {
+    clickOpensSubmenu,
+    SUBMENU_REST_MS,
+    submenuCloseAllowed,
+    submenuOpenAllowed,
+} from './submenu-open.ts';
 
 /**
  * I-085 T1:  node --test src/shared/components/context-menu/submenu-open.harness.ts
@@ -80,4 +85,34 @@ test('the_click_capture_asks_the_decision_not_the_event_detail', () => {
     const src = readFileSync(new URL('./context-menu.tsx', import.meta.url), 'utf8');
     assert.match(src, /clickOpensSubmenu\(cause\)/);
     assert.doesNotMatch(src, /event\.detail === 0/);
+});
+
+// Owner's walk 2026-12-17: a resting mouse opened the submenu and it shut again, or never stayed. Radix asks
+// to close whenever focus moves to the row's inner item (every mouse move); only the hover timers close a
+// submenu the mouse opened.
+test('radix_close_is_ignored_for_a_mouse_opened_submenu', () => {
+    assert.equal(submenuCloseAllowed('mouse'), false);
+    assert.equal(submenuCloseAllowed('touch'), true);
+    assert.equal(submenuCloseAllowed('pen'), true);
+    assert.equal(submenuCloseAllowed('key'), true);
+});
+
+test('the_sub_close_path_asks_submenu_close_allowed', () => {
+    const src = readFileSync(new URL('./context-menu.tsx', import.meta.url), 'utf8');
+    const sub = src.slice(
+        src.indexOf('<RadixContextMenu.Sub'),
+        src.indexOf('</RadixContextMenu.Sub>'),
+    );
+    assert.match(
+        sub,
+        /if \(!next\) \{\s*(\/\/[^\n]*\s*)*if \(submenuCloseAllowed\(openedBy\)\) setOpen\(false\);/,
+    );
+});
+
+// Owner: a submenu opens beside the menu for a finger too (no drill-in), by a tap or a resting finger.
+test('a_touch_menu_has_no_drill_in_and_a_resting_finger_opens_the_submenu', () => {
+    const src = readFileSync(new URL('./context-menu.tsx', import.meta.url), 'utf8');
+    assert.doesNotMatch(src, /setDrill|TouchSubmenu/);
+    assert.match(src, /setTimeout\([^]*?setOpen\(true\);[^]*?SUBMENU_REST_MS\)/);
+    assert.ok(SUBMENU_REST_MS >= 200 && SUBMENU_REST_MS <= 500);
 });

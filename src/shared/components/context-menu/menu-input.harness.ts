@@ -36,15 +36,16 @@ test('controller_reads_pointer_type_before_the_resend', () => {
     assert.match(src, /<ContextMenu input=\{input\}>/);
 });
 
-test('touch_menu_has_rows_of_44px_and_drills_in_place', () => {
+// Owner's walk 2026-12-17: submenus open beside the menu for a finger too (no drill-in); the touch menu and
+// its submenus both have 44 px rows.
+test('touch_menu_and_its_submenus_have_rows_of_44px', () => {
     assert.match(
         read('src/shared/components/context-menu/context-menu.module.css'),
         /\[data-input='touch'\] \.item\s*\{\s*min-height: 44px/,
     );
     const src = read('src/shared/components/context-menu/context-menu.tsx');
     assert.match(src, /data-input=\{isTouch \? 'touch' : undefined\}/);
-    assert.match(src, /createPortal\(/);
-    assert.match(src, /common\.back/);
+    assert.match(src, /<RadixContextMenu\.SubContent[^>]*data-input=\{input === 'touch' \? 'touch' : undefined\}/s);
 });
 
 test('every_context_menu_offers_select_only_through_select_action', () => {

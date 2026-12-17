@@ -11,13 +11,10 @@ import {
     type ReactNode,
     useContext,
     useEffect,
-    useId,
     useMemo,
     useRef,
     useState,
 } from 'react';
-import { createPortal } from 'react-dom';
-import { useTranslation } from 'react-i18next';
 
 import styles from './context-menu.module.css';
 
@@ -25,6 +22,9 @@ import { animationVariants } from '/@/shared/components/animations/animation-var
 import { type MenuInput, menuInputForOpening } from '/@/shared/components/context-menu/menu-input';
 import {
     clickOpensSubmenu,
+    SUBMENU_REST_MS,
+    SUBMENU_REST_SLOP_PX,
+    submenuCloseAllowed,
     submenuOpenAllowed,
     type SubmenuOpenCause,
 } from '/@/shared/components/context-menu/submenu-open';
@@ -32,18 +32,12 @@ import { AppIcon, Icon } from '/@/shared/components/icon/icon';
 import { ScrollArea } from '/@/shared/components/scroll-area/scroll-area';
 
 interface ContextMenuContext {
-    /** The submenu drilled into in place (touch-opened menus only), or null. */
-    drill: null | string;
     input: MenuInput;
     open: boolean;
     /** The input the opener handed this menu (ContextMenuController), if any. */
     providedInput?: MenuInput;
-    setDrill: Dispatch<SetStateAction<null | string>>;
     setInput: Dispatch<SetStateAction<MenuInput>>;
     setOpen: Dispatch<SetStateAction<boolean>>;
-    setSlot: (element: HTMLElement | null) => void;
-    /** Where a drilled-into submenu's rows are drawn: inside the menu, under a Back row. */
-    slot: HTMLElement | null;
 }
 
 export const ContextMenuContext = createContext<ContextMenuContext | null>(null);
@@ -90,6 +84,8 @@ interface SubmenuContext {
     setCloseTimeout: (timeout: NodeJS.Timeout) => void;
     setOpen: Dispatch<SetStateAction<boolean>>;
     setOpenedBy: Dispatch<SetStateAction<SubmenuOpenCause>>;
+    /** The submenu's own row: a press or focus inside it is not "outside" the submenu. */
+    triggerRef: MutableRefObject<HTMLDivElement | null>;
 }
 
 interface TargetProps {
@@ -101,8 +97,6 @@ export function ContextMenu(props: ContextMenuProps) {
 
     const [open, setOpen] = useState(false);
     const [input, setInput] = useState<MenuInput>(inputProp ?? 'mouse');
-    const [drill, setDrill] = useState<null | string>(null);
-    const [slot, setSlot] = useState<HTMLElement | null>(null);
 
     useEffect(() => {
         if (inputProp) setInput(inputProp);
@@ -110,26 +104,17 @@ export function ContextMenu(props: ContextMenuProps) {
 
     const context = useMemo(
         () => ({
-            drill,
             input,
             open,
             providedInput: inputProp,
-            setDrill,
             setInput,
             setOpen,
-            setSlot,
-            slot,
         }),
-        [drill, input, inputProp, open, slot],
+        [input, inputProp, open],
     );
 
     return (
-        <RadixContextMenu.Root
-            onOpenChange={(next) => {
-                setOpen(next);
-                if (!next) setDrill(null);
-            }}
-        >
+        <RadixContextMenu.Root onOpenChange={setOpen}>
             <ContextMenuContext.Provider value={context}>{children}</ContextMenuContext.Provider>
         </RadixContextMenu.Root>
     );
@@ -137,14 +122,20 @@ export function ContextMenu(props: ContextMenuProps) {
 
 function Content(props: ContentProps) {
     const { bottomStickyContent, children, stickyContent } = props;
-    const { drill, input, open, setSlot } = useContext(ContextMenuContext) as ContextMenuContext;
+    const { input, open } = useContext(ContextMenuContext) as ContextMenuContext;
     const isTouch = input === 'touch';
 
     return (
         <AnimatePresence>
             {open && (
                 <RadixContextMenu.Portal forceMount>
-                    <RadixContextMenu.Content asChild className={styles.content}>
+                    <RadixContextMenu.Content
+                        asChild
+                        className={styles.content}
+                        // A finger resting on a row fires the browser's contextmenu when it lifts (Windows):
+                        // inside an open menu it means nothing (in the dev app it would pop "Inspect element").
+                        onContextMenu={(event) => event.preventDefault()}
+                    >
                         <motion.div
                             animate="show"
                             className={styles.content}
@@ -153,18 +144,9 @@ function Content(props: ContentProps) {
                             initial="hidden"
                             variants={animationVariants.fadeIn}
                         >
-                            {!drill && stickyContent}
-                            <ScrollArea className={styles.maxHeight}>
-                                {isTouch ? (
-                                    <>
-                                        <div hidden={!!drill}>{children}</div>
-                                        <div ref={setSlot} />
-                                    </>
-                                ) : (
-                                    children
-                                )}
-                            </ScrollArea>
-                            {!drill && bottomStickyContent}
+                            {stickyContent}
+                            <ScrollArea className={styles.maxHeight}>{children}</ScrollArea>
+                            {bottomStickyContent}
                         </motion.div>
                     </RadixContextMenu.Content>
                 </RadixContextMenu.Portal>
@@ -272,21 +254,19 @@ interface SubmenuTargetProps {
 }
 
 /**
- * Submenus in a touch-opened menu (data-input="touch") do not fly out beside the menu: the row drills in,
- * the menu shows the submenu's rows under a Back row, and Back returns. There is no hover to wait for.
+ * A submenu opens beside its menu for every input. The mouse is served exactly as before: its own 150 ms
+ * hover timers open and close it, and Radix's open and close requests are ignored for it. A finger or a pen
+ * opens it with a tap or by resting on the row (`SUBMENU_REST_MS`), the keyboard with ArrowRight, Enter or
+ * Space; a submenu opened that way also closes the Radix way (a press outside it, focus leaving it).
  */
-interface TouchSubmenuContext {
-    disabled?: boolean;
-    id: string;
-}
-
-function PopupSubmenu(props: SubmenuProps) {
+function Submenu(props: SubmenuProps) {
     const { children, disabled, isCloseDisabled, open: isManuallyOpen } = props;
     const [open, setOpen] = useState(isManuallyOpen ?? false);
     const closeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
     // What last pressed or keyed on this submenu's row; read by Radix's onOpenChange below.
     const causeRef = useRef<string | undefined>(undefined);
     const [openedBy, setOpenedBy] = useState<SubmenuOpenCause>('mouse');
+    const triggerRef = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => {
         return () => {
@@ -318,6 +298,7 @@ function PopupSubmenu(props: SubmenuProps) {
             setCloseTimeout,
             setOpen,
             setOpenedBy,
+            triggerRef,
         }),
         [disabled, isCloseDisabled, open, openedBy],
     );
@@ -326,7 +307,9 @@ function PopupSubmenu(props: SubmenuProps) {
         <RadixContextMenu.Sub
             onOpenChange={(next) => {
                 if (!next) {
-                    setOpen(false);
+                    // On a mouse-opened submenu Radix asks to close whenever focus moves to the row's inner
+                    // item, which the pointer does on every move: only the hover timers close it.
+                    if (submenuCloseAllowed(openedBy)) setOpen(false);
                     return;
                 }
                 if (submenuOpenAllowed(causeRef.current)) {
@@ -342,10 +325,23 @@ function PopupSubmenu(props: SubmenuProps) {
     );
 }
 
-function PopupSubmenuContent(props: SubmenuContentProps) {
+function SubmenuContent(props: SubmenuContentProps) {
     const { children, leadingItemForFinger, stickyContent } = props;
-    const { cancelCloseTimeout, isCloseDisabled, open, openedBy, setCloseTimeout, setOpen } =
-        useContext(SubmenuContext) as SubmenuContext;
+    const {
+        cancelCloseTimeout,
+        isCloseDisabled,
+        open,
+        openedBy,
+        setCloseTimeout,
+        setOpen,
+        triggerRef,
+    } = useContext(SubmenuContext) as SubmenuContext;
+
+    // The row holds a second item (Play inside the Play row). A press on the row moves focus onto that item,
+    // which Radix would read as focus leaving the submenu and close it straight after a finger opened it.
+    const isOnOwnRow = (event: { target: EventTarget | null }) =>
+        event.target instanceof Node && !!triggerRef.current?.contains(event.target);
+    const { input } = useContext(ContextMenuContext) as ContextMenuContext;
 
     const handleMouseEnter = () => {
         cancelCloseTimeout();
@@ -353,6 +349,9 @@ function PopupSubmenuContent(props: SubmenuContentProps) {
     };
 
     const handleMouseLeave = () => {
+        // A submenu a finger, a pen or the keyboard opened is not closed by the mouse leaving: after a tap
+        // the browser sends mouse events of its own, and their leave would shut the submenu just opened.
+        if (submenuCloseAllowed(openedBy)) return;
         if (isCloseDisabled) {
             const timeout = setTimeout(() => {
                 setOpen(false);
@@ -369,8 +368,16 @@ function PopupSubmenuContent(props: SubmenuContentProps) {
                 <RadixContextMenu.Portal forceMount>
                     <RadixContextMenu.SubContent
                         className={styles.content}
+                        data-input={input === 'touch' ? 'touch' : undefined}
+                        onContextMenu={(event) => event.preventDefault()}
+                        onFocusOutside={(event) => {
+                            if (isOnOwnRow(event)) event.preventDefault();
+                        }}
                         onMouseEnter={handleMouseEnter}
                         onMouseLeave={handleMouseLeave}
+                        onPointerDownOutside={(event) => {
+                            if (isOnOwnRow(event)) event.preventDefault();
+                        }}
                     >
                         <motion.div
                             animate="show"
@@ -391,11 +398,30 @@ function PopupSubmenuContent(props: SubmenuContentProps) {
     );
 }
 
-function PopupSubmenuTarget(props: SubmenuTargetProps) {
+function SubmenuTarget(props: SubmenuTargetProps) {
     const { children } = props;
-    const { cancelCloseTimeout, causeRef, disabled, setCloseTimeout, setOpen, setOpenedBy } =
-        useContext(SubmenuContext) as SubmenuContext;
+    const {
+        cancelCloseTimeout,
+        causeRef,
+        disabled,
+        openedBy,
+        setCloseTimeout,
+        setOpen,
+        setOpenedBy,
+        triggerRef,
+    } = useContext(SubmenuContext) as SubmenuContext;
     const openTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+    // A finger or a pen resting on the row opens the submenu, as a resting mouse does.
+    const restRef = useRef<null | { id: number; timer: NodeJS.Timeout; x: number; y: number }>(
+        null,
+    );
+
+    const endRest = () => {
+        if (restRef.current) clearTimeout(restRef.current.timer);
+        restRef.current = null;
+    };
+
+    useEffect(() => endRest, []);
 
     useEffect(() => {
         return () => {
@@ -428,6 +454,7 @@ function PopupSubmenuTarget(props: SubmenuTargetProps) {
             clearTimeout(openTimeoutRef.current);
             openTimeoutRef.current = null;
         }
+        if (submenuCloseAllowed(openedBy)) return;
 
         const timeout = setTimeout(() => {
             setOpen(false);
@@ -460,8 +487,23 @@ function PopupSubmenuTarget(props: SubmenuTargetProps) {
             }}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
+            onPointerCancel={endRest}
             onPointerDown={(event) => {
                 causeRef.current = event.pointerType;
+                endRest();
+                if (disabled || !clickOpensSubmenu(event.pointerType)) return;
+                const cause = event.pointerType as SubmenuOpenCause;
+                restRef.current = {
+                    id: event.pointerId,
+                    timer: setTimeout(() => {
+                        restRef.current = null;
+                        cancelCloseTimeout();
+                        setOpenedBy(cause);
+                        setOpen(true);
+                    }, SUBMENU_REST_MS),
+                    x: event.clientX,
+                    y: event.clientY,
+                };
             }}
             onPointerEnter={(event) => {
                 // A mouse, or a pen hovering above the screen, is a hover; a finger or a pen's tap is not.
@@ -472,92 +514,24 @@ function PopupSubmenuTarget(props: SubmenuTargetProps) {
                     causeRef.current = 'mouse';
                 }
             }}
+            onPointerLeave={endRest}
             onPointerMove={(event) => {
                 if (event.pointerType === 'mouse') causeRef.current = 'mouse';
+                const rest = restRef.current;
+                if (
+                    rest &&
+                    rest.id === event.pointerId &&
+                    Math.hypot(event.clientX - rest.x, event.clientY - rest.y) >
+                        SUBMENU_REST_SLOP_PX
+                ) {
+                    endRest();
+                }
             }}
+            onPointerUp={endRest}
+            ref={triggerRef}
         >
             {children}
         </RadixContextMenu.SubTrigger>
-    );
-}
-
-const TouchSubmenuContext = createContext<null | TouchSubmenuContext>(null);
-
-function Submenu(props: SubmenuProps) {
-    const { input } = useContext(ContextMenuContext) as ContextMenuContext;
-
-    if (input === 'touch') return <TouchSubmenu {...props} />;
-
-    return <PopupSubmenu {...props} />;
-}
-
-function SubmenuContent(props: SubmenuContentProps) {
-    const touch = useContext(TouchSubmenuContext);
-
-    if (touch) return <TouchSubmenuContent {...props} id={touch.id} />;
-
-    return <PopupSubmenuContent {...props} />;
-}
-
-function SubmenuTarget(props: SubmenuTargetProps) {
-    const touch = useContext(TouchSubmenuContext);
-
-    if (touch) return <TouchSubmenuTarget {...props} disabled={touch.disabled} id={touch.id} />;
-
-    return <PopupSubmenuTarget {...props} />;
-}
-
-function TouchSubmenu(props: SubmenuProps) {
-    const { children, disabled } = props;
-    const id = useId();
-    const context = useMemo(() => ({ disabled, id }), [disabled, id]);
-
-    return <TouchSubmenuContext.Provider value={context}>{children}</TouchSubmenuContext.Provider>;
-}
-
-function TouchSubmenuContent(props: SubmenuContentProps & { id: string }) {
-    const { children, id, leadingItemForFinger, stickyContent } = props;
-    const { drill, setDrill, slot } = useContext(ContextMenuContext) as ContextMenuContext;
-    const { t } = useTranslation();
-
-    if (drill !== id || !slot) return null;
-
-    return createPortal(
-        <>
-            <Item
-                leftIcon="arrowLeftS"
-                onSelect={(event) => {
-                    event.preventDefault();
-                    setDrill(null);
-                }}
-            >
-                {t('common.back')}
-            </Item>
-            {stickyContent}
-            {leadingItemForFinger}
-            {children}
-        </>,
-        slot,
-    );
-}
-
-function TouchSubmenuTarget(props: SubmenuTargetProps & { disabled?: boolean; id: string }) {
-    const { children, disabled, id } = props;
-    const { setDrill } = useContext(ContextMenuContext) as ContextMenuContext;
-
-    // The click is stopped before the row's own Item sees it: a tap on Play, a radio or Add to playlist
-    // drills in, and its action is the first item inside.
-    return (
-        <div
-            className={clsx({ [styles.disabled]: disabled })}
-            onClickCapture={(event) => {
-                event.stopPropagation();
-                event.preventDefault();
-                if (!disabled) setDrill(id);
-            }}
-        >
-            {children}
-        </div>
     );
 }
 
