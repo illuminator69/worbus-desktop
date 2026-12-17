@@ -14,6 +14,7 @@
         "deletePlaylist": "Delete $t(entity.playlist, {\"count\": 1})",
         "deleteRadioStation": "Delete $t(entity.radioStation, {\"count\": 1})",
         "select": "Select",
+        "dragToReorder": "Drag to reorder",
         "doneSelecting": "Done",
         "selectAll": "Select all",
         "deselectAll": "Deselect all",

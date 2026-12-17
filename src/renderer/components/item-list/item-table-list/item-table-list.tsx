@@ -68,6 +68,7 @@ import {
     createTableScrollShadowStore,
     type TableScrollShadowStore,
 } from '/@/renderer/components/item-list/item-table-list/table-scroll-shadow-store';
+import { TouchQueueReorder } from '/@/renderer/components/item-list/item-table-list/touch-queue-reorder';
 import { ownWidthForResize } from '/@/renderer/components/item-list/item-table-list/utils/fit-column-widths';
 import { TouchSelectBar } from '/@/renderer/components/item-list/selection-dialog';
 import {
@@ -1979,6 +1980,15 @@ const BaseItemTableList = ({
                 totalRowCount={totalRowCount}
             />
             <TouchSelectBar internalState={internalState} />
+            {itemType === LibraryItem.QUEUE_SONG && enableDrag && (
+                <TouchQueueReorder
+                    containerRef={containerRef}
+                    data={data}
+                    enableHeader={!!enableHeader}
+                    internalState={internalState}
+                    playerContext={playerContext}
+                />
+            )}
         </div>
     );
 

@@ -1,0 +1,25 @@
+/* The handle a finger drags a queue row by (I-085 T3). touch-action: none, so a drag from it is ours
+   and not a scroll; the rest of the row keeps the browser's own scroll. */
+.handle {
+    position: absolute;
+    right: 4px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    color: var(--theme-colors-foreground);
+    cursor: grab;
+    background: color-mix(in srgb, var(--theme-colors-surface) 92%, transparent);
+    border: 1px solid var(--theme-colors-border);
+    border-radius: var(--theme-radius-md);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 35%);
+    touch-action: none;
+    user-select: none;
+}
+
+.handle[data-dragging] {
+    cursor: grabbing;
+    box-shadow: 0 6px 16px rgb(0 0 0 / 50%);
+}
