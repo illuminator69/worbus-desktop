@@ -98,6 +98,13 @@ test('the_reorder_asks_the_tables_row_model_not_its_own_arithmetic', () => {
 // The guards below read the source: they fail when the behaviour they describe is taken out.
 import { readFileSync } from 'node:fs';
 
+import {
+    contextMenuDuringDrag,
+    HOLD_SLOP_PX,
+    HOLD_TO_DRAG_MS,
+    movedPastSlop,
+} from './touch-reorder-math.ts';
+
 const read = (path: string) =>
     readFileSync(new URL(`../../../../../${path}`, import.meta.url), 'utf8');
 
@@ -115,7 +122,7 @@ test('touch_reorder_drops_through_the_players_move_and_cancels_on_the_three_even
         src,
         /playerContext\.moveSelectedTo\(state\.items, state\.target\.edge, targetItem\._uniqueId\)/,
     );
-    assert.match(src, /onPointerCancel=\{\(\) => finish\(false\)\}/);
+    assert.match(src, /const onPointerCancel = [^]*?finishRef\.current\(false\)/);
     assert.match(src, /window\.addEventListener\('blur'/);
     // M1: the listener that is removed is the one that was added, on every path including unmount
     assert.match(src, /window\.removeEventListener\('blur', blurListener\.current\)/);
@@ -124,10 +131,31 @@ test('touch_reorder_drops_through_the_players_move_and_cancels_on_the_three_even
     assert.match(src, /touchedSongId/);
     assert.match(src, /dropStillValid\(/);
     assert.match(src, /isFingerOrPen\(event\.pointerType\)/);
+});
+
+// Owner's walk 2026-12-17: the row itself is dragged (no handle), and scrolling is kept: a finger that rests
+// picks the row up, one that moves first scrolls. Once up, the list's touchmove is cancelled, from a listener
+// that is there before the touch begins (else the browser does not wait for it), and also on the touch's own
+// element, which the list may unmount while scrolling under the finger.
+test('a_resting_finger_picks_the_row_up_and_a_moving_one_scrolls', () => {
+    assert.ok(HOLD_TO_DRAG_MS >= 200 && HOLD_TO_DRAG_MS < 500);
+    assert.equal(movedPastSlop(0, HOLD_SLOP_PX), false);
+    assert.equal(movedPastSlop(0, HOLD_SLOP_PX + 1), true);
+    assert.equal(contextMenuDuringDrag(true), 'suppress');
+    assert.equal(contextMenuDuringDrag(false), 'cancel-drag');
+    const src = read('src/renderer/components/item-list/item-table-list/touch-queue-reorder.tsx');
+    assert.doesNotMatch(src, /ActionIcon|dragToReorder/);
     assert.match(
-        read('src/renderer/components/item-list/item-table-list/touch-queue-reorder.module.css'),
-        /touch-action: none/,
+        src,
+        /root\.addEventListener\('touchmove', cancelTouchMove, \{ passive: false \}\)/,
     );
+    assert.match(
+        src,
+        /touchTarget\?\.addEventListener\('touchmove', cancelTouchMove, \{ passive: false \}\)/,
+    );
+    // the touch's element is read when the row is picked up, not at pointerdown (which comes before touchstart)
+    assert.match(src, /setTimeout\(\(\) => \{[^]*?pointerType === 'touch' \? touchTarget : null/);
+    assert.match(src, /movedPastSlop\(event\.clientX - hold\.x, event\.clientY - hold\.y\)/);
 });
 
 test('only_a_finger_or_pen_sets_data_touched', () => {

@@ -68,3 +68,21 @@ export const dropStillValid = (
     const present = new Set(currentIds);
     return present.has(targetId) && draggedIds.every((id) => present.has(id));
 };
+
+/**
+ * A finger or a pen picks a queue row up by resting on it (owner's walk, 2026-12-17: drag the row itself, no
+ * handle). Shorter than the browser's own long press (about 500 ms), so the row is up before the menu would
+ * open; a finger that moves further than the slop first is a scroll and never picks anything up (the browser
+ * takes a moving finger over after about 15 px, Task 0).
+ */
+export const HOLD_TO_DRAG_MS = 300;
+export const HOLD_SLOP_PX = 10;
+
+export const movedPastSlop = (dx: number, dy: number): boolean => Math.hypot(dx, dy) > HOLD_SLOP_PX;
+
+/**
+ * A long press's `contextmenu` while a row is up: once the finger has moved, it is the drag's and is dropped;
+ * a finger that rested and never moved asked for the menu, so the drag gives way to it.
+ */
+export const contextMenuDuringDrag = (moved: boolean): 'cancel-drag' | 'suppress' =>
+    moved ? 'suppress' : 'cancel-drag';

@@ -1,25 +1,20 @@
-/* The handle a finger drags a queue row by (I-085 T3). touch-action: none, so a drag from it is ours
-   and not a scroll; the rest of the row keeps the browser's own scroll. Its left and top are set from the
-   touched row (the end of its widest cell: no control sits under it). */
-.handle {
-    position: absolute;
-    z-index: 5;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
+/* What a finger carries while it moves a queue row (I-085; owner's walk: the row itself, no handle). Fixed
+   to the viewport and moved by transform from the pointer; it takes no pointer events. */
+.ghost {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 300;
+    max-width: 260px;
+    padding: 8px 12px;
+    overflow: hidden;
+    font-weight: 500;
     color: var(--theme-colors-foreground);
-    cursor: grab;
-    background: color-mix(in srgb, var(--theme-colors-surface) 92%, transparent);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+    background: color-mix(in srgb, var(--theme-colors-surface) 94%, transparent);
     border: 1px solid var(--theme-colors-border);
     border-radius: var(--theme-radius-md);
-    box-shadow: 0 2px 8px rgb(0 0 0 / 35%);
-    touch-action: none;
-    user-select: none;
-}
-
-.handle[data-dragging] {
-    cursor: grabbing;
     box-shadow: 0 6px 16px rgb(0 0 0 / 50%);
 }

@@ -6,6 +6,7 @@ import styles from './row-play-control-popover.module.css';
 
 import { isTouchSelecting } from '/@/renderer/components/item-list/helpers/touch-select';
 import { isFingerOrPen } from '/@/renderer/components/item-list/helpers/touched';
+import { isTouchReordering } from '/@/renderer/components/item-list/item-table-list/touch-queue-reorder';
 
 interface RowPlayControlPopoverProps {
     children: ReactNode;
@@ -145,7 +146,12 @@ export const RowPlayControlPopover = ({
                 }}
                 // A finger or pen has no hover to wait for: lifting it opens the popover at once.
                 onPointerUp={(event) => {
-                    if (isFingerOrPen(event.pointerType) && !isTouchSelecting()) {
+                    // Not when the finger lifts from moving a queue row.
+                    if (
+                        isFingerOrPen(event.pointerType) &&
+                        !isTouchSelecting() &&
+                        !isTouchReordering()
+                    ) {
                         cancelOpen();
                         openNow();
                     }

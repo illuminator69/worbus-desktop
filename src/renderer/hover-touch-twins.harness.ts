@@ -322,7 +322,7 @@ test('row_popover_opens_on_a_finger_or_pen_pointerup_and_tooltips_take_touch', (
     );
     assert.match(
         popover,
-        /onPointerUp=\{\(event\) => \{\s*if \(isFingerOrPen\(event\.pointerType\)/,
+        /onPointerUp=\{\(event\) => \{\s*(\/\/[^\n]*\s*)*if \(\s*isFingerOrPen\(event\.pointerType\)/,
     );
     const header = readFileSync(
         new URL('src/renderer/features/now-playing/components/queue-panel-header.tsx', ROOT),
