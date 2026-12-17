@@ -22,10 +22,7 @@ import { useTranslation } from 'react-i18next';
 import styles from './context-menu.module.css';
 
 import { animationVariants } from '/@/shared/components/animations/animation-variants';
-import {
-    type MenuInput,
-    menuInputFromPointerType,
-} from '/@/shared/components/context-menu/menu-input';
+import { type MenuInput, menuInputForOpening } from '/@/shared/components/context-menu/menu-input';
 import {
     clickOpensSubmenu,
     submenuOpenAllowed,
@@ -39,6 +36,8 @@ interface ContextMenuContext {
     drill: null | string;
     input: MenuInput;
     open: boolean;
+    /** The input the opener handed this menu (ContextMenuController), if any. */
+    providedInput?: MenuInput;
     setDrill: Dispatch<SetStateAction<null | string>>;
     setInput: Dispatch<SetStateAction<MenuInput>>;
     setOpen: Dispatch<SetStateAction<boolean>>;
@@ -110,8 +109,18 @@ export function ContextMenu(props: ContextMenuProps) {
     }, [inputProp]);
 
     const context = useMemo(
-        () => ({ drill, input, open, setDrill, setInput, setOpen, setSlot, slot }),
-        [drill, input, open, slot],
+        () => ({
+            drill,
+            input,
+            open,
+            providedInput: inputProp,
+            setDrill,
+            setInput,
+            setOpen,
+            setSlot,
+            slot,
+        }),
+        [drill, input, inputProp, open, slot],
     );
 
     return (
@@ -219,7 +228,7 @@ function Label(props: LabelProps) {
 
 function Target(props: TargetProps) {
     const { children } = props;
-    const { setInput } = useContext(ContextMenuContext) as ContextMenuContext;
+    const { providedInput, setInput } = useContext(ContextMenuContext) as ContextMenuContext;
 
     return (
         <RadixContextMenu.Trigger
@@ -228,10 +237,13 @@ function Target(props: TargetProps) {
             onContextMenu={(event) => {
                 // A menu opened straight from its trigger reads the input off the event. One opened by
                 // ContextMenuController gets it as a prop, and its re-sent MouseEvent has no pointerType.
-                const input = menuInputFromPointerType(
-                    (event.nativeEvent as { pointerType?: string }).pointerType,
+                // Decided per opening: a keyboard-made event has none and is a mouse menu (never the last one's).
+                setInput(
+                    menuInputForOpening(
+                        (event.nativeEvent as { pointerType?: string }).pointerType,
+                        providedInput,
+                    ),
                 );
-                if (input) setInput(input);
             }}
         >
             {children}

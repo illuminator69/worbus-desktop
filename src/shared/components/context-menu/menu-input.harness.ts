@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { menuInputFromPointerType } from './menu-input.ts';
+import { menuInputForOpening, menuInputFromPointerType } from './menu-input.ts';
 
 /**
  * I-085 T2:  node --test src/shared/components/context-menu/menu-input.harness.ts
@@ -80,4 +80,14 @@ test('select_mode_acts_as_ctrl_click_and_ends_three_ways', () => {
         /selectList: hasSelectBar\(internalState\)/,
     );
     assert.match(bar, /registerSelectBar\(internalState\)/);
+});
+
+test('a_keyboard_opening_is_a_mouse_menu_whatever_the_last_opening_was', () => {
+    assert.equal(menuInputForOpening('touch', undefined), 'touch');
+    assert.equal(menuInputForOpening(undefined, undefined), 'mouse'); // Menu key after a long press
+    assert.equal(menuInputForOpening('', undefined), 'mouse');
+    assert.equal(menuInputForOpening('mouse', undefined), 'mouse');
+    // the controller's re-sent event has no pointer type: the input it was handed stands
+    assert.equal(menuInputForOpening(undefined, 'touch'), 'touch');
+    assert.equal(menuInputForOpening(undefined, 'mouse'), 'mouse');
 });
