@@ -293,6 +293,7 @@ export const SingleFeatureCarousel = ({ data, onNearEnd }: SingleFeatureCarousel
     return (
         <div
             className={`${styles.carouselContainer} ${styles.singleCarouselContainer}`}
+            data-touch-scope="feature-carousel"
             // onMouseEnter={() => setIsPaused(true)}
             // onMouseLeave={() => setIsPaused(false)}
             onWheel={handleWheel}

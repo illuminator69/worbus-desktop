@@ -12,6 +12,11 @@ import test from 'node:test';
  * not one. The list is the honest part: a file may only be added with a reason, and removed when it gets a twin.
  */
 
+/*
+ * Limits of this guard, so it is not read as stronger than it is: it pairs a hover rule with a twin by the
+ * normalised selector only (not property by property), and it sees only `opacity` and `visibility`; a hover
+ * that reveals through `display`, `transform` or `max-height` alone is invisible to it.
+ */
 const ROOT = new URL('../../', import.meta.url);
 
 /** Why a hover rule has no `[data-touched]` twin: the selectors it covers (a normalised form) and the reason. */
@@ -23,13 +28,8 @@ interface Allowed {
 const SHADE = 'hover only darkens or lightens a shade over a cover that is already visible';
 const ALLOWED: Record<string, Allowed> = {
     'src/renderer/components/feature-carousel/feature-carousel.module.css': {
-        reason: 'the carousel scrolls by swipe; the cover overlay play button is also on the page it opens; the arrows are for a mouse',
-        selectors: [
-            '.image-section .play-button-overlay',
-            '.artist-link',
-            '.single-carousel-container .nav-arrow-left',
-            '.single-carousel-container .nav-arrow-right',
-        ],
+        reason: 'the cover overlay play button is also on the page the cover opens; the artist link only underlines (the arrows have their own [data-touched] twin)',
+        selectors: ['.image-section .play-button-overlay', '.artist-link'],
     },
     'src/renderer/components/item-card/item-card-controls.module.css': {
         reason: "hover only restores a visible button to full opacity; the card overlay itself is shown by the card's JS hover (see item-card.module.css)",
@@ -291,6 +291,7 @@ test('the_plans_rows_4_to_8_have_their_twins', () => {
 
 test('a_mouse_never_sets_data_touched_and_the_scopes_exist', () => {
     const scopes: Record<string, string> = {
+        'src/renderer/components/feature-carousel/single-feature-carousel.tsx': 'feature-carousel',
         'src/renderer/features/artists/components/artist-track-list.tsx': 'artist-track-row',
         'src/renderer/features/home/components/featured-genres.tsx': 'featured-genre',
         'src/renderer/features/lyrics/lyrics.tsx': 'lyrics',

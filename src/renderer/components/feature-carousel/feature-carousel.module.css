@@ -300,6 +300,13 @@
     opacity: 1;
 }
 
+/* I-085: the carousel a finger or pen last went down on shows its arrows and they take taps. */
+.single-carousel-container[data-touched] .nav-arrow-left,
+.single-carousel-container[data-touched] .nav-arrow-right {
+    pointer-events: auto;
+    opacity: 1;
+}
+
 @container (min-width: $mantine-breakpoint-xs) {
     .carousel-item {
         min-height: 300px;
