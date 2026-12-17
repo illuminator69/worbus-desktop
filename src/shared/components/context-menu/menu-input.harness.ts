@@ -71,9 +71,10 @@ test('select_mode_acts_as_ctrl_click_and_ends_three_ways', () => {
     // upstream stopped mounting the selection bar: it is mounted only while Select mode is on
     assert.match(
         read('src/renderer/components/item-list/item-table-list/item-table-list.tsx'),
-        /<TouchSelectBar /,
+        /enableSelection && <TouchSelectBar /,
     );
     assert.match(bar, /if \(!isTouchSelecting\) return null/);
+    // fix2: and only where selection is on, so Select is never offered where a tap cannot select
     // I1: only a list that mounts the bar offers Select, and the controls pass that list
     assert.match(
         read('src/renderer/components/item-list/helpers/item-list-controls.ts'),

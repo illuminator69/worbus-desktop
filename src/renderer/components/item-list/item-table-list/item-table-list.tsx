@@ -1985,7 +1985,7 @@ const BaseItemTableList = ({
                 totalColumnCount={totalColumnCount}
                 totalRowCount={totalRowCount}
             />
-            <TouchSelectBar internalState={internalState} />
+            {enableSelection && <TouchSelectBar internalState={internalState} />}
             {itemType === LibraryItem.QUEUE_SONG && enableDrag && (
                 <TouchQueueReorder
                     containerRef={containerRef}
