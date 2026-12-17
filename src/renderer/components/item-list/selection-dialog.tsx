@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './selection-dialog.module.css';
@@ -73,10 +73,13 @@ export const SelectionDialog = ({ internalState }: { internalState: ItemListStat
         if (!isTouchSelecting) return;
 
         const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') endTouchSelecting(internalState);
+            // An open menu or dialog takes this Escape for itself (seen before it closes: capture).
+            if (event.key !== 'Escape' || document.querySelector('[role="menu"], [role="dialog"]'))
+                return;
+            leaveTouchSelecting(internalState);
         };
-        window.addEventListener('keydown', onKeyDown);
-        return () => window.removeEventListener('keydown', onKeyDown);
+        window.addEventListener('keydown', onKeyDown, { capture: true });
+        return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
     }, [internalState, isTouchSelecting]);
 
     const handleClearSelection = () => {
@@ -157,7 +160,7 @@ export const SelectionDialog = ({ internalState }: { internalState: ItemListStat
                             {isTouchSelecting && (
                                 <Button
                                     className={styles.doneButton}
-                                    onClick={() => endTouchSelecting(internalState)}
+                                    onClick={() => leaveTouchSelecting(internalState)}
                                     size="compact-xs"
                                     variant="filled"
                                 >
@@ -186,12 +189,44 @@ export const SelectionDialog = ({ internalState }: { internalState: ItemListStat
     );
 };
 
+/** Menus, dialogs and popovers (the bar's own menu among them) are part of selecting, not a way out. */
+const KEEPS_SELECT_MODE =
+    '[role="menu"], [role="dialog"], [data-radix-popper-content-wrapper], [data-portal], .mantine-Popover-dropdown';
+
+/**
+ * Leaving Select mode (Done, Escape, a press outside the list) puts the rows back as they were: the selection
+ * goes with it (owner's walk 2026-12-17: Done left the rows selected, so the mode seemed never to end).
+ */
+const leaveTouchSelecting = (internalState: ItemListStateActions) => {
+    endTouchSelecting(internalState);
+    internalState.clearSelected();
+};
+
 /**
  * The selection bar is not part of the mouse's list (upstream stopped mounting it); it is mounted only
  * while the touch menu's Select mode is on, so its count and Done are there and the mouse list is as before.
  */
-export const TouchSelectBar = ({ internalState }: { internalState: ItemListStateActions }) => {
+export const TouchSelectBar = ({
+    containerRef,
+    internalState,
+}: {
+    /** The list: a press anywhere outside it (and outside a menu, dialog or popover) leaves Select mode. */
+    containerRef: RefObject<HTMLDivElement | null>;
+    internalState: ItemListStateActions;
+}) => {
     const isTouchSelecting = useTouchSelecting(internalState);
+
+    useEffect(() => {
+        if (!isTouchSelecting) return;
+        const onPointerDown = (event: PointerEvent) => {
+            const target = event.target as Element | null;
+            if (!target?.closest || containerRef.current?.contains(target)) return;
+            if (target.closest(KEEPS_SELECT_MODE)) return;
+            leaveTouchSelecting(internalState);
+        };
+        document.addEventListener('pointerdown', onPointerDown, { capture: true, passive: true });
+        return () => document.removeEventListener('pointerdown', onPointerDown, { capture: true });
+    }, [containerRef, internalState, isTouchSelecting]);
 
     // This list has the bar: its touch menu may offer Select, and the mode ends with the list.
     useEffect(() => registerSelectBar(internalState), [internalState]);

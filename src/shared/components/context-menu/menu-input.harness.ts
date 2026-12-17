@@ -45,7 +45,10 @@ test('touch_menu_and_its_submenus_have_rows_of_44px', () => {
     );
     const src = read('src/shared/components/context-menu/context-menu.tsx');
     assert.match(src, /data-input=\{isTouch \? 'touch' : undefined\}/);
-    assert.match(src, /<RadixContextMenu\.SubContent[^>]*data-input=\{input === 'touch' \? 'touch' : undefined\}/s);
+    assert.match(
+        src,
+        /<RadixContextMenu\.SubContent[^>]*data-input=\{input === 'touch' \? 'touch' : undefined\}/s,
+    );
 });
 
 test('every_context_menu_offers_select_only_through_select_action', () => {
@@ -61,18 +64,30 @@ test('every_context_menu_offers_select_only_through_select_action', () => {
 });
 
 test('select_mode_acts_as_ctrl_click_and_ends_three_ways', () => {
+    // Owner's walk 2026-12-17: leaving puts the rows back (the selection goes), and a press outside the list
+    // leaves too; Escape is a menu's first.
+    const leave = read('src/renderer/components/item-list/selection-dialog.tsx');
+    assert.match(
+        leave,
+        /const leaveTouchSelecting = [^]*?endTouchSelecting\(internalState\);\s*internalState\.clearSelected\(\);/,
+    );
+    assert.match(leave, /onClick=\{\(\) => leaveTouchSelecting\(internalState\)\}/);
+    assert.match(
+        leave,
+        /containerRef\.current\?\.contains\(target\)[^]*?leaveTouchSelecting\(internalState\)/,
+    );
     assert.match(
         read('src/renderer/components/item-list/helpers/item-list-controls.ts'),
         /event\.ctrlKey \|\| event\.metaKey \|\| isTouchSelecting\(internalState\)/,
     );
     const bar = read('src/renderer/components/item-list/selection-dialog.tsx');
-    assert.match(bar, /event\.key === 'Escape'/);
+    assert.match(bar, /event\.key !== 'Escape'/);
     assert.match(bar, /action\.doneSelecting/);
     assert.match(bar, /hadSelection/);
     // upstream stopped mounting the selection bar: it is mounted only while Select mode is on
     assert.match(
         read('src/renderer/components/item-list/item-table-list/item-table-list.tsx'),
-        /enableSelection && <TouchSelectBar /,
+        /enableSelection && \(\s*<TouchSelectBar containerRef=\{containerRef\}/,
     );
     assert.match(bar, /if \(!isTouchSelecting\) return null/);
     // fix2: and only where selection is on, so Select is never offered where a tap cannot select
