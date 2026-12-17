@@ -12,7 +12,6 @@ import type {
     LbBotDiscography,
     LbBotDownloadResult,
     LbBotFillFrame,
-    LbBotFillState,
     LbBotFillStatus,
     LbBotFollows,
     LbBotFollowWrite,
@@ -80,9 +79,10 @@ import { noteScanStarted } from '/@/renderer/features/discography/hooks/scan-ses
 import { weeklyMissingPreScan } from '/@/renderer/features/discover/listenbrainz-rows';
 import { allows, userAfterRefusal } from '/@/renderer/features/hub/utils/hub-roles';
 import {
-    isSourceVerified,
     type KeptListing,
     listingNeedsAsking,
+    oneTapReview,
+    type OneTapReview,
     sourceKey,
 } from '/@/renderer/features/lbbot/components/source-cards-model';
 import {
@@ -125,7 +125,7 @@ import {
     lbBotModeActions,
     useLbBotModeValue,
 } from '/@/renderer/features/lbbot/stores/lbbot-mode.store';
-import { nextFillExtras } from '/@/renderer/features/lbbot/utils/album-download';
+import { nextFillExtras, statusWithKept } from '/@/renderer/features/lbbot/utils/album-download';
 import {
     artistLinkStep,
     fieldedAlbumQuery,
@@ -159,6 +159,7 @@ import {
 import { artistTapKey, createTapGuard } from '/@/renderer/features/lbbot/utils/artist-tap';
 import { artistLinkPath } from '/@/renderer/features/lbbot/utils/external-paths';
 import { frameInvalidations } from '/@/renderer/features/lbbot/utils/fill-frame-routing';
+import { fillFrameToStatus } from '/@/renderer/features/lbbot/utils/fill-frame-status';
 import { followsAfterWrite, followsQueryKey } from '/@/renderer/features/lbbot/utils/follows';
 import { forgetAlbumCovers } from '/@/renderer/features/lbbot/utils/forget-album-covers';
 import {
@@ -2075,65 +2076,6 @@ const registry: {
 } = { gapSourceReads: new Map(), lastPushAt: 0, queryClient: null, refresh: null };
 
 const str = (value: unknown): string => (typeof value === 'string' ? value : '');
-const num = (value: unknown): number =>
-    typeof value === 'number' && Number.isFinite(value) ? value : 0;
-
-const FILL_STATES: ReadonlySet<string> = new Set<LbBotFillState>([
-    'cancelled',
-    'downloading',
-    'failed',
-    'needs_match',
-    'placed',
-    'placing',
-    'queued',
-    'searching',
-    'unknown',
-    'verified',
-]);
-
-/** A `fill` frame's album shape, read with the same rules the main process
- *  applies to a status body — the frame IS that body, minus the file list. */
-export const fillFrameToStatus = (frame: LbBotFillFrame): LbBotFillStatus => {
-    const rawState = str(frame.state) || 'unknown';
-    const state = (FILL_STATES.has(rawState) ? rawState : 'unknown') as LbBotFillState;
-    return {
-        activeFiles: num(frame.activeFiles),
-        album: str(frame.album),
-        // B-084: a frame without the key (an older hub rebuilds it) leaves it undefined.
-        ...(typeof frame.allFiles === 'boolean' ? { allFiles: frame.allFiles } : {}),
-        allowMp3: frame.allowMp3 === true,
-        artist: str(frame.artist),
-        attempts: num(frame.attempts),
-        bytesDone: num(frame.bytesDone),
-        bytesTotal: num(frame.bytesTotal),
-        cancellable:
-            typeof frame.cancellable === 'boolean'
-                ? frame.cancellable
-                : state === 'searching' || state === 'queued' || state === 'downloading',
-        done: num(frame.done),
-        failed: num(frame.failed),
-        failureKind: str(frame.failureKind) as LbBotFillStatus['failureKind'],
-        groupId: str(frame.groupId),
-        ...(typeof frame.leftOut === 'number' && Number.isFinite(frame.leftOut)
-            ? { leftOut: frame.leftOut }
-            : {}),
-        mp3WouldHelp: frame.mp3WouldHelp === true,
-        percent: num(frame.percent),
-        quality: str(frame.quality),
-        reason: str(frame.reason),
-        releaseMbid: str(frame.releaseMbid),
-        retryable: frame.retryable === true,
-        retryAt: num(frame.retryAt),
-        rgid: str(frame.rgid),
-        serverTime: num(frame.serverTime),
-        source: str(frame.source),
-        speedBps: num(frame.speedBps),
-        state,
-        total: num(frame.total),
-        updatedAt: num(frame.updatedAt),
-        verifyGaveUp: frame.verifyGaveUp === true,
-    };
-};
 
 const outcomeFor = (status: LbBotFillStatus) =>
     status.state === 'verified' || (status.state === 'placed' && status.verifyGaveUp)
@@ -2156,25 +2098,24 @@ export const applyFillStatus = (rgid: string, status: LbBotFillStatus, now = Dat
     const { actions, fills } = useActiveFillsStore.getState();
     const fill = fills[rgid];
     const mbid = status.releaseMbid || fill?.releaseMbid;
-    // B-084: `leftOut` / `allFiles` that this status does not carry are what the row
-    // already knew (see `nextFillExtras`), so a frame never blanks them.
+    // B-084 / B-650: the kept values (`leftOut`, `allFiles`, `refusal`, `forceable`,
+    // `overruleNames`) that this status does not carry are what the row already knew (see
+    // `nextFillExtras`), so a frame never blanks them.
     const known = {
         allFiles: fill?.allFiles,
+        forceable: fill?.forceable,
         leftOut: fill?.leftOut,
+        overruleNames: fill?.overruleNames,
+        refusal: fill?.refusal,
         source: fill?.lastSource,
     };
     const carried = nextFillExtras(known, status, { sameFill: true });
     // Keep an open modal's single-item read in step with what the ledger heard.
     if (mbid) {
-        registry.queryClient?.setQueryData(['lbbot', 'album-status', mbid], {
-            ...status,
-            ...((carried.allFiles ?? known.allFiles) !== undefined
-                ? { allFiles: carried.allFiles ?? known.allFiles }
-                : {}),
-            ...((carried.leftOut ?? known.leftOut) !== undefined
-                ? { leftOut: carried.leftOut ?? known.leftOut }
-                : {}),
-        });
+        registry.queryClient?.setQueryData(
+            ['lbbot', 'album-status', mbid],
+            statusWithKept(status, known, carried),
+        );
     }
     if (!fill) return;
     actions.noteCheck(rgid, '');
@@ -2548,6 +2489,10 @@ export const startAlbumDownload = async (
      *  retry and "another source" paths never pass it: all files is consent for one
      *  folder, once. */
     allFiles?: boolean,
+    /** B-650: download it anyway - the picked `source` (C-1's first shape), or with no `source`
+     *  the folder lb-bot refused for this release (its second). Only ever from a person's yes to
+     *  the one confirmation: never a retry, another source or the wishlist. */
+    overruleNames?: boolean,
 ): Promise<LbBotDownloadResult> => {
     if (!lbBot) {
         return {
@@ -2559,7 +2504,16 @@ export const startAlbumDownload = async (
         };
     }
     const result = withRefusal(
-        await lbBot.downloadAlbum(rgid, quality, source, edition, excludeUsers, allowMp3, allFiles),
+        await lbBot.downloadAlbum(
+            rgid,
+            quality,
+            source,
+            edition,
+            excludeUsers,
+            allowMp3,
+            allFiles,
+            overruleNames,
+        ),
     );
     if (result.ok) {
         // Registered here rather than in the sheet: the fill takes minutes, and
@@ -2593,17 +2547,8 @@ export type AcquireOutcome =
     | { kind: 'off' }
     | {
           kind: 'review';
-          reason:
-              | 'incomplete'
-              | 'noSources'
-              | 'unavailable'
-              | 'uncertainMatch'
-              | 'unverifiedArtist'
-              | 'wrongFormat';
+          reason: 'noSources' | 'unavailable' | OneTapReview;
       };
-
-/** Formats a lossless preference is actually satisfied by. */
-const LOSSLESS = /^(flac|alac|wav|aiff|ape|wv)$/i;
 
 /**
  * Acquire an unowned album in one gesture — reviewed, not blind.
@@ -2692,22 +2637,14 @@ export const useAcquireAlbum = () => {
 
             const top = sources[0];
             if (!top) return { kind: 'review', reason: 'noSources' };
-            if (!top.albumMatchOk) return { kind: 'review', reason: 'uncertainMatch' };
-            // B-019 (ruling R4): the server already refuses to mark an
-            // unverified row `recommended`, but this path never READ
-            // `recommended` either — it went straight from `sources[0]` to
-            // posting the download. Checked directly (not via `recommended`)
-            // so this holds even if the server's own guard ever slips.
-            if (!isSourceVerified(top)) return { kind: 'review', reason: 'unverifiedArtist' };
-            if (!top.coverageFull || top.coverageDetail.totalTracks <= 0) {
-                return { kind: 'review', reason: 'incomplete' };
-            }
-
+            // B-019 (ruling R4): the server already refuses to mark an unverified row
+            // `recommended`, but this path never READ `recommended` either - it went straight
+            // from `sources[0]` to posting the download. Each term is checked directly
+            // (`oneTapReview`), so this holds even if the server's own guard ever slips; B-650: a
+            // row named as other versions, or one lb-bot did not check, is never taken.
             const quality = useActiveFillsStore.getState().preferredQuality;
-            const wantsLossless = quality === 'flac-16-44' || quality === 'flac-any';
-            if (wantsLossless && !LOSSLESS.test((top.format || '').trim())) {
-                return { kind: 'review', reason: 'wrongFormat' };
-            }
+            const review = oneTapReview(top, quality);
+            if (review) return { kind: 'review', reason: review };
 
             const result = await startAlbumDownload(
                 release.rgid,
@@ -3162,6 +3099,35 @@ export const retryFill = async (
     // one line per album rather than one per attempt.
     if (result.ok) actions.reopen(row.key, result.releaseMbid);
     return result.ok;
+};
+
+/**
+ * B-650 (contract C-1, second shape): the failure card's "Download it anyway…", after the person's
+ * yes to the one confirmation. No source fields at all: lb-bot forces the folder it refused for
+ * this release, read from its own row, or answers 409 `force_stale`. The pressing the user chose
+ * rides along (lb-bot keys that row by release). null when nothing was asked (downloading off, no
+ * row); otherwise lb-bot's answer, for `downloadAnywayAnswer` to word.
+ */
+export const downloadAnywayFill = async (row: {
+    key: string;
+}): Promise<LbBotDownloadResult | null> => {
+    if (downloadsOffNow()) return null;
+    const { actions, fills } = useActiveFillsStore.getState();
+    const fill = fills[row.key];
+    if (!fill) return null;
+    const result = await startAlbumDownload(
+        row.key,
+        fill.quality,
+        undefined,
+        fill.edition,
+        undefined,
+        { album: fill.album, artist: fill.artist },
+        fill.allowMp3 === true,
+        undefined,
+        true,
+    );
+    if (result.ok) actions.reopen(row.key, result.releaseMbid);
+    return result;
 };
 
 /**

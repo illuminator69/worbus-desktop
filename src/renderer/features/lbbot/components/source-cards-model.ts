@@ -20,10 +20,60 @@ export const isSourceVerified = (source: Pick<LbBotGapSource, 'artistVerified'>)
 export const isSafeSource = (
     source: Pick<
         LbBotGapSource,
-        'albumMatchOk' | 'artistVerified' | 'coverageFull' | 'recommended'
+        'albumMatchOk' | 'artistVerified' | 'coverageFull' | 'otherVersions' | 'recommended'
     >,
 ): boolean =>
-    source.recommended && isSourceVerified(source) && source.albumMatchOk && source.coverageFull;
+    source.recommended &&
+    isSourceVerified(source) &&
+    source.albumMatchOk &&
+    source.coverageFull &&
+    // B-650 (C-7): lb-bot never recommends such a row; checked here too, by the field, not the label.
+    source.otherVersions !== true;
+
+/** Why one tap on an unowned album opens the picker instead of downloading (`useAcquireAlbum`). */
+export type OneTapReview =
+    | 'incomplete'
+    | 'otherVersions'
+    | 'uncertainMatch'
+    | 'unverifiedArtist'
+    | 'wrongFormat';
+
+/** Formats a lossless preference is actually satisfied by. */
+const LOSSLESS = /^(flac|alac|wav|aiff|ape|wv)$/i;
+
+/**
+ * Whether one tap may download lb-bot's first-ranked folder, or why the picker opens instead; null
+ * = take it. It reads the row's own fields, never `recommended` alone (B-019). B-650: a row named
+ * as other versions (`otherVersions`, never its label) is never taken, and neither is a row whose
+ * `coverageFull` is false - which is also how lb-bot marks a full-count row it ran out of time to
+ * check (review F9).
+ */
+export const oneTapReview = (
+    top: Pick<
+        LbBotGapSource,
+        | 'albumMatchOk'
+        | 'artistVerified'
+        | 'coverageDetail'
+        | 'coverageFull'
+        | 'format'
+        | 'otherVersions'
+    >,
+    quality: string,
+): null | OneTapReview => {
+    if (top.otherVersions === true) return 'otherVersions';
+    if (!top.albumMatchOk) return 'uncertainMatch';
+    if (!isSourceVerified(top)) return 'unverifiedArtist';
+    if (!top.coverageFull || top.coverageDetail.totalTracks <= 0) return 'incomplete';
+    const wantsLossless = quality === 'flac-16-44' || quality === 'flac-any';
+    if (wantsLossless && !LOSSLESS.test((top.format || '').trim())) return 'wrongFormat';
+    return null;
+};
+
+/** B-650 (C-8): the action a chosen card offers - "Download it anyway…" in place of the ordinary
+ *  download on a row named as other versions. */
+export const sourceAction = (
+    source: Pick<LbBotGapSource, 'otherVersions'>,
+): 'download' | 'downloadAnyway' => (source.otherVersions === true ? 'downloadAnyway' : 'download');
 
 /**
  * The card selected when the sources arrive: the id of the source lb-bot marks safe, else none,
@@ -32,7 +82,7 @@ export const isSafeSource = (
 export const initialSelection = (
     sources: Pick<
         LbBotGapSource,
-        'albumMatchOk' | 'artistVerified' | 'coverageFull' | 'id' | 'recommended'
+        'albumMatchOk' | 'artistVerified' | 'coverageFull' | 'id' | 'otherVersions' | 'recommended'
     >[],
 ): null | number => sources.find(isSafeSource)?.id ?? null;
 
@@ -58,7 +108,7 @@ export const initialGapSelection = (
 export const shownSelection = (
     sources: Pick<
         LbBotGapSource,
-        'albumMatchOk' | 'artistVerified' | 'coverageFull' | 'id' | 'recommended'
+        'albumMatchOk' | 'artistVerified' | 'coverageFull' | 'id' | 'otherVersions' | 'recommended'
     >[],
     picked: null | number,
     preselected: null | number = initialSelection(sources),

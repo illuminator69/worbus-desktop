@@ -68,28 +68,119 @@ export const leftOutText = (leftOut: number | undefined): string =>
         : '';
 
 /**
- * Which of a fill's `leftOut` / `allFiles` to write onto its ledger row for a status
- * (a poll, a hub `fill` frame, `/lb/fills`). A key the status CARRIES sets the value,
- * 0 and false included. A key it does not carry is not 0 or false - an older hub
- * rebuilds the frame without it - so the stored value stays, with two exceptions
- * where it would be a stale claim: the status is a NEW fill of the release
- * (`sameFill: false`, a reopened row), or it names a different source than the one
- * the stored numbers were read for (a switch: lb-bot recomputes both for the new
- * source). An empty source (not queued yet) says nothing about a switch. An old
- * lb-bot carries neither key ever, so nothing is written and nothing is shown.
- * Returns only the keys to write.
+ * B-650 (contract C-9): the per-fill values a status may leave out, and the row keeps. `leftOut` /
+ * `allFiles` (B-084), and the refusal's three (`refusal`, `forceable`, `overruleNames`).
+ */
+export interface FillExtras {
+    allFiles?: boolean;
+    forceable?: boolean;
+    leftOut?: number;
+    overruleNames?: boolean;
+    refusal?: string;
+}
+
+/** What each kept value reads as once it is stale (another source, or a new fill). */
+const STALE: Required<FillExtras> = {
+    allFiles: false,
+    forceable: false,
+    leftOut: 0,
+    overruleNames: false,
+    refusal: '',
+};
+
+const EXTRA_KEYS = Object.keys(STALE) as (keyof FillExtras)[];
+
+/**
+ * Which of a fill's kept values (`FillExtras`) to write onto its ledger row for a status (a poll,
+ * a hub `fill` frame, `/lb/fills`). A key the status CARRIES sets the value, 0, false and "" included.
+ * A key it does not carry is not 0, false or "" - an older hub rebuilds the frame without it - so
+ * the stored value stays, with two exceptions where it would be a stale claim: the status is a NEW
+ * fill of the release (`sameFill: false`, a reopened row), or it names a different source than the
+ * one the stored values were read for (a switch: lb-bot recomputes them for the new source). An
+ * empty source (not queued yet) says nothing about a switch. An old lb-bot carries no key ever, so
+ * nothing is written and nothing is shown. Returns only the keys to write.
  */
 export const nextFillExtras = (
-    stored: { allFiles?: boolean; leftOut?: number; source?: string },
-    status: { allFiles?: boolean; leftOut?: number; source: string },
+    stored: FillExtras & { source?: string },
+    status: FillExtras & { source: string },
     options: { sameFill: boolean },
-): { allFiles?: boolean; leftOut?: number } => {
+): FillExtras => {
     const switched = !!status.source && !!stored.source && status.source !== stored.source;
     const stale = !options.sameFill || switched;
-    const out: { allFiles?: boolean; leftOut?: number } = {};
-    if (status.leftOut !== undefined) out.leftOut = status.leftOut;
-    else if (stale) out.leftOut = 0;
-    if (status.allFiles !== undefined) out.allFiles = status.allFiles;
-    else if (stale) out.allFiles = false;
-    return out;
+    const out: Record<string, boolean | number | string> = {};
+    for (const key of EXTRA_KEYS) {
+        if (status[key] !== undefined) out[key] = status[key];
+        else if (stale) out[key] = STALE[key];
+    }
+    return out as FillExtras;
+};
+
+/**
+ * A status as the open modal's single-item read keeps it (`applyFillStatus`): each kept value is the
+ * one `nextFillExtras` writes, else the one the row already knew; a value neither has stays absent.
+ */
+export const statusWithKept = <S extends FillExtras>(
+    status: S,
+    known: FillExtras,
+    carried: FillExtras,
+): S => {
+    const out = { ...status } as Record<string, unknown>;
+    for (const key of EXTRA_KEYS) {
+        const value = carried[key] ?? known[key];
+        if (value !== undefined) out[key] = value;
+    }
+    return out as S;
+};
+
+/**
+ * B-650 (contract C-8): "Download it anyway", the same words in all three clients. The action
+ * replaces a flagged picker row's ordinary download action and sits on the failure card; both go
+ * through the one confirmation.
+ */
+export const DOWNLOAD_ANYWAY = {
+    action: 'Download it anyway…',
+    body: "These files' names say they are other versions of the album's tracks. They will be filed in this album under their own titles, and the album's own tracks will still count as missing.",
+    cancel: 'Cancel',
+    confirm: 'Download anyway',
+    title: 'Download it anyway?',
+} as const;
+
+/** Said where a fill says what was asked, when its current source is filed under its own titles. */
+export const FILED_OWN_TITLES = 'Filed under their own titles.';
+
+export type DownloadAnywayAnswer =
+    | { kind: 'existing'; text: string }
+    | { kind: 'forced'; text: '' }
+    | { kind: 'notTaken'; text: string }
+    | { kind: 'refused'; text: string };
+
+/**
+ * What to say after a "download it anyway" POST (C-8). A refusal is lb-bot's own sentence as sent
+ * (a 409 `force_stale` included). An answer with no `overruleNames` echo (an older lb-bot, or a hub
+ * that dropped the key) says the request was not taken, and nothing about how files are filed. A
+ * fill already running unforced (`existing`, echo false) says it was not changed.
+ */
+export const downloadAnywayAnswer = (input: {
+    code?: string;
+    echo: boolean | undefined;
+    error: string;
+    existing: boolean;
+    ok: boolean;
+}): DownloadAnywayAnswer => {
+    if (!input.ok) return { kind: 'refused', text: input.error };
+    const notTaken = {
+        kind: 'notTaken',
+        text: 'This server did not take the request to download it anyway.',
+    } as const;
+    if (input.echo === undefined) return notTaken;
+    if (input.existing) {
+        return {
+            kind: 'existing',
+            text: input.echo
+                ? 'Already downloading this album'
+                : 'This album is already downloading. That download was not changed.',
+        };
+    }
+    // A new fill that says it was not forced: the request was not taken either.
+    return input.echo ? { kind: 'forced', text: '' } : notTaken;
 };

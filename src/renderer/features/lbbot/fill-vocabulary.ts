@@ -3,7 +3,7 @@ import type { LbBotFillState } from '../../../shared/types/lbbot-types.ts';
 import type { LedgerRow } from './stores/active-fills.store.ts';
 
 import { failedRowWishlistExplain } from './components/wishlist-copy.ts';
-import { leftOutText } from './utils/album-download.ts';
+import { FILED_OWN_TITLES, leftOutText } from './utils/album-download.ts';
 
 /**
  * navi-connect: the acquisition vocabulary, PROTOCOL.md §15.2.
@@ -19,6 +19,7 @@ export type FillButton =
     | 'allowMp3'
     | 'cancel'
     | 'dismiss'
+    | 'downloadAnyway'
     | 'openAlbum'
     | 'retry'
     | 'tryAnother'
@@ -45,6 +46,26 @@ export const FAILURE_HEADLINE: Record<string, string> = {
     placement_failed: "Downloaded, but couldn't be filed into the library",
     transfer_failed: 'The download itself failed',
 };
+
+/** B-650 (contract C-8): a failure lb-bot names beyond its `failureKind`, by `refusal`. Each one's
+ *  headline replaces the kind's, and it offers no wishlist (the album is shared, under other names). */
+export const REFUSAL_HEADLINE: Record<string, string> = {
+    other_versions: "This source's files are named as other versions",
+};
+
+/** The buttons that ask lb-bot to fetch something: none is offered while downloading is off, or
+ *  to a user who is not an admin (`useLbBotDownloadsShown`). */
+const FETCHING_BUTTONS = new Set<FillButton>([
+    'allowMp3',
+    'cancel',
+    'downloadAnyway',
+    'retry',
+    'tryAnother',
+]);
+
+/** `describeFill`'s buttons as offered now: the fetching ones dropped while downloads are not shown. */
+export const offeredButtons = (buttons: FillButton[], downloadsShown: boolean): FillButton[] =>
+    downloadsShown ? buttons : buttons.filter((button) => !FETCHING_BUTTONS.has(button));
 
 /** Headline for a fill that is still running, by lb-bot state. */
 export const RUNNING_HEADLINE: Partial<Record<LbBotFillState, string>> = {
@@ -108,7 +129,9 @@ export const describeFill = (
 
     const failed = row.settled && row.outcome === 'failed';
     const retryable = failed && (row.failureKind === '' || row.retryable);
-    const wishlistable = failed && row.failureKind === 'no_source' && !!row.rgid;
+    const refusalHeadline = failed && !row.isGap ? REFUSAL_HEADLINE[row.refusal] : undefined;
+    const wishlistable =
+        failed && row.failureKind === 'no_source' && !!row.rgid && !refusalHeadline;
 
     if (!row.settled) {
         const state = (row.state || 'unknown') as LbBotFillState;
@@ -124,6 +147,8 @@ export const describeFill = (
             if (row.failed > 0) parts.push(`${row.failed} failed`);
             // B-084: files of the folder that were not asked for (lb-bot's `leftOut`).
             if (leftOutText(row.leftOut)) parts.push(leftOutText(row.leftOut));
+            // B-650: the current source is filed under its own titles, at the person's word.
+            if (row.overruleNames) parts.push(FILED_OWN_TITLES);
             if (parts.length) sublines.push(parts.join(' · '));
             // B-397: lb-bot's whole-album walk-on sentence, under the source line.
             if (row.reason && !row.failureKind) sublines.push(row.reason);
@@ -162,6 +187,7 @@ export const describeFill = (
                 ? "Added — Navidrome hasn't indexed it yet"
                 : 'In your library';
             if (leftOutText(row.leftOut)) sublines.push(leftOutText(row.leftOut));
+            if (row.overruleNames) sublines.push(FILED_OWN_TITLES);
             if (row.rgid) buttons.push('openAlbum');
             break;
         case 'gaveUp':
@@ -190,7 +216,8 @@ export const describeFill = (
                 if (row.reason) sublines.push(row.reason);
                 break;
             }
-            headline = FAILURE_HEADLINE[row.failureKind] ?? "Couldn't get this one";
+            headline =
+                refusalHeadline ?? FAILURE_HEADLINE[row.failureKind] ?? "Couldn't get this one";
             if (row.reason) sublines.push(row.reason);
             if (row.attempts > 1) sublines.push(`Tried ${row.attempts} times`);
             if (row.retryAt > now) {
@@ -200,6 +227,8 @@ export const describeFill = (
             if (row.mp3WouldHelp) buttons.push('allowMp3');
             if (retryable) buttons.push('retry');
             if (!row.isGap && row.otherSourceExcludes.length > 0) buttons.push('tryAnother');
+            // B-650: lb-bot says it will start this one anyway (admin only, C-5).
+            if (refusalHeadline && row.forceable) buttons.push('downloadAnyway');
             if (wishlistable) {
                 buttons.push('wishlist');
                 explain = failedRowWishlistExplain(downloadsShown);

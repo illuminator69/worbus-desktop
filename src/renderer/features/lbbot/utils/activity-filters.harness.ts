@@ -49,6 +49,7 @@ const request = (patch: Partial<LbBotActivityRequest>): LbBotActivityRequest => 
     gapFill: false,
     groupId: '',
     reason: '',
+    refusal: '',
     releaseMbid: 'rel-1',
     retryable: false,
     rgid: 'rg-1',

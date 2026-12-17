@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { describeFill, FAILURE_HEADLINE } from './fill-vocabulary.ts';
+import { describeFill, FAILURE_HEADLINE, offeredButtons } from './fill-vocabulary.ts';
 
 /**
  * The shared fill vocabulary (PROTOCOL §15.2):
@@ -20,6 +20,7 @@ const row = (over: Record<string, unknown>) =>
         done: 0,
         failed: 0,
         failureKind: '',
+        forceable: false,
         groupId: '',
         isGap: false,
         key: 'rg',
@@ -31,8 +32,10 @@ const row = (over: Record<string, unknown>) =>
         mp3WouldHelp: false,
         otherSourceExcludes: [],
         outcome: 'running',
+        overruleNames: false,
         percent: 0,
         reason: '',
+        refusal: '',
         releaseMbid: '',
         retryable: true,
         retryAt: 0,
@@ -107,4 +110,78 @@ test('B-397 review M-5: a failure sentence left on a re-queued row is not shown 
         );
         assert.ok(!view.sublines.includes('The download itself failed'), state);
     }
+});
+
+// ---- B-650 / S-161: a fill refused on names (contract C-8) ----------------------------------
+
+const REASON = 'The folder you picked holds other versions of the tracks.';
+const refused = (over: Record<string, unknown> = {}) =>
+    row({
+        failureKind: 'no_source',
+        otherSourceExcludes: ['bob'],
+        outcome: 'failed',
+        reason: REASON,
+        refusal: 'other_versions',
+        retryable: true,
+        settled: true,
+        state: 'failed',
+        ...over,
+    });
+
+test('C-8: a refusal on names has its own headline, lb-bot reason, no wishlist line', () => {
+    const view = describeFill(refused({ forceable: true }));
+    assert.equal(view.headline, "This source's files are named as other versions");
+    assert.deepEqual(view.sublines, [REASON]);
+    assert.equal(view.buttons.includes('wishlist'), false);
+    assert.doesNotMatch(view.explain, /wishlist/i);
+    assert.equal(view.buttons.includes('tryAnother'), true, 'Try another source as today');
+    assert.equal(view.buttons.includes('downloadAnyway'), true);
+});
+
+test('C-8: Download it anyway only when forceable is true', () => {
+    for (const forceable of [false, undefined]) {
+        const view = describeFill(refused({ forceable }));
+        assert.equal(view.headline, "This source's files are named as other versions");
+        assert.equal(view.buttons.includes('downloadAnyway'), false);
+        assert.equal(view.buttons.includes('wishlist'), false);
+    }
+});
+
+test('C-8: an empty refusal is the ordinary no_source card (and a forceable alone offers nothing)', () => {
+    const view = describeFill(refused({ forceable: true, refusal: '' }));
+    assert.equal(view.headline, 'Nobody is sharing this one');
+    assert.equal(view.buttons.includes('wishlist'), true);
+    assert.equal(view.buttons.includes('downloadAnyway'), false);
+});
+
+test('C-8: a running fill never offers it, whatever it was refused for before', () => {
+    const view = describeFill(
+        refused({ forceable: true, outcome: 'running', settled: false, state: 'searching' }),
+    );
+    assert.equal(view.buttons.includes('downloadAnyway'), false);
+});
+
+test('admin only: with downloading not offered (a non-admin) the button goes', () => {
+    const { buttons } = describeFill(refused({ forceable: true }));
+    assert.equal(offeredButtons(buttons, true).includes('downloadAnyway'), true);
+    assert.equal(offeredButtons(buttons, false).includes('downloadAnyway'), false);
+    assert.equal(offeredButtons(buttons, false).includes('retry'), false);
+    assert.equal(offeredButtons(buttons, false).includes('dismiss'), true);
+});
+
+test('C-8: overruleNames says "Filed under their own titles." where leftOut is said', () => {
+    const downloading = describeFill(
+        row({
+            done: 2,
+            lastSourcePeer: 'bob',
+            overruleNames: true,
+            state: 'downloading',
+            total: 6,
+        }),
+    );
+    assert.deepEqual(downloading.sublines, ['@bob · Filed under their own titles.']);
+    const done = describeFill(row({ outcome: 'done', overruleNames: true, settled: true }));
+    assert.deepEqual(done.sublines, ['Filed under their own titles.']);
+    const plain = describeFill(row({ outcome: 'done', settled: true }));
+    assert.deepEqual(plain.sublines, []);
 });

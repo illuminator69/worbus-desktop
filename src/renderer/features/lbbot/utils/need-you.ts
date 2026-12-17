@@ -91,6 +91,8 @@ export interface NeedYouServerEntry {
     gap: boolean;
     groupId: string;
     reason: string;
+    /** B-650: lb-bot's refusal beyond `failureKind` (an activity row's); "" otherwise. */
+    refusal: string;
     releaseMbid: string;
     retryable: boolean | null;
     rgid: string;
@@ -119,6 +121,7 @@ const fromActivity = (req: LbBotActivityRequest): NeedYouServerEntry => ({
     gap: req.gapFill,
     groupId: req.groupId,
     reason: req.reason,
+    refusal: req.refusal,
     releaseMbid: req.releaseMbid,
     retryable: req.retryable,
     rgid: req.rgid,
@@ -135,6 +138,7 @@ const fromAttention = (album: LbBotAttentionAlbum): NeedYouServerEntry => ({
     gap: album.kind === 'gap',
     groupId: album.groupId,
     reason: '',
+    refusal: '',
     releaseMbid: album.releaseMbid,
     retryable: null,
     rgid: album.rgid,
@@ -324,6 +328,8 @@ export const serverLedgerRow = (e: NeedYouServerEntry): LedgerRow => ({
     done: 0,
     failed: 0,
     failureKind: e.failureKind as LedgerRow['failureKind'],
+    // No button of this device's on a row only lb-bot knows (lb-bot's rows carry no `forceable`).
+    forceable: false,
     groupId: e.groupId,
     isGap: e.gap,
     key: e.releaseMbid || e.groupId,
@@ -335,8 +341,11 @@ export const serverLedgerRow = (e: NeedYouServerEntry): LedgerRow => ({
     mp3WouldHelp: false,
     otherSourceExcludes: [],
     outcome: serverOutcome(e.state) ?? 'failed',
+    overruleNames: false,
     percent: 0,
     reason: e.reason,
+    // B-650 (review F12): the same headline as the Downloads row of that failure.
+    refusal: e.refusal,
     releaseMbid: e.releaseMbid,
     retryable: e.retryable ?? e.gap,
     retryAt: 0,
@@ -364,10 +373,14 @@ export const drawnRow = (item: NeedYouItem<LedgerRow>): LedgerRow | null => {
         attempts: 0,
         cancellable: false,
         failureKind: e.failureKind as LedgerRow['failureKind'],
+        // B-650: lb-bot's newer failure brings its refusal; this device's "anyway" stands only
+        // while lb-bot still names the same refusal.
+        forceable: item.ledger.forceable && e.refusal === item.ledger.refusal,
         mp3WouldHelp: false,
         outcome: serverOutcome(e.state) ?? item.ledger.outcome,
         percent: 0,
         reason: e.reason,
+        refusal: e.refusal,
         retryable: e.retryable ?? item.ledger.retryable,
         retryAt: 0,
         settled: true,
