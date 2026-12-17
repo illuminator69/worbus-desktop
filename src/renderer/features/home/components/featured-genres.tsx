@@ -196,7 +196,12 @@ const GenreItem = memo(({ genre }: { genre: Genre & { color: string; path: strin
                 } as React.CSSProperties
             }
         >
-            <Link className={styles.genreLink} state={{ item: genre }} to={genre.path}>
+            <Link
+                className={styles.genreLink}
+                data-touch-scope="featured-genre"
+                state={{ item: genre }}
+                to={genre.path}
+            >
                 <span className={styles.genreName}>{genre.name}</span>
                 <GenrePlayButton genre={genre} />
             </Link>

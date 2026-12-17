@@ -83,7 +83,8 @@
         transform 0.15s ease-out;
 }
 
-.genre-link:hover .play-button-wrapper {
+.genre-link:hover .play-button-wrapper,
+.genre-link[data-touched] .play-button-wrapper {
     opacity: 1;
     transform: translateY(-50%) translateX(0);
 }

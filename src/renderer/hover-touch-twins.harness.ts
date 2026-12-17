@@ -91,10 +91,6 @@ const ALLOWED: Record<string, Allowed> = {
         reason: 'card controls revealed by hover and by keyboard focus: out of the plan, a follow-up',
         selectors: ['.wrapper .action'],
     },
-    'src/renderer/features/home/components/featured-genres.module.css': {
-        reason: 'a genre tile opens on a tap; its play wrapper is a mouse shortcut: out of the plan, a follow-up',
-        selectors: ['.genre-link .play-button-wrapper'],
-    },
     'src/renderer/features/lbbot/routes/lbbot-follows-route.module.css': {
         reason: 'hover only dims a visible control',
         selectors: ['.open'],
