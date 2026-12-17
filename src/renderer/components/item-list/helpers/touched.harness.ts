@@ -8,17 +8,30 @@ import test from 'node:test';
  * stand-in that records the listener `touched.ts` installs.
  */
 
+const all: FakeElement[] = [];
+
 class FakeElement {
     attrs = new Map<string, string>();
+    id = 'r';
+    row?: FakeElement;
     scope?: FakeElement;
-    constructor(scope?: FakeElement) {
+    constructor(scope?: FakeElement, row?: FakeElement) {
         this.scope = scope;
+        this.row = row;
+        all.push(this);
     }
-    closest(selector: string) {
-        return selector === '[data-touch-scope]' ? (this.scope ?? null) : null;
+    closest(selector: string): FakeElement | null {
+        if (selector === '[data-touch-scope]') return this.scope ?? null;
+        if (selector === '[data-row-index]') return this.row ?? null;
+        return null;
+    }
+    contains(other: FakeElement) {
+        return other === this || other.scope === this;
     }
     getAttribute(name: string) {
-        return name === 'data-touch-scope' ? 'scope' : null;
+        if (name === 'data-touch-scope') return 'scope-' + this.id;
+        if (name === 'data-row-index') return 'row-' + this.id;
+        return null;
     }
     hasAttribute(name: string) {
         return this.attrs.has(name);
@@ -37,7 +50,10 @@ Object.assign(globalThis, {
         addEventListener: (type: string, fn: (event: unknown) => void) => {
             handlers[type] = fn;
         },
-        querySelectorAll: () => [],
+        querySelectorAll: (selector: string) =>
+            selector === '[data-touched]'
+                ? all.filter((el) => el.hasAttribute('data-touched'))
+                : [],
     },
     Element: FakeElement,
     requestAnimationFrame: () => 0,
@@ -64,7 +80,35 @@ test('a_finger_or_a_pen_pointerdown_sets_it_and_the_next_press_moves_it', () => 
     const second = new FakeElement();
     press('pen', second);
     assert.equal(second.hasAttribute('data-touched'), true);
-    // a mouse press leaves the finger's reveal where it was
-    press('mouse', new FakeElement());
-    assert.equal(second.hasAttribute('data-touched'), true);
+});
+
+test('a_mouse_press_outside_the_owner_clears_it_and_never_sets_one', () => {
+    const scope = new FakeElement();
+    press('touch', scope);
+    assert.equal(scope.hasAttribute('data-touched'), true);
+    // a mouse press inside the owner leaves it
+    press('mouse', scope);
+    assert.equal(scope.hasAttribute('data-touched'), true);
+    // a mouse press elsewhere ends it, and sets nothing
+    const other = new FakeElement();
+    other.id = 'other';
+    press('mouse', other);
+    assert.equal(scope.hasAttribute('data-touched'), false);
+    assert.equal(other.hasAttribute('data-touched'), false);
+    assert.equal(touched.getTouchedKey(), null);
+});
+
+test('a_row_inside_a_scope_is_the_owner_and_a_touch_beside_the_row_is_the_scopes', () => {
+    const scope = new FakeElement();
+    const row = new FakeElement();
+    row.id = 'q1';
+    const inRow = new FakeElement(scope, row);
+    // the row lies inside the scope
+    scope.contains = (other: FakeElement) => other === row || other === scope;
+    handlers.pointerdown({ pointerType: 'touch', target: inRow });
+    assert.equal(touched.getTouchedKey(), 'row-q1');
+    assert.equal(scope.hasAttribute('data-touched'), false);
+    handlers.pointerdown({ pointerType: 'touch', target: new FakeElement(scope) });
+    assert.equal(touched.getTouchedKey(), 'scope-r');
+    assert.equal(scope.hasAttribute('data-touched'), true);
 });

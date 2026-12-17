@@ -74,11 +74,13 @@ export const ownerFromTarget = (
     // A press on a handle that belongs to the row keeps that row as the owner.
     if (el.closest('[data-touch-keep]')) return { element: null, keep: true, owner: null };
     const scope = el.closest('[data-touch-scope]');
-    if (scope) {
+    const row = el.closest('[data-row-index]');
+    // A scope owns only the touches that land on no row: a row inside it (the full-screen player's queue)
+    // is the nearer owner, and the scope still reaches its controls through `:has([data-touched])`.
+    if (scope && !(row && scope.contains(row))) {
         const id = scope.getAttribute('data-touch-scope') || 'scope';
         return { element: scope, owner: { key: id, kind: 'scope' } };
     }
-    const row = el.closest('[data-row-index]');
     const key = row?.getAttribute('data-row-index');
     if (key) return { element: null, owner: { key, kind: 'row' } };
     return { element: null, owner: null };
@@ -92,10 +94,15 @@ export const installTouchedOwner = () => {
     document.addEventListener(
         'pointerdown',
         (event) => {
-            if (!isFingerOrPen(event.pointerType)) return;
             const { element, keep, owner: next } = ownerFromTarget(event.target);
             if (keep) return;
-            setOwner(next, element);
+            if (isFingerOrPen(event.pointerType)) {
+                setOwner(next, element);
+                return;
+            }
+            // A mouse never sets an owner, but a press outside the touched one ends its reveal
+            // (a touch laptop used with a trackpad).
+            if (owner && (next?.key !== owner.key || next.kind !== owner.kind)) clearTouched();
         },
         { capture: true, passive: true },
     );

@@ -132,5 +132,8 @@ test('touch_reorder_drops_through_the_players_move_and_cancels_on_the_three_even
 
 test('only_a_finger_or_pen_sets_data_touched', () => {
     const src = read('src/renderer/components/item-list/helpers/touched.ts');
-    assert.match(src, /if \(!isFingerOrPen\(event\.pointerType\)\) return;/);
+    assert.match(
+        src,
+        /if \(isFingerOrPen\(event\.pointerType\)\) \{\s+setOwner\(next, element\);\s+return;/,
+    );
 });
