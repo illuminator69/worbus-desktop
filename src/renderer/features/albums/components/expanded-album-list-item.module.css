@@ -115,7 +115,8 @@
     transition: opacity 0.2s ease-in-out;
 }
 
-.container:hover .play-button-group {
+.container:hover .play-button-group,
+.container[data-touched] .play-button-group {
     opacity: 1;
 }
 

@@ -113,7 +113,10 @@
 .lyrics-section:hover .panel-reorder-controls,
 .visualizer-section:hover .panel-reorder-controls,
 .lyrics-section[data-touched] .panel-reorder-controls,
-.visualizer-section[data-touched] .panel-reorder-controls {
+.visualizer-section[data-touched] .panel-reorder-controls,
+/* the lyrics inside the panel is its own touch scope and takes the press: the panel shows its controls too */
+.lyrics-section:has([data-touched]) .panel-reorder-controls,
+.visualizer-section:has([data-touched]) .panel-reorder-controls {
     opacity: 1;
 }
 

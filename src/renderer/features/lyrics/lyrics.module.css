@@ -45,7 +45,8 @@
     min-height: 0;
     overflow: hidden;
 
-    &:hover {
+    &:hover,
+    &[data-touched] {
         .actions-container {
             opacity: 0.6;
         }

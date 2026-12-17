@@ -254,6 +254,7 @@ const ExpandedAlbumListItemContent = ({ albumData }: ExpandedAlbumListItemConten
         <motion.div
             animate={{ opacity: 1 }}
             className={styles.container}
+            data-touch-scope="expanded-album"
             exit={{ opacity: 0 }}
             initial={{ opacity: 0 }}
             style={{ backgroundColor: color.background }}
