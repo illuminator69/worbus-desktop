@@ -55,7 +55,7 @@ export const TouchQueueReorder = ({
 }: TouchQueueReorderProps) => {
     const { t } = useTranslation();
     const touchedKey = useTouchedKey();
-    const [place, setPlace] = useState<null | { top: number }>(null);
+    const [place, setPlace] = useState<null | { left: number; top: number }>(null);
     const [isDragging, setIsDragging] = useState(false);
 
     const drag = useRef<DragState | null>(null);
@@ -110,17 +110,22 @@ export const TouchQueueReorder = ({
             if (state) {
                 setPlace((prev) => {
                     const top = state.pointerY - rootRect.top - 22;
-                    return prev?.top === top ? prev : { top };
+                    return prev?.top === top ? prev : { left: prev?.left ?? 0, top };
                 });
                 return;
             }
-            const cell = root.querySelector(`[data-row-index="${touchedKey}"]`);
-            if (!cell) {
+            const cells = Array.from(root.querySelectorAll(`[data-row-index="${touchedKey}"]`));
+            if (cells.length === 0) {
                 setPlace((prev) => (prev ? null : prev));
                 return;
             }
-            const top = Math.round(cell.getBoundingClientRect().top - rootRect.top);
-            setPlace((prev) => (prev?.top === top ? prev : { top }));
+            // The handle sits at the end of the row's widest cell (the title's free space), so it covers no
+            // control: not the favourite, the rating or the row's own play cell.
+            const rects = cells.map((cell) => cell.getBoundingClientRect());
+            const widest = rects.reduce((a, b) => (b.width > a.width ? b : a));
+            const top = Math.round(widest.top - rootRect.top);
+            const left = Math.round(Math.max(widest.right - rootRect.left - 44 - 4, 0));
+            setPlace((prev) => (prev?.top === top && prev.left === left ? prev : { left, top }));
         };
         track();
         return () => cancelAnimationFrame(frame);
@@ -321,7 +326,7 @@ export const TouchQueueReorder = ({
                 if (drag.current && event.pointerId === drag.current.pointerId) finish(true);
             }}
             ref={handleRef}
-            style={{ top: place.top }}
+            style={{ left: place.left, top: place.top }}
         >
             <ActionIcon
                 aria-label={t('action.dragToReorder')}

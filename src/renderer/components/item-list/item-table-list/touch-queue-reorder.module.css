@@ -1,8 +1,8 @@
 /* The handle a finger drags a queue row by (I-085 T3). touch-action: none, so a drag from it is ours
-   and not a scroll; the rest of the row keeps the browser's own scroll. */
+   and not a scroll; the rest of the row keeps the browser's own scroll. Its left and top are set from the
+   touched row (the end of its widest cell: no control sits under it). */
 .handle {
     position: absolute;
-    right: 4px;
     z-index: 5;
     display: flex;
     align-items: center;
