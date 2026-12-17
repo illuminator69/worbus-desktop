@@ -269,7 +269,7 @@ export const DlnaVolumeButton = () => {
     ]);
 
     return (
-        <div className={styles.root}>
+        <div className={styles.root} data-touch-scope="dlna-volume">
             {showGroupVolumePanel && (
                 <Paper className={styles.groupPanel} radius="md" shadow="xl">
                     <Text c="dimmed" className={styles.groupMode} size="xs" ta="center">

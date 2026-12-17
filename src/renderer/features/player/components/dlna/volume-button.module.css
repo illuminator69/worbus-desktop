@@ -33,6 +33,7 @@
 }
 
 .root:hover .group-panel,
+.root[data-touched] .group-panel,
 .group-panel:focus-within {
     pointer-events: auto;
     opacity: 1;

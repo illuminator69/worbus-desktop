@@ -115,10 +115,6 @@ const ALLOWED: Record<string, Allowed> = {
         reason: 'the strip handle draws a resize line on hover; a finger resizes the panel by dragging the strip, which is there at rest',
         selectors: ['.strip-handle::after'],
     },
-    'src/renderer/features/player/components/dlna/volume-button.module.css': {
-        reason: 'the panel opens by focus-within too: a tap on the button focuses it; out of the plan, a follow-up',
-        selectors: ['.root .group-panel'],
-    },
     'src/renderer/features/player/components/playerbar-slider.module.css': {
         reason: 'the seek thumb shows on hover; the bar itself is always there and a finger drags it. A follow-up if the owner wants the thumb visible',
         selectors: ['.root .thumb'],
