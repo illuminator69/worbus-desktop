@@ -32,18 +32,8 @@ const ALLOWED: Record<string, Allowed> = {
         selectors: ['.image-section .play-button-overlay', '.artist-link'],
     },
     'src/renderer/components/item-card/item-card-controls.module.css': {
-        reason: "hover only restores a visible button to full opacity; the card overlay itself is shown by the card's JS hover (see item-card.module.css)",
+        reason: "hover only restores a visible button to full opacity; the card overlay itself is shown by the card's JS hover or touch (item-card.tsx)",
         selectors: ['.play-button', '.secondary-button'],
-    },
-    'src/renderer/components/item-card/item-card.module.css': {
-        reason: 'hover hides badges and the compact detail, or shades the cover; the overlay is JS-driven: a tap opens the card and its Play, Next and Last are in its long-press menu (the owner ruled: no tap-to-reveal)',
-        selectors: [
-            '.image-container @mixin dark::before',
-            '.image-container @mixin light::before',
-            '.image-container .favorite-badge',
-            '.image-container .rating-badge',
-            '.image-container .detail-container.compact',
-        ],
     },
     'src/renderer/components/item-list/item-detail-list/columns/image-column.module.css': {
         reason: 'the overlay play button rests at 0.6 opacity (visible, tappable); hover makes it full',

@@ -44,7 +44,10 @@
         transition: all 0.2s ease-in-out;
     }
 
-    &:hover {
+    /* [data-touched]: the card a finger last touched shows what a resting mouse sees (I-085), also after the
+       finger scrolled away and the browser's own hover went. */
+    &:hover,
+    &[data-touched] {
         @mixin dark {
             &::before {
                 opacity: 0.7;
@@ -101,7 +104,9 @@
 }
 
 .image-container:hover .favorite-badge,
-.image-container:hover .rating-badge {
+.image-container:hover .rating-badge,
+.image-container[data-touched] .favorite-badge,
+.image-container[data-touched] .rating-badge {
     opacity: 0;
 }
 
@@ -218,7 +223,8 @@
         opacity 0.2s ease-in-out;
 }
 
-.image-container:hover .detail-container.compact {
+.image-container:hover .detail-container.compact,
+.image-container[data-touched] .detail-container.compact {
     opacity: 0;
     transform: translateY(100%);
 }
