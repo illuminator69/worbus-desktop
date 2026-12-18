@@ -7,7 +7,7 @@ import {
     sourceKey,
 } from '/@/renderer/features/lbbot/components/source-cards-model';
 import {
-    startAlbumDownload,
+    startAlbumDownloadWith,
     useLbBotAlbumReleases,
     useLbBotAlbumSources,
     useLbBotDownloadsShown,
@@ -24,6 +24,10 @@ import {
     allFilesConfirmation,
     downloadAnywayAnswer,
 } from '/@/renderer/features/lbbot/utils/album-download';
+import {
+    pickedRequestArgs,
+    type PickerDownloadOptions,
+} from '/@/renderer/features/lbbot/utils/download-anyway-request';
 import { toast } from '/@/shared/components/toast/toast';
 import { LbBotGapSource, LbBotResolvedEdition } from '/@/shared/types/lbbot-types';
 
@@ -245,16 +249,7 @@ export const useAlbumRequest = ({
     const busy = starting || (!!activeFill && !activeFill.settled);
 
     const download = useCallback(
-        async (
-            options: {
-                allFiles?: boolean;
-                allowMp3?: boolean;
-                /** B-650: "Download it anyway" this card (C-1's first shape), after the person's
-                 *  yes to the one confirmation. */
-                overruleNames?: boolean;
-                source?: LbBotGapSource;
-            } = {},
-        ) => {
+        async (options: PickerDownloadOptions = {}) => {
             // Always a card on the screen, never lb-bot's own pick from a fresh search: the client
             // sends the chosen peer (CLAUDE.md section 5; review I1).
             const source = options.source ?? selected;
@@ -263,16 +258,13 @@ export const useAlbumRequest = ({
             setStarting(true);
             setRefusal(null);
             try {
-                const result = await startAlbumDownload(
+                const result = await startAlbumDownloadWith(
                     rgid,
-                    preferredQuality,
-                    { folder: source.folder, peer: source.peer },
-                    session?.edition ?? resolvedEdition,
-                    undefined,
-                    { album: title, artist },
-                    options.allowMp3 === true,
-                    options.allFiles === true,
-                    options.overruleNames === true,
+                    pickedRequestArgs(source, options, {
+                        edition: session?.edition ?? resolvedEdition,
+                        names: { album: title, artist },
+                        quality: preferredQuality,
+                    }),
                 );
                 if (!result.ok) {
                     // lb-bot's own sentence, verbatim, under the button that was pressed.

@@ -5,12 +5,10 @@ import styles from './album-request-box.module.css';
 import scanStyles from '/@/renderer/features/discography/components/scan.module.css';
 import { confirmDownloadAnyway } from '/@/renderer/features/lbbot/components/download-anyway-confirm';
 import { SourceCards, SourceRefusal } from '/@/renderer/features/lbbot/components/source-cards';
-import {
-    refusalUnder,
-    sourceAction,
-} from '/@/renderer/features/lbbot/components/source-cards-model';
+import { refusalUnder } from '/@/renderer/features/lbbot/components/source-cards-model';
 import { type AlbumRequest } from '/@/renderer/features/lbbot/hooks/use-album-request';
 import { DOWNLOAD_ANYWAY } from '/@/renderer/features/lbbot/utils/album-download';
+import { pickedDownload } from '/@/renderer/features/lbbot/utils/download-anyway-request';
 import { Button } from '/@/shared/components/button/button';
 import { Select } from '/@/shared/components/select/select';
 import { LB_BOT_QUALITY_OPTIONS } from '/@/shared/types/lbbot-types';
@@ -132,7 +130,8 @@ export const FindSourcesSection = ({ request }: { request: AlbumRequest }) => {
                     const refusal = refusalUnder(request.refusal, source);
                     // B-650 (C-8): a row named as other versions offers "Download it anyway…"
                     // in place of the ordinary download, behind the one confirmation.
-                    const anyway = sourceAction(source) === 'downloadAnyway';
+                    const pick = pickedDownload(source);
+                    const anyway = pick.action === 'downloadAnyway';
                     return (
                         <div className={styles.underCard}>
                             <Button
@@ -142,13 +141,9 @@ export const FindSourcesSection = ({ request }: { request: AlbumRequest }) => {
                                 onClick={() =>
                                     anyway
                                         ? confirmDownloadAnyway(
-                                              () =>
-                                                  void request.download({
-                                                      overruleNames: true,
-                                                      source,
-                                                  }),
+                                              () => void request.download(pick.options),
                                           )
-                                        : void request.download({ source })
+                                        : void request.download(pick.options)
                                 }
                                 variant={anyway ? 'default' : 'filled'}
                             >

@@ -157,6 +157,10 @@ import {
     planScan,
 } from '/@/renderer/features/lbbot/utils/artist-override';
 import { artistTapKey, createTapGuard } from '/@/renderer/features/lbbot/utils/artist-tap';
+import {
+    type AlbumDownloadArgs,
+    cardAnywayArgs,
+} from '/@/renderer/features/lbbot/utils/download-anyway-request';
 import { artistLinkPath } from '/@/renderer/features/lbbot/utils/external-paths';
 import { frameInvalidations } from '/@/renderer/features/lbbot/utils/fill-frame-routing';
 import { fillFrameToStatus } from '/@/renderer/features/lbbot/utils/fill-frame-status';
@@ -2535,6 +2539,23 @@ export const startAlbumDownload = async (
     return result;
 };
 
+/** `startAlbumDownload` with its arguments by name (`AlbumDownloadArgs`, B-650). */
+export const startAlbumDownloadWith = (
+    rgid: string,
+    args: AlbumDownloadArgs,
+): Promise<LbBotDownloadResult> =>
+    startAlbumDownload(
+        rgid,
+        args.quality,
+        args.source,
+        args.edition,
+        args.excludeUsers,
+        args.names,
+        args.allowMp3,
+        args.allFiles,
+        args.overruleNames,
+    );
+
 /**
  * Why a one-tap acquire did not fire, in the terms the caller has to explain.
  *
@@ -3115,17 +3136,7 @@ export const downloadAnywayFill = async (row: {
     const { actions, fills } = useActiveFillsStore.getState();
     const fill = fills[row.key];
     if (!fill) return null;
-    const result = await startAlbumDownload(
-        row.key,
-        fill.quality,
-        undefined,
-        fill.edition,
-        undefined,
-        { album: fill.album, artist: fill.artist },
-        fill.allowMp3 === true,
-        undefined,
-        true,
-    );
+    const result = await startAlbumDownloadWith(row.key, cardAnywayArgs(fill));
     if (result.ok) actions.reopen(row.key, result.releaseMbid);
     return result;
 };
