@@ -238,7 +238,7 @@ test('C-8: the action and the one confirmation, word for word', () => {
     assert.equal(DOWNLOAD_ANYWAY.title, 'Download it anyway?');
     assert.equal(
         DOWNLOAD_ANYWAY.body,
-        "These files' names say they are other versions of the album's tracks. They will be filed in this album under their own titles, and the album's own tracks will still count as missing.",
+        "These files' names say they are other versions of the album's tracks. They will be filed in this album under their own titles, and the album's own tracks may still count as missing.",
     );
     assert.equal(DOWNLOAD_ANYWAY.confirm, 'Download anyway');
     assert.equal(DOWNLOAD_ANYWAY.cancel, 'Cancel');

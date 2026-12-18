@@ -139,7 +139,7 @@ export const statusWithKept = <S extends FillExtras>(
  */
 export const DOWNLOAD_ANYWAY = {
     action: 'Download it anyway…',
-    body: "These files' names say they are other versions of the album's tracks. They will be filed in this album under their own titles, and the album's own tracks will still count as missing.",
+    body: "These files' names say they are other versions of the album's tracks. They will be filed in this album under their own titles, and the album's own tracks may still count as missing.",
     cancel: 'Cancel',
     confirm: 'Download anyway',
     title: 'Download it anyway?',

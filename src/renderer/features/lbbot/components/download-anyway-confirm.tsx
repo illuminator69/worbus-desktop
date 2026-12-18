@@ -7,7 +7,7 @@ import { Text } from '/@/shared/components/text/text';
 /**
  * B-650 (contract C-8): the one confirmation before "Download it anyway", from a flagged picker
  * row or from the failure card. It says what B1 does to the files, and that the album's own
- * tracks still count as missing. Nothing is asked of lb-bot until the yes.
+ * tracks may still count as missing. Nothing is asked of lb-bot until the yes.
  */
 const DownloadAnywayConfirm = ({ onConfirm }: { onConfirm: () => void }) => (
     <ConfirmModal
