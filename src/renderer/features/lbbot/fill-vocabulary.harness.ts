@@ -185,3 +185,31 @@ test('C-8: overruleNames says "Filed under their own titles." where leftOut is s
     const plain = describeFill(row({ outcome: 'done', settled: true }));
     assert.deepEqual(plain.sublines, []);
 });
+
+test('C-8: "Filed under their own titles." is never said on a failed row', () => {
+    // S-4's lesson: a forced fill that failed filed nothing. Said only while fetching or once filed.
+    const failed = [
+        refused({ forceable: true, overruleNames: true }),
+        row({
+            attempts: 2,
+            failureKind: 'no_source',
+            outcome: 'failed',
+            overruleNames: true,
+            reason: 'Nobody had it.',
+            settled: true,
+        }),
+        row({ outcome: 'failed', overruleNames: true, settled: true }),
+        row({
+            outcome: 'failed',
+            overruleNames: true,
+            reason: 'lb-bot could not file it.',
+            settled: true,
+            state: 'needs_match',
+        }),
+    ];
+    for (const failedRow of failed) {
+        const view = describeFill(failedRow);
+        const said = [view.headline, view.explain ?? '', ...view.sublines].join(' | ');
+        assert.equal(said.includes('Filed under their own titles.'), false, said);
+    }
+});
