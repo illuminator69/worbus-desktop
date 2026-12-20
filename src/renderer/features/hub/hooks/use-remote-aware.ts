@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { generatePath, useNavigate } from 'react-router';
 
 import { api } from '/@/renderer/api';
+import { patchMarks, remoteMarks } from '/@/renderer/features/hub/utils/remote-marks';
 import { remoteNextIndex } from '/@/renderer/features/hub/utils/remote-next';
 import {
     hubAcksActs,
@@ -49,6 +50,40 @@ const remoteDetailInflight = new Map<string, Promise<null | Song>>();
 // without this, a failing server was asked again for every row on every remount.
 const REMOTE_DETAIL_RETRY_MS = 60_000;
 const remoteDetailFailedAt = new Map<string, number>();
+
+/**
+ * B-668: a local rating or favourite, into the fetched songs as well as the mirror (see
+ * remote-marks.ts): the hub's next `session` frame can bring the track back without marks.
+ */
+export const patchRemoteDetail = (
+    ids: string[],
+    patch: Partial<Pick<Song, 'userFavorite' | 'userRating'>>,
+): void => {
+    patchMarks(remoteDetailCache, ids, patch);
+    remoteDetailVersion += 1;
+    remoteDetailListeners.forEach((listener) => listener());
+};
+
+// The cache is module state, which the React Compiler does not see change: a hook reading it is
+// memoized on its other inputs and kept the unpatched song. Reading this version makes a patch one
+// of those inputs.
+let remoteDetailVersion = 0;
+const remoteDetailListeners = new Set<() => void>();
+const subscribeRemoteDetail = (listener: () => void) => {
+    remoteDetailListeners.add(listener);
+    return () => {
+        remoteDetailListeners.delete(listener);
+    };
+};
+const getRemoteDetailVersion = () => remoteDetailVersion;
+
+/** The fetched song for `id` as of patch `version` (the argument keys the compiler's memo). */
+const remoteDetailAt = (id: string, version: number): Song | undefined =>
+    version >= 0 ? remoteDetailCache.get(id) : undefined;
+
+/** The rating a controller draws for a remote track: the wire's, else the fetched song's. */
+export const remoteRatingShown = (track: HubTrack): null | number =>
+    remoteMarks(track, remoteDetailCache.get(track.id)).userRating;
 
 const resolveRemoteDetail = (serverId: string, id: string): Promise<null | Song> => {
     const cached = remoteDetailCache.get(id);
@@ -123,8 +158,8 @@ export const hubTrackToQueueSong = (
         imageId: resolved?.imageId ?? track.id,
         imageUrl: undefined,
         name: track.title ?? '',
-        userFavorite: track.favorite ?? false,
-        userRating: track.rating ?? null,
+        // B-668: what the wire does not say, the fetched song does.
+        ...remoteMarks(track, resolved),
     }) as unknown as QueueSong;
 
 /**
@@ -169,6 +204,7 @@ export const useRemoteAwarePlayerSong = (): QueueSong | undefined => {
     const remote = useHubRemoteNowPlaying();
     const serverId = useCurrentServerId();
     const [detail, setDetail] = useState<null | Song>(null);
+    const detailVersion = useSyncExternalStore(subscribeRemoteDetail, getRemoteDetailVersion);
 
     // Resolve the full song for the remote now-playing track (album id + artist
     // ids) so the playerbar links navigate correctly.
@@ -189,7 +225,9 @@ export const useRemoteAwarePlayerSong = (): QueueSong | undefined => {
 
     if (!isRemote || !remote) return localSong;
 
-    const resolved = detail?.id === remote.id ? detail : (remoteDetailCache.get(remote.id) ?? null);
+    // The cache first: a local rating patches it (patchRemoteDetail), not this state.
+    const resolved =
+        remoteDetailAt(remote.id, detailVersion) ?? (detail?.id === remote.id ? detail : null);
 
     return hubTrackToQueueSong(remote, serverId ?? '', resolved);
 };

@@ -5,6 +5,10 @@ import { eventEmitter } from '/@/renderer/events/event-emitter';
 import { UserFavoriteEventPayload, UserRatingEventPayload } from '/@/renderer/events/events';
 import { DiscordRpcHook } from '/@/renderer/features/discord-rpc/use-discord-rpc';
 import { HubHook } from '/@/renderer/features/hub/hooks/use-hub';
+import {
+    patchRemoteDetail,
+    remoteRatingShown,
+} from '/@/renderer/features/hub/hooks/use-remote-aware';
 import { DlnaPlayer } from '/@/renderer/features/player/audio-player/dlna-player';
 import { MainPlayerListenerHook } from '/@/renderer/features/player/audio-player/hooks/use-main-player-listener';
 import { JukeboxPlayer } from '/@/renderer/features/player/audio-player/jukebox-player';
@@ -314,6 +318,7 @@ const AudioPlayersContent = ({
             // nothing is reading then — so the control did not move until the
             // remote device next republished its queue.
             patchRemoteTracks(payload.id, { favorite: payload.favorite });
+            patchRemoteDetail(payload.id, { userFavorite: payload.favorite });
         };
 
         const handleRating = (payload: UserRatingEventPayload) => {
@@ -328,12 +333,14 @@ const AudioPlayersContent = ({
                     if (wanted.has(song.id)) notePrevious(payload, song.id, song.userRating);
                 }
                 for (const track of useHubStore.getState().remoteQueue) {
-                    if (wanted.has(track.id)) notePrevious(payload, track.id, track.rating);
+                    if (wanted.has(track.id))
+                        notePrevious(payload, track.id, remoteRatingShown(track));
                 }
             }
 
             updateQueueRatings(payload.id, payload.rating);
             patchRemoteTracks(payload.id, { rating: payload.rating });
+            patchRemoteDetail(payload.id, { userRating: payload.rating });
         };
 
         eventEmitter.on('USER_FAVORITE', handleFavorite);
