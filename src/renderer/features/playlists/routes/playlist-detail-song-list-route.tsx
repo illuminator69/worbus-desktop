@@ -56,6 +56,7 @@ const PlaylistSongListFiltersSidebar = () => {
                     </Button>
                     {setIsSidebarOpen && (
                         <ActionIcon
+                            aria-label={t('action.unpin')}
                             icon="unpin"
                             onClick={() => setIsSidebarOpen(false)}
                             size="compact-sm"

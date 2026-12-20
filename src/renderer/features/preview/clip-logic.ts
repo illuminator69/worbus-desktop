@@ -122,6 +122,7 @@ export const clipTooShort = (loadedSeconds: number, findSeconds: number): boolea
 export type ClipEvent =
     | { count: number; mainPlaying: boolean; type: 'playAll' }
     | { mainPlaying: boolean; row: number; type: 'tap' }
+    | { mainPlaying: boolean; token: number; type: 'willPlay' }
     | { outcome: ClipOutcome; token: number; type: 'answer' }
     | { progress: number; token: number; type: 'progress' }
     | { token: number; type: 'decodeFailed' }
@@ -137,6 +138,10 @@ export interface ClipState {
     /** The clip controller paused the main player and owes it a resume. Only while a clip is loading
      *  or playing: a second clip takes the first one's pause over (Ruling 6). */
     pausedMain: boolean;
+    /** B-524: the main player was playing at the tap, and the clip pauses it only once a clip WILL
+     *  play (`willPlay`: found, and its bytes are here). Until then nothing is paused, so a row with
+     *  no clip, or a check that failed, sends no pause and no play. */
+    pauseOnPlay: boolean;
     phase: ClipPhase;
     /** 0 to 1, the clip element's position; 0 until it plays. */
     progress: number;
@@ -162,6 +167,7 @@ export interface ClipStep {
 
 export const CLIP_IDLE: ClipState = {
     pausedMain: false,
+    pauseOnPlay: false,
     phase: 'idle',
     progress: 0,
     row: null,
@@ -187,6 +193,7 @@ const finish = (state: ClipState, phase: ClipPhase, resume: boolean, stopAudio =
         {
             ...state,
             pausedMain: false,
+            pauseOnPlay: false,
             phase,
             progress: 0,
             row: phase === 'idle' ? null : state.row,
@@ -205,9 +212,11 @@ const begin = (
 ): ClipStep => {
     const token = state.token + 1;
     const held = isActive(state) && state.pausedMain;
+    // B-524: the pause waits for `willPlay`; a run of rows keeps the wish across rows with no clip.
+    const pauseOnPlay = !held && (mainPlaying || (isActive(state) && state.pauseOnPlay));
     return step(
-        { pausedMain: held || mainPlaying, phase: 'loading', progress: 0, row, token, walk },
-        { load: { row, token }, pauseMain: mainPlaying && !held, stopAudio: isActive(state) },
+        { pausedMain: held, pauseOnPlay, phase: 'loading', progress: 0, row, token, walk },
+        { load: { row, token }, stopAudio: isActive(state) },
     );
 };
 
@@ -263,6 +272,14 @@ export const nextClipState = (state: ClipState, event: ClipEvent): ClipStep => {
             // row's clip alone (a running Play clips ends).
             if (isActive(state) && state.row === event.row) return finish(state, 'idle', true);
             return begin(state, event.row, event.mainPlaying, null);
+        case 'willPlay': {
+            // A clip is found and its bytes are here: pause the main player now (its fade then runs
+            // while the clip decodes), if it is still playing and this run has not paused it yet.
+            if (event.token !== state.token || !isActive(state)) return step(state);
+            if (!state.pauseOnPlay) return step(state);
+            if (!event.mainPlaying) return step({ ...state, pauseOnPlay: false });
+            return step({ ...state, pausedMain: true, pauseOnPlay: false }, { pauseMain: true });
+        }
     }
 };
 

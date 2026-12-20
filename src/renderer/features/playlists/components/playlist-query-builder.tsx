@@ -592,6 +592,7 @@ export const PlaylistQueryBuilder = forwardRef(
                                         />
                                         {extraFiltersForm.values.sortEntries.length > 1 && (
                                             <ActionIcon
+                                                aria-label={t('action.remove')}
                                                 icon="minus"
                                                 onClick={() => handleRemoveSortEntry(index)}
                                                 variant="subtle"
@@ -600,6 +601,7 @@ export const PlaylistQueryBuilder = forwardRef(
                                         {index ===
                                             extraFiltersForm.values.sortEntries.length - 1 && (
                                             <ActionIcon
+                                                aria-label={t('common.add')}
                                                 icon="plus"
                                                 onClick={handleAddSortEntry}
                                                 variant="subtle"

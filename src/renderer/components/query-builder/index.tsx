@@ -127,10 +127,17 @@ export const QueryBuilder = ({
                             size="sm"
                             value={data.type}
                         />
-                        <ActionIcon icon="add" onClick={handleAddRule} size="sm" variant="subtle" />
+                        <ActionIcon
+                            aria-label={t('action.addRule')}
+                            icon="add"
+                            onClick={handleAddRule}
+                            size="sm"
+                            variant="subtle"
+                        />
                         <DropdownMenu position="bottom-start">
                             <DropdownMenu.Target>
                                 <ActionIcon
+                                    aria-label={t('action.moreOptions')}
                                     icon="ellipsisVertical"
                                     size="sm"
                                     style={{

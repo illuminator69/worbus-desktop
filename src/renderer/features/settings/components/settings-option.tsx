@@ -69,6 +69,7 @@ export const SettingsOptions = memo(
             <>
                 <Group
                     className={indent ? styles.rowIndented : styles.row}
+                    data-settings-row={typeof title === 'string' ? title : undefined}
                     justify="space-between"
                     wrap="nowrap"
                 >

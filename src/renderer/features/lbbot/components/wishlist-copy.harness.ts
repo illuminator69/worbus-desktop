@@ -6,11 +6,14 @@ import {
     activityPageCopy,
     askLine,
     failedRowWishlistExplain,
+    othersAsking,
     placeRows,
     refusalToasts,
     rememberRows,
     rowActions,
+    rowNotice,
     sectionRows,
+    showAskedHeading,
     wishlistAfterWrite,
     wishlistAsRead,
     wishlistChangedReads,
@@ -553,4 +556,83 @@ test('a_gaps_row_offers_no_find_sources', () => {
         'find',
         'remove',
     ]);
+});
+
+// B-521, B-522: a row's state is said in words, not only by dimming or by losing a button.
+test('a_stale_row_and_a_withdrawn_row_say_so_on_the_row', () => {
+    const entry = { rgid: 'w1', state: 'wanted' };
+    assert.equal(rowNotice({ entry, kind: 'stale' }, {}), 'naviConnect.asks.goneElsewhere');
+    // withdrew here, the row stays because someone else still wants it
+    assert.equal(
+        rowNotice({ entry, kind: 'row' }, { w1: { how: 'withdrawn', title: 'W' } }),
+        'naviConnect.asks.goneWithdrawn',
+    );
+    assert.equal(rowNotice({ entry, kind: 'row' }, {}), null);
+    // a removal that left the row (read again before the answer) does not claim a withdrawal
+    assert.equal(rowNotice({ entry, kind: 'row' }, { w1: { how: 'removed', title: 'W' } }), null);
+});
+
+test('the_goneElsewhere_words_exist', () => {
+    const en = JSON.parse(readFileSync('src/i18n/locales/en.json', 'utf8'));
+    assert.equal(en.naviConnect.asks.goneElsewhere, 'No longer on the list');
+});
+
+// B-520: with approval switched off the "Asked for" heading leaves, the rows stay where they are.
+test('asked_heading_follows_the_approval_switch', () => {
+    assert.equal(showAskedHeading(2, true), true);
+    assert.equal(showAskedHeading(2, false), false);
+    assert.equal(showAskedHeading(0, true), false);
+    // an answer that does not say (older lb-bot) keeps the heading as before
+    assert.equal(showAskedHeading(2, undefined), true);
+});
+
+// B-507: an admin removing an album other people asked for is asked first, with their number.
+test('others_asking_counts_people_other_than_the_admin', () => {
+    const at = 1;
+    assert.equal(othersAsking([], 'root'), 0);
+    // the admin's own ask only: no confirm
+    assert.equal(othersAsking([{ askedAt: at, user: 'root' }], 'root'), 0);
+    assert.equal(
+        othersAsking([{ askedAt: at, user: 'Root' }], 'root'),
+        0,
+        'names compare without case',
+    );
+    assert.equal(
+        othersAsking(
+            [
+                { askedAt: at, user: 'root' },
+                { askedAt: at, user: 'bob' },
+                { askedAt: at, user: 'carol' },
+            ],
+            'root',
+        ),
+        2,
+    );
+    // the same person twice is one person
+    assert.equal(
+        othersAsking(
+            [
+                { askedAt: at, user: 'bob' },
+                { askedAt: at, user: 'bob' },
+            ],
+            'root',
+        ),
+        1,
+    );
+    // who the admin is not known: every asker counts, which errs toward asking first
+    assert.equal(othersAsking([{ askedAt: at, user: 'root' }], ''), 1);
+    // an lb-bot that does not name askers gives none
+    assert.equal(othersAsking(undefined, 'root'), 0);
+});
+
+test('the_remove_confirm_words_exist', () => {
+    const en = JSON.parse(readFileSync('src/i18n/locales/en.json', 'utf8'));
+    assert.equal(
+        en.naviConnect.asks.removeConfirm_one,
+        "Remove {{title}}? This also removes {{count}} other person's ask.",
+    );
+    assert.equal(
+        en.naviConnect.asks.removeConfirm_other,
+        "Remove {{title}}? This also removes {{count}} other people's asks.",
+    );
 });

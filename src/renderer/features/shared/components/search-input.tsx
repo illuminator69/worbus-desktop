@@ -7,6 +7,7 @@ import {
     useRef,
     useState,
 } from 'react';
+import { useTranslation } from 'react-i18next';
 import { shallow } from 'zustand/shallow';
 
 import { useHotkeys } from '/@/renderer/hooks/use-hotkeys';
@@ -32,6 +33,7 @@ export const SearchInput = ({
     onChange,
     ...props
 }: SearchInputProps) => {
+    const { t } = useTranslation();
     const ref = useRef<HTMLInputElement>(null);
     const binding = useSettingsStore((state) => state.hotkeys.bindings.localSearch, shallow);
     const [isInputMode, setIsInputMode] = useState(false);
@@ -160,7 +162,12 @@ export const SearchInput = ({
                 {...props}
                 rightSection={
                     ref.current?.value ? (
-                        <ActionIcon icon="x" onClick={handleClear} variant="transparent" />
+                        <ActionIcon
+                            aria-label={t('common.clear')}
+                            icon="x"
+                            onClick={handleClear}
+                            variant="transparent"
+                        />
                     ) : null
                 }
             />

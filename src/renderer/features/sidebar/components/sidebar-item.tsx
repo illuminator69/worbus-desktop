@@ -4,7 +4,10 @@ import { Link, LinkProps, useLocation } from 'react-router';
 
 import styles from './sidebar-item.module.css';
 
-import { routeSelected } from '/@/renderer/features/sidebar/utils/route-selected';
+import {
+    routeSelected,
+    sidebarLinkTarget,
+} from '/@/renderer/features/sidebar/utils/route-selected';
 import { Button, ButtonProps } from '/@/shared/components/button/button';
 
 interface SidebarItemProps extends Omit<ButtonProps, 'component' | 'ref'> {
@@ -54,7 +57,7 @@ export const SidebarItem = ({
             component={Link}
             draggable={false}
             onDragStart={handleLinkDragStart}
-            to={to}
+            to={typeof to === 'string' ? sidebarLinkTarget(to, location, selectedRoutes) : to}
             variant="subtle"
             {...props}
         >

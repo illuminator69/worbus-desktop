@@ -54,6 +54,7 @@ function ImageUploadOverlay({
     data?: Playlist;
     onUploadFile: (file: File) => Promise<void>;
 }) {
+    const { t } = useTranslation();
     const deletePlaylistImageMutation = useDeletePlaylistImage({});
     const server = useCurrentServer();
 
@@ -71,6 +72,7 @@ function ImageUploadOverlay({
             >
                 {(props) => (
                     <ActionIcon
+                        aria-label={t('action.uploadImage')}
                         icon="uploadImage"
                         iconProps={{ size: 'lg' }}
                         radius="xl"
@@ -81,6 +83,7 @@ function ImageUploadOverlay({
                 )}
             </FileButton>
             <ActionIcon
+                aria-label={t('action.removePicture')}
                 disabled={!data?.uploadedImage}
                 icon="delete"
                 iconProps={{ size: 'lg' }}

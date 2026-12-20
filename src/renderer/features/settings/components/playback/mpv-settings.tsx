@@ -124,6 +124,7 @@ export const MpvSettings = memo(() => {
                         rightSection={
                             mpvPath && (
                                 <ActionIcon
+                                    aria-label={t('common.clear')}
                                     icon="x"
                                     onClick={() => handleSetMpvPath(true)}
                                     variant="transparent"

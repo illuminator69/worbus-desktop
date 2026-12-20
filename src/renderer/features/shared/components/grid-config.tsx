@@ -131,6 +131,7 @@ export const GridConfig = ({
                 component: (
                     <Group gap="xs" grow w="100%">
                         <ActionIcon
+                            aria-label={t('common.increase')}
                             disabled={grid.itemGap === 'xl'}
                             icon="arrowUp"
                             iconProps={{ size: 'lg' }}
@@ -154,6 +155,7 @@ export const GridConfig = ({
                             size="xs"
                         />
                         <ActionIcon
+                            aria-label={t('common.decrease')}
                             disabled={grid.itemGap === 'xs'}
                             icon="arrowDown"
                             iconProps={{ size: 'lg' }}
@@ -442,8 +444,10 @@ const DragHandle = ({
 }: {
     dragHandleRef: React.RefObject<HTMLButtonElement | null>;
 }) => {
+    const { t } = useTranslation();
     return (
         <ActionIcon
+            aria-label={t('action.dragToReorder')}
             icon="dragVertical"
             iconProps={{
                 size: 'md',

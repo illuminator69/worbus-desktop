@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import styles from './visualizer.module.css';
 
@@ -938,6 +939,7 @@ const VisualizerInner = () => {
 };
 
 export const Visualizer = () => {
+    const { t } = useTranslation();
     const { visualizerExpanded } = useFullScreenPlayerStore();
     const { setStore } = useFullScreenPlayerStoreActions();
 
@@ -955,12 +957,14 @@ export const Visualizer = () => {
                 top="var(--theme-spacing-sm)"
             >
                 <ActionIcon
+                    aria-label={t('common.expand')}
                     icon="expand"
                     iconProps={{ size: 'lg' }}
                     onClick={handleToggleFullscreen}
                     variant="subtle"
                 />
                 <ActionIcon
+                    aria-label={t('common.configure')}
                     icon="settings2"
                     iconProps={{ size: 'lg' }}
                     onClick={openVisualizerSettingsModal}

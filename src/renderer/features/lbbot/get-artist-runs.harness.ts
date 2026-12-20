@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { createRunStore, focusBack } from './get-artist-runs.ts';
+import { createRunStore, focusBack, waitForKey } from './get-artist-runs.ts';
 
 /**
  * Discovery stage 2 fix round, finding 2: a "Get this artist" run outlives its dialog. Closing the
@@ -67,4 +68,34 @@ test('a_gone_opener_or_none_is_left_alone', () => {
     assert.equal(focusBack({ focus: () => (focused += 1), isConnected: false }), false);
     assert.equal(focusBack(null), false);
     assert.equal(focused, 0);
+});
+
+// B-501: the disabled Add says whose run it waits for.
+test('the_store_names_the_artist_whose_run_is_going', () => {
+    const runs = createRunStore();
+    assert.equal(runs.busyLabel(), null);
+    runs.start('a', 3, 'Linkin Park');
+    assert.equal(runs.busyLabel(), 'Linkin Park');
+    runs.finish('a', 'Added 3 albums.');
+    assert.equal(runs.busyLabel(), null);
+    runs.start('b', 2);
+    assert.equal(runs.busyLabel(), '');
+});
+
+test('the_waiting_words_exist', () => {
+    const en = JSON.parse(
+        readFileSync(new URL('../../../i18n/locales/en.json', import.meta.url), 'utf8'),
+    );
+    assert.equal(en.naviConnect.getArtist.waitFor, "Adding {{artist}}'s albums first.");
+});
+
+test('a_run_with_no_artist_name_reads_without_one', () => {
+    // B-501: never "Adding 's albums first."
+    assert.equal(waitForKey('Radiohead'), 'naviConnect.getArtist.waitFor');
+    assert.equal(waitForKey(''), 'naviConnect.getArtist.waitForUnnamed');
+    assert.equal(waitForKey(null), 'naviConnect.getArtist.waitForUnnamed');
+    const en = JSON.parse(
+        readFileSync(new URL('../../../i18n/locales/en.json', import.meta.url), 'utf8'),
+    );
+    assert.equal(en.naviConnect.getArtist.waitForUnnamed, "Adding another artist's albums first.");
 });

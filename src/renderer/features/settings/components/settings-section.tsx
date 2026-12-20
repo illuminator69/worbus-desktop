@@ -1,5 +1,6 @@
 import { Fragment, ReactNode, useContext, useEffect, useRef } from 'react';
 
+import { markFound } from './mark-found';
 import styles from './settings-search-results.module.css';
 import sectionStyles from './settings-section.module.css';
 
@@ -9,6 +10,7 @@ import { SettingsOptions } from '/@/renderer/features/settings/components/settin
 import {
     extraShown,
     foldedRows,
+    resultRowTitle,
     sectionDrawn,
     sectionRows,
 } from '/@/renderer/features/settings/components/settings-search';
@@ -57,17 +59,34 @@ export const SettingsSection = ({ extra, extraKeywords, options, title }: Settin
         pendingScroll !== null &&
         pendingScroll.tab === tab?.tab &&
         pendingScroll.section === titleText;
+    // B-319: and, when the result was a row, to that row (centred), marked for a moment.
+    const wantedRow = wanted ? pendingScroll.row : undefined;
+    // B-319: the mark's timer ends with the section, not with the effect below (which re-runs the
+    // moment the pending scroll is cleared).
+    const markCancel = useRef<(() => void) | null>(null);
+    useEffect(() => () => markCancel.current?.(), []);
     useEffect(() => {
         if (!wanted || !drawn) return;
-        ref.current?.scrollIntoView({ block: 'start' });
+        const row = wantedRow
+            ? [...(ref.current?.querySelectorAll<HTMLElement>('[data-settings-row]') ?? [])].find(
+                  (el) => el.getAttribute('data-settings-row') === wantedRow,
+              )
+            : undefined;
+        if (row) {
+            row.scrollIntoView({ block: 'center' });
+            markCancel.current?.();
+            markCancel.current = markFound(row);
+        } else {
+            ref.current?.scrollIntoView({ block: 'start' });
+        }
         setPendingScroll(null);
-    }, [drawn, setPendingScroll, wanted]);
+    }, [drawn, setPendingScroll, wanted, wantedRow]);
 
     if (!drawn) return null;
 
     // In the search results the heading says where the section lives and takes you there.
     const inResults = keyword !== '' && Boolean(tab?.open);
-    const open = () => tab?.open?.(titleText);
+    const open = () => tab?.open?.(titleText, resultRowTitle(keyword, titleText, options));
 
     return (
         <Stack data-settings-section gap="md" ref={ref}>

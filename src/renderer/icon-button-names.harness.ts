@@ -14,60 +14,13 @@ import test from 'node:test';
  * The scan: every `<ActionIcon` and `<PlayerButton` in the renderer names itself (`aria-label=`), or
  * has a tooltip (which names it), or spreads props a caller names. The ones still unnamed when this
  * was written are counted per file below: the count may only go down (lower it when you name one),
- * and a file not listed may have none.
+ * and a file not listed may have none. (Fix round 2026-12-16: all named, the table is empty.)
  */
 
 const ROOT = new URL('./', import.meta.url);
 const read = (rel: string) => readFileSync(new URL(rel, ROOT), 'utf8');
 
-const STILL_UNNAMED: Record<string, number> = {
-    'components/feature-carousel/feature-carousel.tsx': 2,
-    'components/feature-carousel/single-feature-carousel.tsx': 2,
-    'components/grid-carousel/grid-carousel-v2.tsx': 4,
-    'components/item-list/item-table-list/columns/playlist-reorder-column.tsx': 1,
-    'components/item-list/selection-dialog.tsx': 2,
-    'components/query-builder/index.tsx': 2,
-    'components/query-builder/query-builder-option.tsx': 1,
-    'features/action-required/routes/invalid-route.tsx': 1,
-    'features/albums/components/expanded-album-list-item.tsx': 1,
-    'features/albums/routes/dummy-album-detail-route.tsx': 2,
-    'features/artists/components/album-artist-detail-header.tsx': 1,
-    'features/item-details/components/song-path.tsx': 2,
-    'features/lyrics/components/lyrics-search-form.tsx': 2,
-    'features/lyrics/lyrics.tsx': 1,
-    'features/mixes/routes/mixes-route.tsx': 1,
-    'features/player/components/mobile-fullscreen-player-bottom-controls.tsx': 5,
-    'features/player/components/mobile-fullscreen-player-metadata.tsx': 1,
-    'features/player/components/mobile-fullscreen-player.tsx': 4,
-    'features/player/components/mobile-playerbar.tsx': 1,
-    'features/playlists/components/playlist-detail-song-list-header-filters.tsx': 2,
-    'features/playlists/components/playlist-detail-song-list-header.tsx': 1,
-    'features/playlists/components/playlist-query-builder.tsx': 2,
-    'features/playlists/components/update-playlist-form.tsx': 1,
-    'features/playlists/routes/playlist-detail-song-list-route.tsx': 1,
-    'features/radio/components/edit-radio-station-form.tsx': 1,
-    'features/saved-queues/routes/saved-queues-route.tsx': 1,
-    'features/servers/components/jellyfin-quick-connect-button.tsx': 1,
-    'features/settings/components/general/draggable-item.tsx': 1,
-    'features/settings/components/general/path-settings.tsx': 1,
-    'features/settings/components/general/query-builder-settings.tsx': 1,
-    'features/settings/components/hotkeys/hotkey-manager-settings.tsx': 2,
-    'features/settings/components/playback/mpv-settings.tsx': 1,
-    'features/settings/components/playback/player-filter-settings.tsx': 1,
-    'features/shared/components/grid-config.tsx': 3,
-    'features/shared/components/library-header.tsx': 2,
-    'features/shared/components/list-filters.tsx': 2,
-    'features/shared/components/search-input.tsx': 1,
-    'features/shared/components/table-config.tsx': 1,
-    'features/sidebar/components/sidebar-collection-list.tsx': 1,
-    'features/tag-editor/components/add-field-input.tsx': 1,
-    'features/tag-editor/components/artwork-panel.tsx': 1,
-    'features/tag-editor/components/tag-editor-settings.tsx': 1,
-    'features/visualizer/components/audiomotionanalyzer/visualizer-settings-form.tsx': 2,
-    'features/visualizer/components/audiomotionanalyzer/visualizer.tsx': 2,
-    'features/visualizer/components/butternchurn/visualizer.tsx': 4,
-    'features/visualizer/components/visualizer.tsx': 2,
-};
+const STILL_UNNAMED: Record<string, number> = {};
 
 /** The opening tag starting at `i` (`<Name ... >`), braces respected. */
 const openingTag = (src: string, i: number) => {
@@ -135,4 +88,47 @@ test('the_list_cells_name_their_buttons', () => {
     }
     const en = JSON.parse(readFileSync(new URL('../i18n/locales/en.json', ROOT), 'utf8'));
     assert.equal(typeof en.action.moreOptions, 'string', 'a common "More options" string');
+});
+
+test('a_label_that_names_a_state_follows_the_state', () => {
+    // B-456 (fix round review): the album page's heart names what a press does, and the mobile
+    // fullscreen shuffle and repeat say their state in the words the player bar already uses.
+    const album = read('features/albums/routes/dummy-album-detail-route.tsx');
+    assert.doesNotMatch(album, /aria-label=\{t\('action\.addToFavorites'\)\}/);
+    assert.match(album, /removeFromFavorites/);
+    const mobile = read('features/player/components/mobile-fullscreen-player-bottom-controls.tsx');
+    assert.match(mobile, /t\('player\.shuffle', \{ context: 'off' \}\)/);
+    assert.match(mobile, /t\('player\.repeat', \{ context: 'off' \}\)/);
+    assert.match(mobile, /t\('player\.repeat', \{ context: 'one' \}\)/);
+    const visualizer = read(
+        'features/visualizer/components/audiomotionanalyzer/visualizer-settings-form.tsx',
+    );
+    assert.doesNotMatch(visualizer, /aria-label=\{t\('action\.openLink'\)\}/);
+});
+
+test('buttons_whose_tooltip_is_not_text_name_themselves', () => {
+    // B-456 (the lane D walk, 2026-12-16): the player bar's Previous and Next have an element for a
+    // tooltip and the volume's is a number: none of them gave the button a name; nor did the sticky
+    // header bar's round Play (DefaultPlayButton).
+    const center = read('features/player/components/center-controls.tsx');
+    assert.match(center, /aria-label=\{t\('player\.previous'\)\}/);
+    assert.match(center, /aria-label=\{t\('player\.next'\)\}/);
+    const volume = read('features/player/components/volume-group.tsx');
+    assert.match(volume, /aria-label=\{muted \? t\('player\.muted'\) : t\('player\.mute'\)\}/);
+    const play = read('features/shared/components/play-button.tsx');
+    assert.match(play, /aria-label=\{t\('player\.play'\)\}/);
+});
+
+test('a_button_that_spreads_file_button_props_names_itself', () => {
+    // The scan above lets `{...props}` pass as "a caller names it"; FileButton's props carry no name
+    // (found in the 2026-12-16 walk: the artist header's upload button read as "button").
+    for (const rel of readdirSync(ROOT, { recursive: true }) as string[]) {
+        if (!rel.endsWith('.tsx')) continue;
+        const src = read(rel);
+        for (const m of src.matchAll(/<FileButton\b/g)) {
+            const end = src.indexOf('</FileButton>', m.index);
+            const body = src.slice(m.index, end);
+            assert.match(body, /aria-label=/, `${rel}: a FileButton's button has no name`);
+        }
+    }
 });

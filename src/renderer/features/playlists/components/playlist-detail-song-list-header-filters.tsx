@@ -96,6 +96,7 @@ const PlaylistSongListFiltersModal = () => {
                         <Group>
                             {canPin && (
                                 <ActionIcon
+                                    aria-label={isSidebarOpen ? t('action.unpin') : t('action.pin')}
                                     icon={isSidebarOpen ? 'unpin' : 'pin'}
                                     onClick={handlePin}
                                     variant="subtle"
@@ -221,6 +222,7 @@ export const PlaylistDetailSongListHeaderFilters = ({
                 )}
                 <Tooltip label={t(`common.${collapsed ? 'expand' : 'collapse'}`, {})}>
                     <ActionIcon
+                        aria-label={collapsed ? t('common.expand') : t('common.collapse')}
                         icon={collapsed ? 'arrowDownS' : 'arrowUpS'}
                         iconProps={{ size: 'xl' }}
                         onClick={() => setCollapsed((prev) => !prev)}

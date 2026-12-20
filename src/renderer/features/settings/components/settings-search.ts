@@ -39,6 +39,20 @@ export const sectionRows = <T extends SearchableRow>(
 };
 
 /**
+ * B-319: the row a search result stands for. When the section's own title matched, the section is
+ * the result (undefined); otherwise the first visible row that matched, by its title, so the tab can
+ * open at that row.
+ */
+export const resultRowTitle = <T extends SearchableRow>(
+    keyword: string,
+    sectionTitle: string,
+    rows: readonly T[],
+): string | undefined => {
+    if (keyword === '' || has(sectionTitle, keyword)) return undefined;
+    return sectionRows(keyword, sectionTitle, rows)[0]?.title;
+};
+
+/**
  * Whether a section's `extra` block (a reorder list, the custom themes folder...) is drawn: always
  * without a query, otherwise when the section's title or one of the block's own words matches.
  */

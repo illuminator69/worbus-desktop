@@ -143,6 +143,32 @@
 .cover.unowned {
     border: 1px dashed var(--theme-colors-foreground-muted);
     opacity: 0.55;
+    transition: opacity 0.2s ease-in-out;
+}
+
+/* B-603: the fade is "not in your library", and the pointer (or the keyboard, which has no hover)
+   brings the cover back to full colour: opacity 1 under only a light shade (the item card's black
+   0.7 / 0.5 hover shade is 0.2 / 0.15 on these tiles, the owner's ruling of 2026-12-16: a hovered
+   cover answers the pointer like an owned one, and is never darker than it rests). The dashed
+   border stays. Same 0.2 s ease-in-out as the card's shade; the global
+   reduced-motion rule ends the transition. */
+.shade:hover .cover.unowned,
+.wrapper:focus-within .cover.unowned {
+    opacity: 1;
+}
+
+.shade.shade-unowned:hover {
+    @mixin dark {
+        &::before {
+            opacity: 0.2;
+        }
+    }
+
+    @mixin light {
+        &::before {
+            opacity: 0.15;
+        }
+    }
 }
 
 .action {

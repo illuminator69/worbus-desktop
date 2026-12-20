@@ -18,7 +18,11 @@ import {
 } from '/@/renderer/features/search/model/panel-keys';
 import { buildPanelModel } from '/@/renderer/features/search/model/panel-rows';
 import { pushRecent } from '/@/renderer/features/search/model/recent';
-import { isInsideSearch, SEARCH_FIELD_ID } from '/@/renderer/features/search/model/search-focus';
+import {
+    isInsideSearch,
+    openAfterRoute,
+    SEARCH_FIELD_ID,
+} from '/@/renderer/features/search/model/search-focus';
 import { PANEL_CAPS, type Row, rowHasMenu } from '/@/renderer/features/search/model/search-model';
 import { useLibraryContextMenu } from '/@/renderer/features/shared/hooks/use-library-context-menu';
 import { AppRoute } from '/@/renderer/router/routes';
@@ -62,6 +66,12 @@ export const SearchBox = () => {
     }, [onPage, pathname]);
 
     const [open, setOpen] = useState(false);
+    // B-588: a route change closes the panel, whatever holds focus.
+    const [seenPath, setSeenPath] = useState(pathname);
+    if (seenPath !== pathname) {
+        setSeenPath(pathname);
+        setOpen(openAfterRoute(open, seenPath, pathname));
+    }
     const [focused, setFocused] = useState(false);
     const [highlighted, setHighlighted] = useState<null | string>(null);
     const escCount = useRef(0);

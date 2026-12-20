@@ -185,6 +185,11 @@ const DummyAlbumDetailRoute = () => {
                                 <DefaultPlayButton onClick={() => handlePlay()} />
                                 {showFavorites && (
                                     <ActionIcon
+                                        aria-label={
+                                            detailQuery?.data?.userFavorite
+                                                ? t('action.removeFromFavorites')
+                                                : t('action.addToFavorites')
+                                        }
                                         icon="favorite"
                                         iconProps={{
                                             fill: detailQuery?.data?.userFavorite
@@ -200,6 +205,7 @@ const DummyAlbumDetailRoute = () => {
                                     />
                                 )}
                                 <ActionIcon
+                                    aria-label={t('action.moreOptions')}
                                     icon="ellipsisHorizontal"
                                     onClick={() => {
                                         if (!detailQuery?.data) return;

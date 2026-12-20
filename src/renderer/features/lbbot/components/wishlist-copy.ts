@@ -204,6 +204,39 @@ export type WishlistShownRow<T> =
     | { entry: T; kind: 'row' | 'stale' }
     | { how: WishlistGone['how']; kind: 'gone'; rgid: string; title: string };
 
+/** B-507: how many people other than `me` asked for a row, from the askers an admin's answer
+ *  names (distinct names, compared without case). Zero for an answer that names nobody. */
+export const othersAsking = (
+    askers: readonly { user: string }[] | undefined,
+    me: string,
+): number => {
+    const mine = me.trim().toLowerCase();
+    const others = new Set<string>();
+    for (const asker of askers ?? []) {
+        const name = asker.user.trim().toLowerCase();
+        if (name !== mine || !mine) others.add(name);
+    }
+    return others.size;
+};
+
+/** B-521, B-522: the words a row carries about what happened to it, or null. A row gone on another
+ *  device is `stale` ("No longer on the list"); one this page withdrew from that stays, because
+ *  someone else still wants it, says "Withdrawn". */
+export const rowNotice = (
+    shown: { entry: { rgid: string }; kind: 'row' | 'stale' },
+    gone: Readonly<Record<string, WishlistGone>>,
+): null | string => {
+    if (shown.kind === 'stale') return 'naviConnect.asks.goneElsewhere';
+    return gone[shown.entry.rgid]?.how === 'withdrawn' ? 'naviConnect.asks.goneWithdrawn' : null;
+};
+
+/** B-520: the "Asked for" heading is for a server where asks wait for an admin. With approval off
+ *  the rows keep their place (Ruling 18) but the heading goes. An answer that does not say keeps it. */
+export const showAskedHeading = (
+    askedRows: number,
+    asksNeedApproval: boolean | undefined,
+): boolean => askedRows > 0 && asksNeedApproval !== false;
+
 /** Every row read during this visit, as last read (for a row that then leaves elsewhere). */
 export const rememberRows = <T extends { rgid: string }>(
     seen: Readonly<Record<string, T>>,

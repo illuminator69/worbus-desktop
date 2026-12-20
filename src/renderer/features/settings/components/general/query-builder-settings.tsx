@@ -111,6 +111,7 @@ export const QueryBuilderSettings = memo(() => {
                                         width="30%"
                                     />
                                     <ActionIcon
+                                        aria-label={t('action.remove')}
                                         icon="remove"
                                         onClick={() => handleRemoveCustomField(index)}
                                         size="sm"

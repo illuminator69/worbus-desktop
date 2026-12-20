@@ -1,18 +1,22 @@
 import { closeAllModals, openModal } from '@mantine/modals';
 import { ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 
 import styles from '../routes/lbbot-downloads-route.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { ReleasePill } from '/@/renderer/features/discography/components/release-pill';
+import { confirmRemoveAsk } from '/@/renderer/features/lbbot/components/remove-ask-confirm';
 import {
     askLine,
+    othersAsking,
     placeRows,
     rememberRows,
     rowActions,
+    rowNotice,
     sectionRows,
+    showAskedHeading,
     wishlistEmptyLine,
     WishlistGone,
     WishlistPlacement,
@@ -29,6 +33,10 @@ import {
     useWishlistActions,
     useWishlistWho,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import {
+    readDeclinedOpen,
+    writeDeclinedOpen,
+} from '/@/renderer/features/lbbot/utils/activity-filters';
 import { externalAlbumPathFor } from '/@/renderer/features/lbbot/utils/external-paths';
 import { followWishlistLine } from '/@/renderer/features/lbbot/utils/follows';
 import { Fold } from '/@/renderer/features/motion/fold';
@@ -88,7 +96,16 @@ export const WishlistList = () => {
     const { decide, remove } = useWishlistActions();
     const [busy, setBusy] = useState('');
     const [gone, setGone] = useState<Record<string, WishlistGone>>({});
-    const [showDeclined, setShowDeclined] = useState(false);
+    // B-465: in the URL, so a remount at the narrow breakpoint keeps the fold as it was.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const showDeclined = readDeclinedOpen(searchParams);
+    const setShowDeclined = (update: (open: boolean) => boolean) =>
+        setSearchParams(
+            (current) => writeDeclinedOpen(current, update(readDeclinedOpen(current))),
+            {
+                replace: true,
+            },
+        );
     // Placed once per read (adjusting state while rendering): a new read places only new rows.
     const [placed, setPlaced] = useState<null | WishlistPlacement>(null);
     const [placedFor, setPlacedFor] = useState<LbBotWishlist | undefined>(undefined);
@@ -229,7 +246,20 @@ export const WishlistList = () => {
             <Button
                 disabled={off}
                 key="remove"
-                onClick={() => void takeOff(entry, 'removed')}
+                onClick={() => {
+                    // B-507: an admin's removal takes other people's asks along: ask first.
+                    const others = othersAsking(entry.askers, account);
+                    if (others === 0) {
+                        void takeOff(entry, 'removed');
+                        return;
+                    }
+                    confirmRemoveAsk({
+                        count: others,
+                        onConfirm: () => void takeOff(entry, 'removed'),
+                        removeLabel: t('naviConnect.wishlist.remove'),
+                        title: name(entry),
+                    });
+                }}
                 variant="subtle"
             >
                 {t('naviConnect.wishlist.remove')}
@@ -289,6 +319,7 @@ export const WishlistList = () => {
         const label = wishlistRowLabel(entry);
         // Follow an artist (I-007): why a follow put the row there.
         const followLine = followWishlistLine(entry, account);
+        const notice = rowNotice(shown, gone);
         const actions = stale ? [] : rowActions(entry, who.admin, downloadsShown, canDecide);
         return (
             <div
@@ -312,6 +343,11 @@ export const WishlistList = () => {
                     <Text isMuted size="sm">
                         {entry.artist}
                     </Text>
+                    {notice && (
+                        <Text aria-live="polite" data-wishlist-notice="" isMuted size="sm">
+                            {t(notice)}
+                        </Text>
+                    )}
                     {label && (
                         <span data-wishlist-kind={entry.kind}>
                             <ReleasePill tone="partly">{t(label.key)}</ReleasePill>
@@ -370,22 +406,25 @@ export const WishlistList = () => {
         );
     };
 
+    const askedHeading = showAskedHeading(asked.length, data?.asksNeedApproval);
     const waiting = asked.filter((r) => r.kind === 'row' && r.entry.state === 'asked').length;
 
     return (
         <Stack gap="lg">
             {asked.length > 0 && (
                 <Stack data-wishlist-section="asked" gap="sm">
-                    <Text fw={600}>
-                        {t('naviConnect.asks.askedFor')}
-                        {waiting > 0 ? ` (${waiting})` : ''}
-                    </Text>
+                    {askedHeading && (
+                        <Text fw={600}>
+                            {t('naviConnect.asks.askedFor')}
+                            {waiting > 0 ? ` (${waiting})` : ''}
+                        </Text>
+                    )}
                     {asked.map(row)}
                 </Stack>
             )}
             {list.length > 0 && (
                 <Stack data-wishlist-section="list" gap="sm">
-                    {asked.length > 0 && <Text fw={600}>{t('naviConnect.asks.onTheList')}</Text>}
+                    {askedHeading && <Text fw={600}>{t('naviConnect.asks.onTheList')}</Text>}
                     {list.map(row)}
                 </Stack>
             )}

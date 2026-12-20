@@ -271,6 +271,7 @@ function PlaylistCoverField({
                     const { ...triggerRest } = props;
                     return (
                         <ActionIcon
+                            aria-label={t('action.uploadImage')}
                             icon="uploadImage"
                             iconProps={{ size: 'lg' }}
                             radius="xl"
@@ -283,6 +284,13 @@ function PlaylistCoverField({
                 }}
             </FileButton>
             <ActionIcon
+                aria-label={
+                    pendingFile
+                        ? t('action.discardPicture')
+                        : removeCustomCover
+                          ? t('action.keepPicture')
+                          : t('action.removePicture')
+                }
                 disabled={secondaryDisabled}
                 icon={secondaryIcon}
                 iconProps={{ size: 'lg' }}

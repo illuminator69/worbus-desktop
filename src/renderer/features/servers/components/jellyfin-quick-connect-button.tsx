@@ -78,7 +78,12 @@ export const JellyfinQuickConnectButton = ({
                             })}
                             withinPortal
                         >
-                            <ActionIcon onClick={copy} size="sm" variant="transparent">
+                            <ActionIcon
+                                aria-label={t('action.copy')}
+                                onClick={copy}
+                                size="sm"
+                                variant="transparent"
+                            >
                                 {copied ? <Icon icon="check" /> : <Icon icon="clipboardCopy" />}
                             </ActionIcon>
                         </Tooltip>

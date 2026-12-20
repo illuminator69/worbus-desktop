@@ -14,6 +14,7 @@ import {
     TRACK_LIST_NARROWER_PX,
     trackColumns,
     trackColumnTemplate,
+    uniqueById,
     visibleTracks,
 } from './artist-track-list-model.ts';
 
@@ -341,4 +342,25 @@ test('aWindowSwitchKeepsTheStarsFocus', () => {
     assert.equal(blurKeepsRowFocus({ toInsideRow: true, windowFocused: true }), true);
     // Focus went elsewhere on the page (another row, the page itself): a leave.
     assert.equal(blurKeepsRowFocus({ toInsideRow: false, windowFocused: true }), false);
+});
+
+test('uniqueById keeps the first of each id and the order (B-596)', () => {
+    const [a, b, c] = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    assert.deepEqual(uniqueById([a, b, { id: 'b' }, c, { id: 'b' }]), [a, b, c]);
+    assert.deepEqual(uniqueById([]), []);
+});
+
+test('visibleTracks counts different songs: the screenshot list shows five ids', () => {
+    // The owner's screenshot on Everyone: one song at 2, 4 and as a leftover, in a list of ten.
+    const ids = ['dance', 'chanel', 'chanel', 'chanel', 'crank', 'chanel', 'hey', 'x', 'y', 'z'];
+    const list = ids.map((id) => ({ id }));
+    const view = visibleTracks({ expanded: false, initial: 5, max: 10, songs: list });
+    assert.equal(view.rows.length, 5);
+    assert.equal(new Set(view.rows.map((r) => r.id)).size, 5);
+    assert.deepEqual(
+        view.rows.map((r) => r.id),
+        ['dance', 'chanel', 'crank', 'hey', 'x'],
+    );
+    const all = visibleTracks({ expanded: true, initial: 5, max: 10, songs: list });
+    assert.equal(all.rows.length, 7);
 });

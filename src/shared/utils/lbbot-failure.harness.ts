@@ -83,3 +83,18 @@ test('refusal_errors_are_quiet', () => {
     assert.equal(isLbRefusal(''), false);
     assert.equal(isLbRefusal(undefined), false);
 });
+
+// C2, last bullet (B-440): a 409 from POST /lb/album/download carries lb-bot's own sentence in
+// `error`, whatever its `code`; the app shows that sentence and treats none of them as a refusal
+// of P1's kind (no quiet error, no mode change).
+test('a 409 refusal of an album download shows lb-bot sentence, owned or a code never seen', () => {
+    const sentence = 'This album is already in your library.';
+    for (const code of ['owned', 'owned_in_part', 'brand_new_code']) {
+        const body = { code, error: sentence, ok: false };
+        assert.equal(refusalCode(409, body), null, code);
+        assert.equal(isLbRefusal(code), false, code);
+        assert.equal(describeFailure(409, body), sentence, code);
+    }
+    // no sentence at all: the generic line, never a crash
+    assert.equal(describeFailure(409, { code: 'owned', ok: false }), 'Request failed (409)');
+});

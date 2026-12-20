@@ -102,6 +102,7 @@ export const AddFieldInput = ({
                 value={input}
             />
             <ActionIcon
+                aria-label={t('common.add')}
                 disabled={!!fieldError}
                 icon="add"
                 onClick={() => addField(input)}

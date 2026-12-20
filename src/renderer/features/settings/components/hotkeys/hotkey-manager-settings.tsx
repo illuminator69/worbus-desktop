@@ -264,6 +264,7 @@ export const HotkeyManagerSettings = memo(() => {
                                                 readOnly
                                                 rightSection={
                                                     <ActionIcon
+                                                        aria-label={t('common.edit')}
                                                         icon="edit"
                                                         onClick={() => {
                                                             setSelected(binding as BindingActions);
@@ -326,6 +327,7 @@ export const HotkeyManagerSettings = memo(() => {
                                         {bindings[binding as keyof typeof BINDINGS_MAP].hotkey && (
                                             <Table.Td>
                                                 <ActionIcon
+                                                    aria-label={t('common.clear')}
                                                     icon="x"
                                                     iconProps={{
                                                         color: 'error',

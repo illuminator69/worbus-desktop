@@ -533,10 +533,12 @@ export interface LbBotEdition {
  * `no_source` nobody was sharing it · `format_rejected` peers had it, the format
  * policy turned them all away · `transfer_failed` the transfer itself ·
  * `placement_failed` downloaded but not filed · `mb_unavailable` MusicBrainz
- * would not answer, so the files could not be tagged.
+ * would not answer, so the files could not be tagged · `filed_elsewhere` the folder was filed as
+ * another album (B-574).
  */
 export type LbBotFailureKind =
     | ''
+    | 'filed_elsewhere'
     | 'format_rejected'
     | 'mb_unavailable'
     | 'no_source'
@@ -609,7 +611,7 @@ export interface LbBotFillStatus {
     /** Files COMPLETED — never completed+failed. `failed` is beside it. */
     done: number;
     failed: number;
-    /** Empty on anything that has not failed — read it unconditionally. */
+    /** Empty on anything that has not failed; a live row with one left over from an earlier failure shows no `reason`. */
     failureKind: LbBotFailureKind;
     /** lb-bot review group, when the album has one — required for Allow MP3. */
     groupId: string;

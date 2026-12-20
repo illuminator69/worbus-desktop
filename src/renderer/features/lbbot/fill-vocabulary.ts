@@ -1,7 +1,9 @@
-import { failedRowWishlistExplain } from '/@/renderer/features/lbbot/components/wishlist-copy';
-import { LedgerRow } from '/@/renderer/features/lbbot/stores/active-fills.store';
-import { leftOutText } from '/@/renderer/features/lbbot/utils/album-download';
-import { LbBotFillState } from '/@/shared/types/lbbot-types';
+// Relative imports and type-only imports: the harness runs this file under `node --test`.
+import type { LbBotFillState } from '../../../shared/types/lbbot-types.ts';
+import type { LedgerRow } from './stores/active-fills.store.ts';
+
+import { failedRowWishlistExplain } from './components/wishlist-copy.ts';
+import { leftOutText } from './utils/album-download.ts';
 
 /**
  * navi-connect: the acquisition vocabulary, PROTOCOL.md §15.2.
@@ -35,6 +37,8 @@ export interface FillPresentation {
 /** The failure in a few words, from `failureKind`. lb-bot's own sentence
  *  (`reason`) stays below it, verbatim — it carries the evidence. */
 export const FAILURE_HEADLINE: Record<string, string> = {
+    // B-574 (contract C2): the downloaded folder was filed as another album.
+    filed_elsewhere: 'Filed as a different album',
     format_rejected: 'No copy in an allowed format',
     mb_unavailable: "Downloaded — MusicBrainz wouldn't answer, so it couldn't be tagged",
     no_source: 'Nobody is sharing this one',
@@ -121,10 +125,14 @@ export const describeFill = (
             // B-084: files of the folder that were not asked for (lb-bot's `leftOut`).
             if (leftOutText(row.leftOut)) parts.push(leftOutText(row.leftOut));
             if (parts.length) sublines.push(parts.join(' · '));
+            // B-397: lb-bot's whole-album walk-on sentence, under the source line.
+            if (row.reason && !row.failureKind) sublines.push(row.reason);
             progress = row.bytesTotal > 0 || row.total > 0 ? 'determinate' : 'indeterminate';
             percent = row.percent;
         } else if (state === 'queued') {
             if (row.lastSourcePeer) sublines.push(`@${row.lastSourcePeer}`);
+            // B-397: the walk-on sentence ("queued from @x instead") under the source line.
+            if (row.reason && !row.failureKind) sublines.push(row.reason);
             progress = 'indeterminate';
         } else if (state === 'placing' || state === 'placed') {
             progress = 'determinate';

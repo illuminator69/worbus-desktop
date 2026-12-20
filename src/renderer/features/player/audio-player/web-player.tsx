@@ -277,44 +277,50 @@ export function WebPlayer() {
         ],
     );
 
-    const handleOnEndedPlayer1 = useCallback(() => {
-        mediaAutoNext();
-        const storeStatus = usePlayerStoreBase.getState().player.status;
-        if (storeStatus === PlayerStatus.PAUSED) {
-            setLocalPlayerStatus(PlayerStatus.PAUSED);
-            playerRef.current?.pause();
-        } else {
-            playerRef.current?.player1()?.ref?.getInternalPlayer().pause();
-
-            // If mediaAutoNext resulted in a stopped/paused state (e.g. end of queue,
-            // or pauseOnNextSongEnd flag), stop all audio instead of restoring volume.
-            const currentStatus = usePlayerStoreBase.getState().player.status;
-            if (currentStatus !== PlayerStatus.PLAYING) {
+    const handleOnEndedPlayer1 = useCallback(
+        (cause?: 'error') => {
+            mediaAutoNext(cause);
+            const storeStatus = usePlayerStoreBase.getState().player.status;
+            if (storeStatus === PlayerStatus.PAUSED) {
+                setLocalPlayerStatus(PlayerStatus.PAUSED);
                 playerRef.current?.pause();
             } else {
-                playerRef.current?.setVolume(volume);
-            }
-            setIsTransitioning(false);
-        }
-    }, [mediaAutoNext, volume]);
-    const handleOnEndedPlayer2 = useCallback(() => {
-        mediaAutoNext();
-        const storeStatus = usePlayerStoreBase.getState().player.status;
-        if (storeStatus === PlayerStatus.PAUSED) {
-            setLocalPlayerStatus(PlayerStatus.PAUSED);
-            playerRef.current?.pause();
-        } else {
-            playerRef.current?.player2()?.ref?.getInternalPlayer().pause();
+                playerRef.current?.player1()?.ref?.getInternalPlayer().pause();
 
-            const currentStatus = usePlayerStoreBase.getState().player.status;
-            if (currentStatus !== PlayerStatus.PLAYING) {
+                // If mediaAutoNext resulted in a stopped/paused state (e.g. end of queue,
+                // or pauseOnNextSongEnd flag), stop all audio instead of restoring volume.
+                const currentStatus = usePlayerStoreBase.getState().player.status;
+                if (currentStatus !== PlayerStatus.PLAYING) {
+                    playerRef.current?.pause();
+                } else {
+                    playerRef.current?.setVolume(volume);
+                }
+                setIsTransitioning(false);
+            }
+        },
+        [mediaAutoNext, volume],
+    );
+    const handleOnEndedPlayer2 = useCallback(
+        (cause?: 'error') => {
+            mediaAutoNext(cause);
+            const storeStatus = usePlayerStoreBase.getState().player.status;
+            if (storeStatus === PlayerStatus.PAUSED) {
+                setLocalPlayerStatus(PlayerStatus.PAUSED);
                 playerRef.current?.pause();
             } else {
-                playerRef.current?.setVolume(volume);
+                playerRef.current?.player2()?.ref?.getInternalPlayer().pause();
+
+                const currentStatus = usePlayerStoreBase.getState().player.status;
+                if (currentStatus !== PlayerStatus.PLAYING) {
+                    playerRef.current?.pause();
+                } else {
+                    playerRef.current?.setVolume(volume);
+                }
+                setIsTransitioning(false);
             }
-            setIsTransitioning(false);
-        }
-    }, [mediaAutoNext, volume]);
+        },
+        [mediaAutoNext, volume],
+    );
 
     const player = usePlayer();
 

@@ -595,3 +595,41 @@ test('sortItems lbPopular: every release by ListenBrainz plays, the uncounted la
     assert.deepEqual(asc.slice(0, 3), ['a-old', 'm1', 'm2']);
     assert.deepEqual(asc.slice(3), ['a-new', 'a-live', 'a-part', 's1']);
 });
+
+// B-505: lb-bot's index is the authority for an owned album's release-group id.
+test("an owned album takes lb-bot's release-group id over the file's tag", () => {
+    const items = buildItems(
+        [owned({ id: 'al-1', rgid: 'rg-tag' })],
+        [row({ navidromeAlbumIds: ['al-1'], rgid: 'rg-index', status: 'complete' })],
+        [{ rgid: 'rg-index' } as FillInput],
+    );
+    assert.equal(items.length, 1);
+    assert.equal(items[0].rgid, 'rg-index');
+    assert.equal(items[0].fill?.rgid, 'rg-index');
+});
+
+test("with no index row the tag's id is used, and with no tag the row's", () => {
+    assert.equal(buildItems([owned({ rgid: 'rg-tag' })], [], [])[0].rgid, 'rg-tag');
+    assert.equal(
+        buildItems(
+            [owned({ id: 'al-1', rgid: '' })],
+            [row({ navidromeAlbumIds: ['al-1'], rgid: 'rg-index', status: 'complete' })],
+            [],
+        )[0].rgid,
+        'rg-index',
+    );
+});
+
+// B-505 review M-3: a row for the tag's id AND a row naming this album's Navidrome id.
+test("the row naming the album's own id wins over a row for the tag's release-group id", () => {
+    const items = buildItems(
+        [owned({ id: 'al-1', rgid: 'rg-tag' })],
+        [
+            row({ navidromeAlbumIds: [], rgid: 'rg-tag', status: 'missing' }),
+            row({ navidromeAlbumIds: ['al-1'], rgid: 'rg-index', status: 'complete' }),
+        ],
+        [],
+    );
+    const mine = items.find((item) => item.albumId === 'al-1');
+    assert.equal(mine?.rgid, 'rg-index');
+});

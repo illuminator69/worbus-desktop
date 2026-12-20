@@ -148,6 +148,7 @@ const PreviousButton = ({ disabled }: { disabled?: boolean }) => {
 
     return (
         <PlayerButton
+            aria-label={t('player.previous')}
             disabled={disabled}
             icon={<Icon fill="default" icon="mediaPrevious" size={buttonSize} />}
             onClick={(e) => mediaPrevious(e.altKey)}
@@ -233,6 +234,7 @@ const NextButton = ({ disabled }: { disabled?: boolean }) => {
 
     return (
         <PlayerButton
+            aria-label={t('player.next')}
             disabled={disabled}
             icon={<Icon fill="default" icon="mediaNext" size={buttonSize} />}
             onClick={(e) => mediaNext(e.altKey)}

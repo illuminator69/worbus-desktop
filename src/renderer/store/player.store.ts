@@ -7,6 +7,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { createWithEqualityFn } from 'zustand/traditional';
 
 import { eventEmitter } from '/@/renderer/events/event-emitter';
+import { moveCauseTracker } from '/@/renderer/features/hub/move-cause';
 import { keepCurrentThen } from '/@/renderer/features/player/station/keep-current'; // navi-connect (B-175)
 import { useRadioStore as useRadioPlayerStore } from '/@/renderer/features/radio/hooks/use-radio-player';
 import { createSelectors } from '/@/renderer/lib/zustand';
@@ -72,7 +73,8 @@ interface Actions {
     // and replaces only what follows it with `items` (the station's songs, without the seed).
     // False, and nothing changes, when the current row is no longer `expectedSongId`.
     keepCurrentAndReplaceRest: (expectedSongId: string, items: Song[]) => boolean;
-    mediaAutoNext: () => PlayerData;
+    /** The player moved on by itself: `end` (the track ended, the default) or `error` (it could not play). */
+    mediaAutoNext: (cause?: 'end' | 'error') => PlayerData;
     mediaNext: (toNextAlbum: boolean) => void;
     mediaPause: () => void;
     mediaPlay: (id?: string) => void;
@@ -663,6 +665,7 @@ export const usePlayerStoreBase = createWithEqualityFn<PlayerState>()(
                     }
                 },
                 clearQueue: () => {
+                    moveCauseTracker.drop(); // B-391: a pending note explained the old queue
                     set((state) => {
                         state.player.index = -1;
                         state.queue.default = [];
@@ -883,7 +886,9 @@ export const usePlayerStoreBase = createWithEqualityFn<PlayerState>()(
                     });
                     return true;
                 },
-                mediaAutoNext: () => {
+                mediaAutoNext: (cause) => {
+                    // B-391: why the index moves; anything but 'error' (an event argument) is an end.
+                    moveCauseTracker.note(cause === 'error' ? 'error' : 'end');
                     const stateSnapshot = get();
                     const currentIndex = stateSnapshot.player.index;
                     const player = stateSnapshot.player;
@@ -1006,6 +1011,7 @@ export const usePlayerStoreBase = createWithEqualityFn<PlayerState>()(
                     };
                 },
                 mediaNext: (toNextAlbum) => {
+                    moveCauseTracker.note('user'); // B-391
                     const state = get();
                     const currentIndex = state.player.index;
                     const player = state.player;
@@ -1148,6 +1154,7 @@ export const usePlayerStoreBase = createWithEqualityFn<PlayerState>()(
                     }
                 },
                 mediaPlayByIndex: (index: number) => {
+                    moveCauseTracker.note('user'); // B-391 (a hub directive marks itself `ordered` first)
                     let playIndex: number | undefined;
                     let songId: string | undefined;
 
@@ -1193,6 +1200,7 @@ export const usePlayerStoreBase = createWithEqualityFn<PlayerState>()(
                     }
                 },
                 mediaPrevious: (toPreviousAlbum) => {
+                    moveCauseTracker.note('user'); // B-391
                     const currentIndex = get().player.index;
                     const player = get().player;
                     const queue = get().getQueueOrder();
@@ -1501,6 +1509,7 @@ export const usePlayerStoreBase = createWithEqualityFn<PlayerState>()(
                     });
                 },
                 setQueue: (items, index, position, play, adopt) => {
+                    moveCauseTracker.drop(); // B-391: a pending note explained the old queue
                     const newItems = items.map(toQueueSong);
                     const newUniqueIds = newItems.map((item) => item._uniqueId);
 

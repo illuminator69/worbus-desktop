@@ -9,6 +9,7 @@
  */
 .row {
     display: flex;
+    interpolate-size: allow-keywords;
     flex-wrap: nowrap;
     gap: 10px;
     align-items: center;
@@ -62,6 +63,50 @@
     &:disabled {
         cursor: default;
         opacity: 0.45;
+    }
+
+    /* B-461: the chip overlay is white 5%, invisible over a light page's transparent outline
+       buttons. A tint of the text colour (and of the accent) reads in both schemes. */
+    @media (hover: hover) {
+        &[data-variant='outline']:not(:disabled):hover {
+            background: alpha(var(--theme-colors-foreground), 0.08);
+        }
+
+        &[data-variant='accent-outline']:not(:disabled):hover {
+            background: alpha(var(--theme-colors-primary), 0.14);
+        }
+
+        /* B-601: the chip's black 10% hover overlay is invisible on a dark surface (20 -> 18).
+           The surface buttons (Shuffle, Radio, Play next, Add to queue) tint with the text
+           colour like the outline ones; focus-visible keeps the chip's own (black) overlay. */
+        &[data-variant='filled']:not(:disabled, :focus-visible):hover {
+            --chip-overlay: alpha(var(--theme-colors-foreground), 0.1);
+        }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        &[data-variant='outline'],
+        &[data-variant='accent-outline'] {
+            transition: background-color 0.2s ease-in-out;
+        }
+    }
+}
+
+/* B-504: a reserved place leaving collapses (width, padding, the row's gap) on the fold's clock. */
+.row[data-mode] .button[data-leaving='true'] {
+    width: 0;
+    min-width: 0;
+    padding: 0;
+    margin-right: -10px;
+    overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .row[data-mode] .button[data-leaving='true'][data-variant] {
+        transition:
+            width var(--fold-ms) var(--fold-ease),
+            padding var(--fold-ms) var(--fold-ease),
+            margin-right var(--fold-ms) var(--fold-ease);
     }
 }
 

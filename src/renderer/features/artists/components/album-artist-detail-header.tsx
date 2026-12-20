@@ -50,6 +50,7 @@ function ArtistImageUploadOverlay({
     data?: AlbumArtistDetailResponse;
     onUploadFile: (file: File) => Promise<void>;
 }) {
+    const { t } = useTranslation();
     const deleteArtistImageMutation = useDeleteArtistImage({});
     const server = useCurrentServer();
 
@@ -67,6 +68,7 @@ function ArtistImageUploadOverlay({
             >
                 {(props) => (
                     <ActionIcon
+                        aria-label={t('action.uploadImage')}
                         icon="uploadImage"
                         iconProps={{ size: 'lg' }}
                         radius="xl"
@@ -77,6 +79,7 @@ function ArtistImageUploadOverlay({
                 )}
             </FileButton>
             <ActionIcon
+                aria-label={t('action.removePicture')}
                 disabled={!data?.uploadedImage}
                 icon="delete"
                 iconProps={{ size: 'lg' }}
@@ -123,7 +126,7 @@ export const AlbumArtistDetailHeader = forwardRef<HTMLDivElement, AlbumArtistDet
         // Play and Shuffle play every owned album, newest first (the default discography view's
         // order); the discography page plays its own filtered view.
         const mbzId = useEffectiveArtistMbid(routeId, detailQuery.data?.mbz);
-        const { items, known } = useDiscographyItems({
+        const { discography, items, known } = useDiscographyItems({
             artistMbid: mbzId,
             ndId: routeId,
             owned: albumsQuery.data?.items ?? null,
@@ -163,7 +166,7 @@ export const AlbumArtistDetailHeader = forwardRef<HTMLDivElement, AlbumArtistDet
         const { addToQueueByData } = usePlayer();
         const artistName = detailQuery.data?.name;
         // Discovery stage 2: several of the artist's missing albums onto the wishlist at once.
-        const getArtist = useGetArtist(artistName || '', items);
+        const getArtist = useGetArtist(artistName || '', items, discography.isLoading);
         // Follow an artist (I-007): by the effective MBID (an override wins); its place is kept while
         // the follows read is out, so the row never moves.
         const followAction = useFollowHeroAction({
@@ -322,14 +325,15 @@ export const AlbumArtistDetailHeader = forwardRef<HTMLDivElement, AlbumArtistDet
                             variant: 'outline',
                         },
                         // Ruling 11: its place is held (unseen) until there is something to get.
-                        ...(getArtist.slot !== 'absent'
+                        ...(getArtist.slot !== 'absent' || getArtist.leaving
                             ? [
                                   {
                                       icon: 'add' as const,
                                       key: 'get-artist',
                                       label: t('naviConnect.getArtist.button'),
+                                      leaving: getArtist.leaving,
                                       onClick: getArtist.open,
-                                      reserved: getArtist.slot === 'reserved',
+                                      reserved: getArtist.slot !== 'shown',
                                       variant: 'outline' as const,
                                   },
                               ]

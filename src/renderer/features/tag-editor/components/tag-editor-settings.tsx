@@ -168,7 +168,11 @@ export const TagEditorSettings = () => {
                     py="md"
                     value={input}
                 />
-                <ActionIcon onClick={() => addField(input)} variant="filled">
+                <ActionIcon
+                    aria-label={t('common.add')}
+                    onClick={() => addField(input)}
+                    variant="filled"
+                >
                     <RiAddLine size={16} />
                 </ActionIcon>
             </Group>

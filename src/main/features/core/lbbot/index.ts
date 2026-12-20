@@ -20,7 +20,6 @@ import type {
     LbBotDiscography,
     LbBotDownloadResult,
     LbBotEdition,
-    LbBotFailureKind,
     LbBotFills,
     LbBotFillState,
     LbBotFillStatus,
@@ -131,6 +130,7 @@ import {
     type LbBotAttentionFolder,
 } from '/@/shared/utils/lbbot-attention';
 import { describeFailure, isOlderScanRefusal, refusalCode } from '/@/shared/utils/lbbot-failure';
+import { toFailureKind } from '/@/shared/utils/lbbot-failure-kind';
 import { LB_ANSWERED } from '/@/shared/utils/lbbot-mode';
 import { hasMetaFields, normalizeLbBotWebUrl } from '/@/shared/utils/lbbot-wire';
 import { singleFlight } from '/@/shared/utils/single-flight';
@@ -1944,22 +1944,8 @@ ipcMain.handle(
     },
 );
 
-/** Every failure kind lb-bot actually emits. Anything else is normalized away
- *  rather than passed through: the renderer switches on this to choose a label
- *  and a button, and an unknown string would silently fall through both. */
-const FAILURE_KINDS = new Set<LbBotFailureKind>([
-    'format_rejected',
-    'mb_unavailable',
-    'no_source',
-    'placement_failed',
-    'transfer_failed',
-]);
-
-const toFailureKind = (value: unknown): LbBotFailureKind => {
-    const kind = str(value) as LbBotFailureKind;
-    return FAILURE_KINDS.has(kind) ? kind : '';
-};
-
+// `toFailureKind` (shared/utils/lbbot-failure-kind.ts): every failure kind lb-bot actually emits;
+// anything else is normalized away rather than passed through.
 const UNKNOWN_STATUS: LbBotFillStatus = {
     activeFiles: 0,
     album: '',

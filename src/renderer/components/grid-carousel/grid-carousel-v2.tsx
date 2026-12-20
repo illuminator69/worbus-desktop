@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import clsx from 'clsx';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import styles from './grid-carousel.module.css';
 
@@ -94,6 +95,7 @@ const pageVariants: Variants = {
 };
 
 function BaseGridCarousel(props: GridCarouselProps) {
+    const { t } = useTranslation();
     const {
         arrive = true,
         cards,
@@ -333,6 +335,7 @@ function BaseGridCarousel(props: GridCarouselProps) {
                                 </Group>
                                 <Group gap="xs" justify="end">
                                     <ActionIcon
+                                        aria-label={t('action.scrollLeft')}
                                         disabled={isPrevDisabled}
                                         icon="arrowLeftS"
                                         iconProps={{ size: 'lg' }}
@@ -341,6 +344,7 @@ function BaseGridCarousel(props: GridCarouselProps) {
                                         variant="subtle"
                                     />
                                     <ActionIcon
+                                        aria-label={t('action.scrollRight')}
                                         disabled={isNextDisabled}
                                         icon="arrowRightS"
                                         iconProps={{ size: 'lg' }}
@@ -355,6 +359,7 @@ function BaseGridCarousel(props: GridCarouselProps) {
                                 <div className={styles.customTitleContent}>{title}</div>
                                 <Group gap="xs" justify="end">
                                     <ActionIcon
+                                        aria-label={t('action.scrollLeft')}
                                         disabled={isPrevDisabled}
                                         icon="arrowLeftS"
                                         iconProps={{ size: 'lg' }}
@@ -363,6 +368,7 @@ function BaseGridCarousel(props: GridCarouselProps) {
                                         variant="subtle"
                                     />
                                     <ActionIcon
+                                        aria-label={t('action.scrollRight')}
                                         disabled={isNextDisabled}
                                         icon="arrowRightS"
                                         iconProps={{ size: 'lg' }}

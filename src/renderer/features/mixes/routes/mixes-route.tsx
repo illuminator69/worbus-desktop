@@ -96,6 +96,7 @@ const RenameMixForm = ({ mix, onSubmit }: { mix: Mix; onSubmit: (name: string) =
 };
 
 const MixRow = ({ mix }: { mix: Mix }) => {
+    const { t } = useTranslation();
     const catalog = useStationCatalog();
     const words = (id: StationCharacterId) => characterLabel(catalog, id);
     const { deleteMix, renameMix } = useMixActions();
@@ -168,7 +169,12 @@ const MixRow = ({ mix }: { mix: Mix }) => {
                     </button>
                     <DropdownMenu>
                         <DropdownMenu.Target>
-                            <ActionIcon icon="ellipsisHorizontal" size="sm" variant="subtle" />
+                            <ActionIcon
+                                aria-label={t('action.moreOptions')}
+                                icon="ellipsisHorizontal"
+                                size="sm"
+                                variant="subtle"
+                            />
                         </DropdownMenu.Target>
                         <DropdownMenu.Dropdown>
                             {menu.map((item) => (

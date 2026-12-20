@@ -9,6 +9,7 @@ import {
     addSequentially,
     getArtistSelection,
     getArtistSlot,
+    slotLeaving,
     toggleChoice,
 } from './artist-selection.ts';
 
@@ -161,4 +162,32 @@ test('the_get_button_slot', () => {
     // Before the answers (and when they offer nothing): the place is kept, unseen.
     assert.equal(getArtistSlot({ available: true, offered: 0, supported: true }), 'reserved');
     assert.equal(getArtistSlot({ available: true, offered: 2, supported: true }), 'shown');
+    // B-504: answers in and nothing to get (a fully owned artist): no hidden 36 px slot for good.
+    assert.equal(
+        getArtistSlot({ available: true, loading: false, offered: 0, supported: true }),
+        'absent',
+    );
+    assert.equal(
+        getArtistSlot({ available: true, loading: true, offered: 0, supported: true }),
+        'reserved',
+    );
+    assert.equal(
+        getArtistSlot({ available: true, loading: false, offered: 2, supported: true }),
+        'shown',
+    );
+});
+
+test('the_slot_slides_out_instead_of_vanishing', () => {
+    // B-504: reserved -> absent (the reads ended, nothing to get) collapses; it never jumps.
+    assert.equal(slotLeaving(false, 'reserved', 'absent', false), true);
+    // Known at mount (absent from the first frame): nothing leaves.
+    assert.equal(slotLeaving(false, 'absent', 'absent', false), false);
+    // Reduced motion: no leaving state, the slot just goes.
+    assert.equal(slotLeaving(false, 'reserved', 'absent', true), false);
+    // reserved -> shown: the real button takes the place, nothing shifts.
+    assert.equal(slotLeaving(false, 'reserved', 'shown', false), false);
+    // A leaving slot that is wanted again stops leaving.
+    assert.equal(slotLeaving(true, 'absent', 'reserved', false), false);
+    // Still absent: stays as it was until the timer ends it (the hook clears it).
+    assert.equal(slotLeaving(true, 'absent', 'absent', false), true);
 });

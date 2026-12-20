@@ -1,4 +1,5 @@
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, useCallback, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 
 import styles from '../components/listening.module.css';
 
@@ -28,8 +29,6 @@ import {
     YearHeatmap,
 } from '/@/renderer/features/listening/components/listening-sections';
 import {
-    DEFAULT_PERIOD,
-    DEFAULT_TAB,
     emptyPeriodText,
     fetchableYear,
     LISTENING_TABS,
@@ -37,10 +36,12 @@ import {
     partialYearNote,
     periodOptions,
     periodOrDefault,
+    readListeningChoice,
     readState,
     showsPeriodPicker,
     statusLines,
     statusView,
+    writeListeningChoice,
 } from '/@/renderer/features/listening/listening-logic';
 import { ForkListPage } from '/@/renderer/features/shared/components/fork-list-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
@@ -93,8 +94,24 @@ const PeriodPicker = ({
 );
 
 const ListeningRoute = () => {
-    const [chosen, setPeriod] = useState<LbBotListeningPeriod>(DEFAULT_PERIOD);
-    const [tab, setTab] = useState<ListeningTab>(DEFAULT_TAB);
+    // B-465: the tab and the period are in the URL, so a remount (the layout swaps at the narrow
+    // breakpoint) reads them back. Replaced, not pushed: a tab press is not a page.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const { period: chosen, tab } = readListeningChoice(searchParams);
+    const setPeriod = useCallback(
+        (period: LbBotListeningPeriod) =>
+            setSearchParams((current) => writeListeningChoice(current, { period }), {
+                replace: true,
+            }),
+        [setSearchParams],
+    );
+    const setTab = useCallback(
+        (next: ListeningTab) =>
+            setSearchParams((current) => writeListeningChoice(current, { tab: next }), {
+                replace: true,
+            }),
+        [setSearchParams],
+    );
     const [unownedKind, setUnownedKind] = useState<'album' | 'artist'>('album');
 
     const available = useLbBotAvailable();

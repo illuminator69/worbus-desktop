@@ -14,6 +14,7 @@ import {
     diagnosticsHeader,
     redact,
     REDACTED,
+    redactLogLine,
     redactSettings,
 } from './redact.ts';
 import { createZipBuffer } from './utils/zip.ts';
@@ -35,9 +36,34 @@ const VECTORS = JSON.parse(
 
 test('redact_matches_navic_vectors', () => {
     assert.equal(VECTORS.mark, REDACTED);
-    assert.equal(VECTORS.cases.length, 27);
+    assert.equal(VECTORS.cases.length, 48);
     for (const c of VECTORS.cases) {
         assert.equal(redact(c.input), c.output, c.name);
+    }
+});
+
+test('redactLogLine passes the same vectors and removes at least what redact removes', () => {
+    for (const c of VECTORS.cases) {
+        assert.equal(redactLogLine(c.input), c.output, c.name);
+        const lost = (c.output.match(/\[removed\]/g) ?? []).length;
+        assert.ok((redactLogLine(c.input).match(/\[removed\]/g) ?? []).length >= lost, c.name);
+    }
+});
+
+// Contract C1: every copy is linear in the line's length. Three lines of 200,000 characters.
+test('redaction is linear: three 200,000-character lines each take under a second', () => {
+    const lines: [string, string][] = [
+        ['key repeated', 'key'.repeat(70_000)],
+        ['a. repeated before ://u:p', `${'a.'.repeat(100_000)}://u:p`],
+        ["password=' with no closing quote", `password='${'abc def '.repeat(25_000)}`],
+    ];
+    for (const [name, line] of lines) {
+        for (const fn of [redact, redactLogLine]) {
+            const t0 = performance.now();
+            fn(line);
+            const ms = performance.now() - t0;
+            assert.ok(ms < 1000, `${name}: ${Math.round(ms)} ms`);
+        }
     }
 });
 

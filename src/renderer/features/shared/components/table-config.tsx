@@ -648,8 +648,10 @@ const DragHandle = ({
 }: {
     dragHandleRef: React.RefObject<HTMLButtonElement | null>;
 }) => {
+    const { t } = useTranslation();
     return (
         <ActionIcon
+            aria-label={t('action.dragToReorder')}
             icon="dragVertical"
             iconProps={{
                 size: 'md',

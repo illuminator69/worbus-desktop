@@ -1,4 +1,5 @@
 import { memo, MouseEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import styles from './mobile-fullscreen-player.module.css';
 
@@ -28,6 +29,7 @@ export const MobileFullscreenPlayerMetadata = memo(
         showFavorite,
         showRating,
     }: MobileFullscreenPlayerMetadataProps) => {
+        const { t } = useTranslation();
         const isRadio = radioTitle !== undefined || radioStationName !== undefined;
 
         const isFavorite = currentSong?.userFavorite;
@@ -41,6 +43,11 @@ export const MobileFullscreenPlayerMetadata = memo(
                     <Group align="center" className={styles.actionsRow} gap="xs">
                         {showFavorite && (
                             <ActionIcon
+                                aria-label={
+                                    isFavorite
+                                        ? t('action.removeFromFavorites')
+                                        : t('action.addToFavorites')
+                                }
                                 icon="favorite"
                                 iconProps={{
                                     fill: isFavorite ? 'primary' : undefined,

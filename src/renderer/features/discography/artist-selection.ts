@@ -88,9 +88,28 @@ export const addSequentially = async <T>(
  */
 export const getArtistSlot = (args: {
     available: boolean;
+    /** B-504: the answers (wishlist, discography) are still on their way. Only then is the place kept. */
+    loading?: boolean;
     offered: number;
     supported: boolean;
 }): 'absent' | 'reserved' | 'shown' => {
     if (!args.available || !args.supported) return 'absent';
-    return args.offered > 0 ? 'shown' : 'reserved';
+    if (args.offered > 0) return 'shown';
+    return args.loading === false ? 'absent' : 'reserved';
+};
+
+/**
+ * B-504: whether the hidden slot is on its way out. A slot that held its place (`reserved`) and then
+ * finds nothing to get (`absent`) collapses over the fold's time instead of jumping the follow
+ * button; one that was absent from the first frame never leaves, nor does any under reduced motion.
+ */
+export const slotLeaving = (
+    leaving: boolean,
+    prev: 'absent' | 'reserved' | 'shown',
+    next: 'absent' | 'reserved' | 'shown',
+    reducedMotion: boolean,
+): boolean => {
+    if (next !== 'absent') return false;
+    if (prev === 'reserved') return !reducedMotion;
+    return leaving;
 };

@@ -10,9 +10,10 @@
  * `lowercase()`), then every code point that is not a letter (`\p{L}`) or a decimal digit (`\p{Nd}`)
  * is a separator, runs of separators are one space, and the ends are trimmed. No accent folding, no
  * NFC/NFKC: a combining mark is a separator, full-width letters stay full-width. A credit splits into
- * acts on `CREDIT_SEPARATORS`, whose keywords (feat., featuring, with, vs., x) count only where no
+ * acts on `CREDIT_SEPARATORS`, whose keywords (feat., featuring, with, vs.) count only where no
  * letter, mark, decimal digit or connector stands beside them, in any script; an empty key is no act,
- * and two credits with no act never match.
+ * and two credits with no act never match. `x` (B-398, contract C4) separates only as a whole word with an
+ * ordinary word on both sides: neither neighbour missing, nor itself a separator.
  *
  * Amendment 2026-11-12: an act `A (B)` (one trailing part in `()` or `（）`) also matches a plain act
  * whose key is A's or B's; B never, when every word of its key is a number or a disambiguator
@@ -90,6 +91,22 @@ export const KEY_VECTORS: readonly KeyVector[] = [
     { input: '', key: '', note: 'empty' },
 ];
 
+/** B-398 (contract C4): a credit and the acts it splits into, as written. Verbatim from the round's README. */
+export type CreditSplitVector = { acts: string[]; credit: string };
+
+export const CREDIT_SPLIT_VECTORS: readonly CreditSplitVector[] = [
+    { acts: ['X Ambassadors'], credit: 'X Ambassadors' },
+    { acts: ['Malcolm X'], credit: 'Malcolm X' },
+    { acts: ['Malcolm X', 'Foo'], credit: 'Malcolm X feat. Foo' },
+    { acts: ['Daft Punk', 'X'], credit: 'Daft Punk feat. X' },
+    { acts: ['A', 'B'], credit: 'A x B' },
+    { acts: ['Run', 'DMC'], credit: 'Run x DMC' },
+    { acts: ['X Ambassadors', 'Jamie N Commons'], credit: 'X Ambassadors x Jamie N Commons' },
+    { acts: ['A', 'x B'], credit: 'A & x B' },
+    { acts: ['X x X'], credit: 'X x X' },
+    { acts: ['X'], credit: 'X' },
+];
+
 export const SAME_ARTIST_VECTORS: readonly SameArtistVector[] = [
     // The split's vectors (B-313 desktop half, `SameArtistTest`): unchanged.
     {
@@ -114,6 +131,10 @@ export const SAME_ARTIST_VECTORS: readonly SameArtistVector[] = [
     { a: 'Jay-Z', b: 'Jay-Z', note: 'itself', same: true },
     { a: 'Daft Punk feat. Julian Casablancas', b: 'Daft Punk', note: 'feat.', same: true },
     { a: 'Pink Floyd', b: 'Pink', note: 'containment is not agreement', same: false },
+
+    // B-398 (contract C4): a lone "x" is a name, not a separator.
+    { a: 'X Ambassadors', b: 'Ambassadors', note: 'x is a name here', same: false },
+    { a: 'Malcolm X', b: 'Malcolm', note: 'x is a name here', same: false },
 
     // A name in any script matches itself (the ASCII-only rule matched none of these).
     { a: '방탄소년단', b: '방탄소년단', note: 'Hangul, itself', same: true },

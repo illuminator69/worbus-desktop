@@ -24,21 +24,79 @@ import type { ZipEntry } from '/@/main/utils/zip';
 
 export const REDACTED = '[removed]';
 
+// Rule v3 (README of the 2026-12-16 round, contract C1). Every class is ASCII and spelled out: no
+// `\s`, `\w` or `\b`, and the `i` flag only (never `u` or `v`), so case folding stays ASCII for these
+// letters. Whitespace is space, tab, CR, LF, FF, VT; a word character is [A-Za-z0-9_]; "any
+// character" never crosses CR or LF.
+//
+// Linear in the line's length: a name is found by one lookahead (the first sensitive word in the
+// run) and then one greedy run. The run is followed by a character outside its own class (a
+// quote, a colon, an equals sign, a backslash), so backing off could never succeed and the
+// failure costs one pass; the starts of a name are anchored by a quote or by a lookbehind.
+const WS = '[ \\t\\r\\n\\f\\v]';
 const W = '(?:password|secret|token|apikey|key|authorization)';
-const NAME = `[A-Za-z0-9_.\\-]*${W}[A-Za-z0-9_.\\-]*`;
-const QUOTED = '"(?:[^"\\\\]|\\\\.)*"';
+const CLS = '[A-Za-z0-9_.\\-]';
+const NAME = `(?=${CLS}*?${W})${CLS}+`;
+const DQ = '"(?:[^"\\\\\\r\\n]|\\\\[^\\r\\n])*"';
+const SQ = "'(?:[^'\\\\\\r\\n]|\\\\[^\\r\\n])*'";
 
-// Rule a' (contract v2): the same field inside escaped JSON, a document carried as a string so
-// its quotes read `\"`. The value ends at the next `\"`. Applied before rule a.
-const A2 = new RegExp(`\\\\"(${NAME})\\\\"(\\s*:\\s*)\\\\"(?:(?!\\\\").)*\\\\"`, 'gi');
-const A = new RegExp(`"(${NAME})"(\\s*:\\s*)${QUOTED}`, 'gi');
-const B = new RegExp(
-    `(?<![A-Za-z0-9_.\\-"])(${NAME})(\\s*[:=]\\s*)(${QUOTED}|(?:(?:bearer|basic)\\s+)?[^\\s&,;"']+)`,
+// Rule a' : a sensitive field inside escaped JSON, a document carried as a string so its quotes read
+// `\"`. The value ends at the next `\"`.
+const A2 = new RegExp(`\\\\"(${NAME})\\\\"(${WS}*:${WS}*)\\\\"(?:(?!\\\\")[^\\r\\n])*\\\\"`, 'gi');
+// Rule a: a quoted field, the name and the value each in double or single quotes.
+const A = new RegExp(
+    `(["'])(${NAME})\\1(${WS}*:${WS}*)(?:(")${DQ.slice(1)}|(')${SQ.slice(1)})`,
     'gi',
 );
-const C = /\b(bearer)\s+[A-Za-z0-9._~+/=-]+/gi;
-const D = /([?&])([utsp])=([^&\s"'\\#<>]+)/g;
-const E = /(\b[A-Za-z][A-Za-z0-9+.-]*:\/\/)[^/\s:@"]+:[^/\s@"]+@/g;
+// Rule b: an unquoted name, `=` or `:`, then a quoted value (either quote) or one bare run.
+const B = new RegExp(
+    `(?<![A-Za-z0-9_.\\-"])(${NAME})(${WS}*[:=]${WS}*)(?:(")${DQ.slice(1)}|(')${SQ.slice(1)}|(?:(?:bearer|basic)${WS}+)?[^ \\t\\r\\n\\f\\v&,;"']+)`,
+    'gi',
+);
+const C = new RegExp(`(?<![A-Za-z0-9_])(bearer)${WS}+[A-Za-z0-9._~+/=\\-]+`, 'gi');
+const D = /([?&])([utsp])=([^& \t\r\n\f\v"'\\#<>]+)/g;
+
+// Rule e: userinfo in a URL, `scheme://user:password@`. The tail after `://` is found first, then
+// the scheme is walked back over once (see `redactUserinfo`). e1 is the v2 form, a password with no
+// whitespace; e2 a password holding spaces or tabs, 1 to 64 characters, none of / @ " CR LF, when
+// the user does not start with `[` (an IPv6 host) and the password does not start with 1 to 5
+// digits and a non-word character (a port followed by words).
+const E_TAIL = new RegExp(
+    `://(?:[^/ \\t\\r\\n\\f\\v:@"]+:[^/ \\t\\r\\n\\f\\v@"]+@|(?!\\[)[^/ \\t\\r\\n\\f\\v:@"]+:(?!\\d{1,5}[^A-Za-z0-9_])[^/@"\\r\\n]{1,64}?@)`,
+    'g',
+);
+const isSchemeChar = (c: string): boolean => /^[A-Za-z0-9+.-]$/.test(c);
+const isLetter = (c: string): boolean => /^[A-Za-z]$/.test(c);
+const isWordChar = (c: string): boolean => /^[A-Za-z0-9_]$/.test(c);
+
+const redactUserinfo = (s: string): string => {
+    const out: string[] = [];
+    let last = 0;
+    let pos = 0;
+    for (;;) {
+        E_TAIL.lastIndex = pos;
+        const m = E_TAIL.exec(s);
+        if (!m) break;
+        const i = m.index;
+        let j = i;
+        while (j > last && isSchemeChar(s[j - 1])) j -= 1;
+        let letterAtBoundary = false;
+        for (let k = j; k < i; k += 1) {
+            if (isLetter(s[k]) && (k === 0 || !isWordChar(s[k - 1]))) {
+                letterAtBoundary = true;
+                break;
+            }
+        }
+        if (letterAtBoundary) {
+            out.push(`${s.slice(last, i)}://${REDACTED}@`);
+            last = pos = i + m[0].length;
+        } else {
+            pos = i + 1;
+        }
+    }
+    out.push(s.slice(last));
+    return out.join('');
+};
 
 // Settings objects also drop `credential` and `cookie` fields, as the sanitizer this replaced did.
 const SENSITIVE_NAME = /password|secret|token|apikey|key|authorization|credential|cookie/i;
@@ -60,30 +118,27 @@ const isPasswordStoreChoice = (key: string, value: string, depth: number): boole
 
 /** One line, redacted. */
 export const redact = (line: string): string =>
-    line
-        .replace(A2, (_m, name: string, sep: string) => `\\"${name}\\"${sep}\\"${REDACTED}\\"`)
-        .replace(A, (_m, name: string, sep: string) => `"${name}"${sep}"${REDACTED}"`)
-        .replace(B, (_m, name: string, sep: string, value: string) =>
-            value.startsWith('"') ? `${name}${sep}"${REDACTED}"` : `${name}${sep}${REDACTED}`,
-        )
-        .replace(C, (_m, word: string) => `${word} ${REDACTED}`)
-        .replace(D, (_m, lead: string, param: string) => `${lead}${param}=${REDACTED}`)
-        .replace(E, (_m, scheme: string) => `${scheme}${REDACTED}@`);
-
-// Worbus for desktop's log lines print objects with `util.inspect` (logger.ts): `secret: 'abc'`, the name
-// bare or in single quotes and the value in single quotes, which rule b's run does not take.
-const INSPECTED = new RegExp(
-    `(?<![A-Za-z0-9_.\\-"'])('?)(${NAME})\\1(\\s*:\\s*)'(?:[^'\\\\]|\\\\.)*'`,
-    'gi',
-);
-
-/** {@link redact}, plus the `util.inspect` form of a sensitive field (Worbus for desktop's own logs). */
-export const redactLogLine = (line: string): string =>
-    redact(line).replace(
-        INSPECTED,
-        (_m, quote: string, name: string, sep: string) =>
-            `${quote}${name}${quote}${sep}'${REDACTED}'`,
+    redactUserinfo(
+        line
+            .replace(A2, (_m, name: string, sep: string) => `\\"${name}\\"${sep}\\"${REDACTED}\\"`)
+            .replace(A, (_m, q: string, name: string, sep: string, dq?: string, sq?: string) => {
+                const vq = dq ?? sq ?? '';
+                return `${q}${name}${q}${sep}${vq}${REDACTED}${vq}`;
+            })
+            .replace(B, (_m, name: string, sep: string, dq?: string, sq?: string) => {
+                const vq = dq ?? sq ?? '';
+                return `${name}${sep}${vq}${REDACTED}${vq}`;
+            })
+            .replace(C, (_m, word: string) => `${word} ${REDACTED}`)
+            .replace(D, (_m, lead: string, param: string) => `${lead}${param}=${REDACTED}`),
     );
+
+/**
+ * {@link redact}, for Worbus for desktop's own log lines. They print objects with `util.inspect`
+ * (logger.ts): `secret: 'abc'`, the name bare or in single quotes and the value in single quotes.
+ * Rule v3 covers that form itself, so this is the same rule.
+ */
+export const redactLogLine = (line: string): string => redact(line);
 
 /** A whole text, redacted line by line (the line endings kept). */
 export const redactText = (text: string): string =>

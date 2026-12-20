@@ -1,6 +1,6 @@
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { generatePath, Link } from 'react-router';
+import { generatePath, Link, useSearchParams } from 'react-router';
 
 import styles from './lbbot-downloads-route.module.css';
 
@@ -13,6 +13,7 @@ import { describeFill } from '/@/renderer/features/lbbot/fill-vocabulary';
 import { useFillActions } from '/@/renderer/features/lbbot/hooks/use-fill-actions';
 import {
     caaCoverUrl,
+    useLbBotActivity,
     useLbBotAttention,
     useLbBotDownloadsShown,
     useLbBotWishlist,
@@ -21,10 +22,14 @@ import { useNeedYou } from '/@/renderer/features/lbbot/hooks/use-need-you';
 import { libraryToFixCount } from '/@/renderer/features/lbbot/lb-page-link';
 import { LedgerRow, useFillLedger } from '/@/renderer/features/lbbot/stores/active-fills.store';
 import {
+    DownloadsSection,
     FILTER_LABEL,
     FILTER_ORDER,
     LEDGER_MATCHES,
     LedgerFilter,
+    readSection,
+    withServerState,
+    writeSection,
 } from '/@/renderer/features/lbbot/utils/activity-filters';
 import {
     drawnRow,
@@ -186,9 +191,6 @@ const ServerRow = ({ now, req }: { now: number; req: NeedYouServerEntry }) => {
     );
 };
 
-/** The page's sections: the ledger's filters, then the wishlist. */
-type DownloadsSection = 'wishlist' | LedgerFilter;
-
 /**
  * The ledger's filters (`activity-filters.ts`). Deliberately component state rather than a
  * persisted setting: "show me the failures" is a thing you want for the next thirty seconds, and a
@@ -202,8 +204,17 @@ export const LbBotDownloadsPage = ({
 }: {
     initialSection?: DownloadsSection;
 }) => {
-    const rows = useFillLedger();
-    const [section, setSection] = useState<DownloadsSection>(initialSection);
+    const ledger = useFillLedger();
+    // B-439: lb-bot's list says what lb-bot knows of a request this device also holds.
+    const activity = useLbBotActivity().data ?? null;
+    const rows = useMemo(() => withServerState(ledger, activity), [activity, ledger]);
+    // B-465: the chip is in the URL, so a remount at the narrow breakpoint keeps it.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const section = readSection(searchParams, initialSection);
+    const setSection = (next: DownloadsSection) =>
+        setSearchParams((current) => writeSection(current, next, initialSection), {
+            replace: true,
+        });
     const wishlist = useLbBotWishlist();
     const wishlistCount = wishlist.data?.entries.length;
     const filter: LedgerFilter = section === 'wishlist' ? 'all' : section;

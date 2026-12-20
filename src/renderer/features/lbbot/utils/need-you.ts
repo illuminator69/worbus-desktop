@@ -148,7 +148,7 @@ const nameId = (artist: string, album: string): string =>
     artist.trim() && album.trim() ? `n:${norm(artist)}\u0000${norm(album)}` : '';
 
 /** The identities a row is joined by; empty ids never join anything. */
-const ids = (row: { groupId: string; releaseMbid: string; rgid: string }): string[] => [
+export const ids = (row: { groupId: string; releaseMbid: string; rgid: string }): string[] => [
     ...(row.releaseMbid ? [`r:${row.releaseMbid}`] : []),
     ...(row.groupId ? [`g:${row.groupId}`] : []),
     ...(row.rgid ? [`rg:${row.rgid}`] : []),

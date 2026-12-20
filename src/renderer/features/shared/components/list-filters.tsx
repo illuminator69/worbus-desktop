@@ -87,6 +87,7 @@ export const ListFiltersModal = ({ isActive, itemType }: ListFiltersProps) => {
                         <Group>
                             {canPin && (
                                 <ActionIcon
+                                    aria-label={isSidebarOpen ? t('action.unpin') : t('action.pin')}
                                     icon={isSidebarOpen ? 'unpin' : 'pin'}
                                     onClick={handlePin}
                                     variant="subtle"
@@ -167,6 +168,7 @@ export const ListFiltersTitle = ({ itemType }: ListFiltersTitleProps) => {
                 </Button>
                 {canUnpin && (
                     <ActionIcon
+                        aria-label={t('action.unpin')}
                         icon="unpin"
                         onClick={handleUnpin}
                         size="compact-sm"

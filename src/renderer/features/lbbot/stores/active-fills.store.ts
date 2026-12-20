@@ -66,7 +66,8 @@ export interface ActiveFill {
     excludedPeers?: string[];
     failedFiles?: number;
     /** What kind of failure this was, from lb-bot rather than inferred from the
-     *  wording of `reason`. Empty on anything that has not failed. */
+     *  wording of `reason`. Empty on anything that has not failed (a row re-queued without a new fill
+     *  could still carry the old one: a live row with a kind shows no `reason`). */
     failureKind?: LbBotFailureKind;
     finishedAt?: number;
     /** An id learned from a status poll, whose MEANING depends on state — never

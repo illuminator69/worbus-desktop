@@ -14,3 +14,8 @@ export const focusSearchField = (): void => {
     input?.focus();
     input?.select();
 };
+
+/** B-588: whether the quick panel is still open after the route went `from` -> `to`. A change of
+ *  route closes it, whatever holds focus (a click outside already did; a script or a link did not). */
+export const openAfterRoute = (open: boolean, from: string, to: string): boolean =>
+    open && from === to;

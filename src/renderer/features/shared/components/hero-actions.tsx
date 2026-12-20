@@ -1,3 +1,4 @@
+import clsx from 'clsx';
 import {
     type MouseEvent,
     type ReactNode,
@@ -23,6 +24,7 @@ import { useIsMutatingCreateFavorite } from '/@/renderer/features/shared/mutatio
 import { useIsMutatingDeleteFavorite } from '/@/renderer/features/shared/mutations/delete-favorite-mutation';
 import { useIsMutatingRating } from '/@/renderer/features/shared/mutations/set-rating-mutation';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
+import chipStyles from '/@/shared/components/chip/chip.module.css';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { AppIconSelection, Icon } from '/@/shared/components/icon/icon';
 import { Rating } from '/@/shared/components/rating/rating';
@@ -37,6 +39,11 @@ export interface HeroAction {
     icon: AppIconSelection;
     key: string;
     label: string;
+    /**
+     * A reserved place on its way out (B-504): the width, padding and gap collapse over the fold's
+     * time so the buttons after it slide left instead of jumping.
+     */
+    leaving?: boolean;
     /**
      * A menu the button opens instead of `onClick` (Follow an artist: "Following" opens the types,
      * the switch and Unfollow). Set (null while there is no menu to open, when the click is
@@ -92,7 +99,7 @@ const MenuAction = ({
                 <button
                     aria-hidden={action.reserved || undefined}
                     aria-label={folded ? action.label : undefined}
-                    className={styles.button}
+                    className={clsx(chipStyles.chip, styles.button)}
                     data-variant={action.variant}
                     disabled={action.busy || action.reserved}
                     onClick={action.menu ? undefined : action.onClick}
@@ -206,7 +213,8 @@ export const HeroActions = ({
         <div className={styles.row} data-mode={mode} ref={rowRef}>
             <button
                 aria-label={t('player.play')}
-                className={styles.play}
+                className={clsx(chipStyles.chip, styles.play)}
+                data-variant="filled"
                 onClick={onPlay}
                 type="button"
             >
@@ -240,7 +248,7 @@ export const HeroActions = ({
                         {action.to ? (
                             <Link
                                 aria-label={folded ? action.label : undefined}
-                                className={styles.button}
+                                className={clsx(chipStyles.chip, styles.button)}
                                 data-variant={action.variant}
                                 onClick={action.onClick}
                                 to={action.to}
@@ -252,7 +260,8 @@ export const HeroActions = ({
                                 aria-busy={action.busy || undefined}
                                 aria-hidden={action.reserved || undefined}
                                 aria-label={folded ? action.label : undefined}
-                                className={styles.button}
+                                className={clsx(chipStyles.chip, styles.button)}
+                                data-leaving={action.leaving ? 'true' : undefined}
                                 data-reserved={action.reserved ? 'true' : undefined}
                                 data-variant={action.variant}
                                 disabled={action.busy || action.reserved}

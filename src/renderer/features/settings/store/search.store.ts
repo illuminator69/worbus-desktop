@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
-/** Where to scroll once the tab a search result opened has mounted. */
-export type PendingScroll = { section: string; tab: string };
+/** Where to scroll once the tab a search result opened has mounted: the row it found, or the section. */
+export type PendingScroll = { row?: string; section: string; tab: string };
 
 type SearchState = {
     pendingScroll: null | PendingScroll;

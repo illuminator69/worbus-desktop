@@ -2,6 +2,7 @@ import type { MouseEvent } from 'react';
 
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { generatePath, Link } from 'react-router';
 
 import styles from './feature-carousel.module.css';
@@ -177,6 +178,7 @@ const CarouselItem = ({ album }: CarouselItemProps) => {
 };
 
 export const SingleFeatureCarousel = ({ data, onNearEnd }: SingleFeatureCarouselProps) => {
+    const { t } = useTranslation();
     const [currentIndex, setCurrentIndex] = useState(0);
     const directionRef = useRef<{ isNext: boolean }>({ isNext: true });
     const { ref: containerRef } = useContainerQuery({
@@ -321,6 +323,7 @@ export const SingleFeatureCarousel = ({ data, onNearEnd }: SingleFeatureCarousel
             {data.length > 1 && (
                 <>
                     <ActionIcon
+                        aria-label={t('action.scrollLeft')}
                         className={styles.navArrowLeft}
                         icon="arrowLeftS"
                         iconProps={{ size: 'xl' }}
@@ -336,6 +339,7 @@ export const SingleFeatureCarousel = ({ data, onNearEnd }: SingleFeatureCarousel
                         variant="subtle"
                     />
                     <ActionIcon
+                        aria-label={t('action.scrollRight')}
                         className={styles.navArrowRight}
                         icon="arrowRightS"
                         iconProps={{ size: 'xl' }}

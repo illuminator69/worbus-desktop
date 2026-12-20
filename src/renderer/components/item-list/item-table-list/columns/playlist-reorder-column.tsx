@@ -346,6 +346,7 @@ const PlaylistReorderColumnBase = (props: ItemTableListInnerColumn) => {
                     variant="default"
                 />
                 <ActionIcon
+                    aria-label={t('action.dragToReorder')}
                     icon="dragVertical"
                     iconProps={{ size: 'md' }}
                     ref={dragRef}

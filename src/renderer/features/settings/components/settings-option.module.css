@@ -7,3 +7,19 @@
     margin-left: var(--theme-spacing-md);
     border-left: 2px solid var(--theme-colors-surface);
 }
+
+/* B-319: the row a search result opened the tab at, marked for a moment. */
+.row[data-settings-found],
+.row-indented[data-settings-found] {
+    animation: settings-found 1600ms var(--arrive-ease, ease-out);
+}
+
+@keyframes settings-found {
+    from {
+        background: color-mix(in oklab, var(--theme-colors-primary) 22%, transparent);
+    }
+
+    to {
+        background: transparent;
+    }
+}

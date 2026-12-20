@@ -513,6 +513,7 @@ export const Lyrics = ({ fadeOutNoLyricsMessage = true, settingsKey = 'default' 
         <ComponentErrorBoundary>
             <div className={styles.lyricsContainer} data-touch-scope="lyrics">
                 <ActionIcon
+                    aria-label={t('common.configure')}
                     className={styles.settingsIcon}
                     icon="settings2"
                     iconProps={{ size: 'lg' }}

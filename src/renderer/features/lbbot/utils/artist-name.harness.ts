@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { normalizeArtistName, sameArtist } from './album-match.ts';
-import { KEY_VECTORS, SAME_ARTIST_VECTORS } from './artist-name-vectors.ts';
+import { normalizeArtistName, sameArtist, splitCredit } from './album-match.ts';
+import { CREDIT_SPLIT_VECTORS, KEY_VECTORS, SAME_ARTIST_VECTORS } from './artist-name-vectors.ts';
 
 /**
  * B-313, owner's ruling 2026-11-12: one artist-name rule on both clients, a letter in any script
@@ -24,6 +24,13 @@ test('every pair answers its shared verdict, either way round', () => {
     const wrong = SAME_ARTIST_VECTORS.filter(
         (v) => sameArtist(v.a, v.b) !== v.same || sameArtist(v.b, v.a) !== v.same,
     ).map((v) => `${show(v.a)} | ${show(v.b)}: want ${v.same} (${v.note})`);
+    assert.deepEqual(wrong, []);
+});
+
+test('B-398: every credit splits into its acts (a lone x is a name)', () => {
+    const wrong = CREDIT_SPLIT_VECTORS.filter(
+        (v) => JSON.stringify(splitCredit(v.credit)) !== JSON.stringify(v.acts),
+    ).map((v) => `${show(v.credit)} -> ${show(splitCredit(v.credit))}, want ${show(v.acts)}`);
     assert.deepEqual(wrong, []);
 });
 

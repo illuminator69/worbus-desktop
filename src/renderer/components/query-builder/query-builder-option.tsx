@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { Filters } from '/@/renderer/components/query-builder';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
@@ -253,6 +254,7 @@ export const QueryBuilderOption = ({
     operators,
     selectData,
 }: QueryOptionProps) => {
+    const { t } = useTranslation();
     const { field, operator, uniqueId, value } = data;
 
     const handleDeleteRule = () => {
@@ -365,6 +367,7 @@ export const QueryBuilderOption = ({
                 />
             )}
             <ActionIcon
+                aria-label={t('action.removeRule')}
                 disabled={noRemove}
                 icon="remove"
                 onClick={handleDeleteRule}

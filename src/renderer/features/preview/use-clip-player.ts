@@ -301,6 +301,11 @@ const useClipController = (
             return;
         }
 
+        // B-524: found, and its bytes are here: only now does the main player pause (a row with no
+        // clip, or a check that failed, never touched it).
+        dispatch({ mainPlaying: mainPlayingHere(), token, type: 'willPlay' });
+        if (!current()) return;
+
         const url = URL.createObjectURL(
             new Blob([audio.bytes as BlobPart], { type: audio.mime || 'audio/mpeg' }),
         );

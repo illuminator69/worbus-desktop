@@ -8,16 +8,18 @@ import {
     GET_ARTIST_MAX,
     getArtistSelection,
     getArtistSlot,
+    slotLeaving,
     toggleChoice,
 } from '/@/renderer/features/discography/artist-selection';
 import { type DiscographyItem } from '/@/renderer/features/discography/discography-model';
-import { focusBack, getArtistRuns } from '/@/renderer/features/lbbot/get-artist-runs';
+import { focusBack, getArtistRuns, waitForKey } from '/@/renderer/features/lbbot/get-artist-runs';
 import {
     useHubSupports,
     useLbBotAvailable,
     useLbBotWishlist,
     useWishlistActions,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { GROW_MS } from '/@/renderer/features/motion/grow';
 import { Button } from '/@/shared/components/button/button';
 import { Checkbox } from '/@/shared/components/checkbox/checkbox';
 import { Group } from '/@/shared/components/group/group';
@@ -54,6 +56,9 @@ const GetArtistModal = ({ artistName, items, modalId }: GetArtistModalProps) => 
         getArtistRuns.subscribe,
         () => getArtistRuns.busy() && run === null,
     );
+    const waitingFor = useSyncExternalStore(getArtistRuns.subscribe, () =>
+        run === null ? getArtistRuns.busyLabel() : null,
+    );
     const running = run !== null && run.result === null;
     const ended = run !== null && run.result !== null;
     const firstOther = items.findIndex((item) => item.kind !== 'album');
@@ -66,7 +71,7 @@ const GetArtistModal = ({ artistName, items, modalId }: GetArtistModalProps) => 
 
     const add = async () => {
         const chosen = items.filter((item) => checked.has(item.key));
-        if (!getArtistRuns.start(modalId, chosen.length)) return;
+        if (!getArtistRuns.start(modalId, chosen.length, artistName)) return;
         const { added, failed, listed } = await addMany(
             chosen.map((item) => ({ artist: artistName, rgid: item.rgid, title: item.title })),
             (done, total) => getArtistRuns.progress(modalId, done, total),
@@ -83,6 +88,11 @@ const GetArtistModal = ({ artistName, items, modalId }: GetArtistModalProps) => 
                         {t('naviConnect.getArtist.adding', { done: run.done, total: run.total })}
                     </Text>
                 </>
+            )}
+            {elsewhere && (
+                <Text data-get-artist-wait="" isMuted size="sm">
+                    {t(waitForKey(waitingFor), { artist: iso(waitingFor || '') })}
+                </Text>
             )}
             {/* Always mounted, so a screen reader hears the sentence when it is written. */}
             <div aria-live="polite" role="status">
@@ -170,11 +180,17 @@ const GetArtistModal = ({ artistName, items, modalId }: GetArtistModalProps) => 
  * `reserved` (its place kept, unseen) until the wishlist and the discography offer something, and
  * `shown` then (Ruling 11: a late answer moves nothing).
  */
-export const useGetArtist = (artistName: string, items: DiscographyItem[]) => {
+export const useGetArtist = (
+    artistName: string,
+    items: DiscographyItem[],
+    // B-504: the discography is still being read (so a late answer fills the kept place).
+    discographyLoading = true,
+) => {
     const { t } = useTranslation();
     const available = useLbBotAvailable();
     const supported = useHubSupports('GET /lb/wishlist');
-    const wishlist = useLbBotWishlist().data;
+    const wishlistQuery = useLbBotWishlist();
+    const wishlist = wishlistQuery.data;
     const offered = useMemo(() => {
         if (!wishlist) return [];
         return getArtistSelection(
@@ -183,7 +199,31 @@ export const useGetArtist = (artistName: string, items: DiscographyItem[]) => {
             new Set(wishlist.entries.map((e) => e.rgid)),
         ).items;
     }, [items, wishlist]);
-    const slot = getArtistSlot({ available, offered: offered.length, supported });
+    const slot = getArtistSlot({
+        available,
+        loading: discographyLoading || wishlistQuery.isLoading,
+        offered: offered.length,
+        supported,
+    });
+    // B-504: reserved -> absent collapses over the fold's time (the follow button slides left).
+    const [prevSlot, setPrevSlot] = useState(slot);
+    const [leaving, setLeaving] = useState(false);
+    if (slot !== prevSlot) {
+        setPrevSlot(slot);
+        setLeaving(
+            slotLeaving(
+                leaving,
+                prevSlot,
+                slot,
+                window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+            ),
+        );
+    }
+    useEffect(() => {
+        if (!leaving) return undefined;
+        const id = window.setTimeout(() => setLeaving(false), GROW_MS + 60);
+        return () => window.clearTimeout(id);
+    }, [leaving]);
     const open = () => {
         const modalId = `get-artist-${artistName}`;
         // B-502: the control that opened the dialog gets focus back when it closes.
@@ -205,18 +245,20 @@ export const useGetArtist = (artistName: string, items: DiscographyItem[]) => {
             },
         });
     };
-    return { open, slot };
+    return { leaving: leaving && slot === 'absent', open, slot };
 };
 
 export const GetArtistButton = ({
     artistName,
     items,
+    loading,
 }: {
     artistName: string;
     items: DiscographyItem[];
+    loading?: boolean;
 }) => {
     const { t } = useTranslation();
-    const { open, slot } = useGetArtist(artistName, items);
+    const { open, slot } = useGetArtist(artistName, items, loading);
     if (slot === 'absent') return null;
     const reserved = slot === 'reserved';
     return (
