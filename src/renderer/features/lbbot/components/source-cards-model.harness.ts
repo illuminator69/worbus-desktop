@@ -8,9 +8,11 @@ import {
     initialSelection,
     isSafeSource,
     listingNeedsAsking,
+    oneTapReview,
     refusalSaysListIsStale,
     refusalUnder,
     shownSelection,
+    sourceAction,
     sourceKey,
     sourceRank,
 } from './source-cards-model.ts';
@@ -172,4 +174,66 @@ test('a folder refused as stale is asked again once a newer list holds it', () =
     assert.equal(listingNeedsAsking(refused, 200), true, 'a newer list: ask again');
     const listed = { listAt: 100, result: { ok: true } };
     assert.equal(listingNeedsAsking(listed, 200), false, 'a listing is the folder, kept');
+});
+
+// ---- B-650 / S-161: a folder named as other versions (contract C-7, C-8; review F9) ------------
+
+const flagged = (over: Record<string, unknown> = {}) =>
+    source({
+        coverageFull: false,
+        flags: ["files named as other versions of the album's tracks"],
+        otherVersions: true,
+        recommended: false,
+        ...over,
+    });
+
+test('a flagged row is never chosen for the user, even if it were marked recommended', () => {
+    assert.equal(isSafeSource(flagged({ coverageFull: true, recommended: true })), false);
+    assert.equal(
+        initialSelection([flagged({ coverageFull: true, id: 0, recommended: true })]),
+        null,
+    );
+    assert.equal(initialSelection([flagged({ id: 0 }), source({ id: 1 })]), 1);
+});
+
+test('one tap: a flagged first row is never taken, known by otherVersions', () => {
+    assert.equal(oneTapReview(flagged(), ''), 'otherVersions');
+    // even if lb-bot had left coverageFull true on it
+    assert.equal(
+        oneTapReview(flagged({ coverageFull: true, recommended: true }), ''),
+        'otherVersions',
+    );
+    // never by its label: the label alone, without otherVersions, is an ordinary flag
+    assert.equal(
+        oneTapReview(
+            source({ flags: ["files named as other versions of the album's tracks"] }),
+            '',
+        ),
+        null,
+    );
+});
+
+test('one tap: a first row lb-bot did not ask (coverageFull false on a full count) is not taken', () => {
+    const notAsked = source({ coverageFull: false, otherVersions: false, recommended: false });
+    assert.equal(oneTapReview(notAsked, ''), 'incomplete');
+});
+
+test('one tap: the clean complete first row is taken; the other reasons are as before', () => {
+    assert.equal(oneTapReview(source({ format: 'FLAC', otherVersions: false }), 'flac-any'), null);
+    assert.equal(oneTapReview(source({ albumMatchOk: false }), ''), 'uncertainMatch');
+    assert.equal(oneTapReview(source({ artistVerified: false }), ''), 'unverifiedArtist');
+    assert.equal(oneTapReview(source({ format: 'MP3' }), 'flac-any'), 'wrongFormat');
+    assert.equal(
+        oneTapReview(
+            source({ coverageDetail: { haveTracks: 0, totalTracks: 0, unmatched: [] } }),
+            '',
+        ),
+        'incomplete',
+    );
+});
+
+test("C-8: a flagged row's action is Download it anyway…, every other row's the ordinary one", () => {
+    assert.equal(sourceAction(flagged()), 'downloadAnyway');
+    assert.equal(sourceAction(source({ otherVersions: false })), 'download');
+    assert.equal(sourceAction(source()), 'download');
 });

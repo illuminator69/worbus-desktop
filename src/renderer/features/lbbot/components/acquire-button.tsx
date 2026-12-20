@@ -31,6 +31,8 @@ import { isLbRefusal } from '/@/shared/utils/lbbot-failure';
 const REVIEW_MESSAGE: Record<Extract<AcquireOutcome, { kind: 'review' }>['reason'], string> = {
     incomplete: "The best source is missing tracks — here's the full list.",
     noSources: 'Nobody is sharing this one right now.',
+    otherVersions:
+        "The best source's files are named as other versions of the album's tracks - have a look.",
     unavailable: 'lb-bot would not answer.',
     uncertainMatch: "lb-bot isn't sure the best source is the right record — have a look.",
     unverifiedArtist: "lb-bot couldn't verify the artist on the best source — have a look.",

@@ -21,7 +21,6 @@ import type {
     LbBotDownloadResult,
     LbBotEdition,
     LbBotFills,
-    LbBotFillState,
     LbBotFillStatus,
     LbBotFollows,
     LbBotFollowWrite,
@@ -67,8 +66,6 @@ import type {
     LbBotSimilarAlbums,
     LbBotSimilarArtist,
     LbBotSimilarArtists,
-    LbBotSourceCoverage,
-    LbBotSourceFile,
     LbBotSourceFiles,
     LbBotStatus,
     LbBotToCheck,
@@ -90,6 +87,8 @@ import { BrowserWindow, ipcMain, Notification } from 'electron';
 import { getHubConfig, hubAuth } from '../hub';
 import { albumSourcesParams } from './album-sources-params';
 import { clipFindParams } from './clip-find-params';
+import { downloadAnswer } from './download-answer';
+import { toFillStatus, UNKNOWN_STATUS } from './fill-status';
 import { followsBody, followsSetBody } from './follows-body';
 import { toFreshFeed } from './fresh-releases-body';
 import { indexArtistBody } from './index-artist-body';
@@ -98,6 +97,7 @@ import {
     toListenBrainzChart,
     toPlaylistsMissing,
 } from './listenbrainz-reads-body';
+import { toCoverage, toSource, toSourceFile } from './source-row';
 import { wishlistNewlyAdded } from './wishlist-add-answer';
 import { wishlistBody, wishlistWrite } from './wishlist-body';
 
@@ -113,6 +113,7 @@ import {
     albumDownloadBody,
     mergePreviewParams,
     mergeStartBody,
+    overruleShape,
     toAlbumRows,
     toAlbumState,
     toCovers,
@@ -130,7 +131,6 @@ import {
     type LbBotAttentionFolder,
 } from '/@/shared/utils/lbbot-attention';
 import { describeFailure, isOlderScanRefusal, refusalCode } from '/@/shared/utils/lbbot-failure';
-import { toFailureKind } from '/@/shared/utils/lbbot-failure-kind';
 import { LB_ANSWERED } from '/@/shared/utils/lbbot-mode';
 import { hasMetaFields, normalizeLbBotWebUrl } from '/@/shared/utils/lbbot-wire';
 import { singleFlight } from '/@/shared/utils/single-flight';
@@ -1944,107 +1944,6 @@ ipcMain.handle(
     },
 );
 
-// `toFailureKind` (shared/utils/lbbot-failure-kind.ts): every failure kind lb-bot actually emits;
-// anything else is normalized away rather than passed through.
-const UNKNOWN_STATUS: LbBotFillStatus = {
-    activeFiles: 0,
-    album: '',
-    allowMp3: false,
-    artist: '',
-    attempts: 0,
-    bytesDone: 0,
-    bytesTotal: 0,
-    cancellable: false,
-    done: 0,
-    failed: 0,
-    failureKind: '',
-    groupId: '',
-    mp3WouldHelp: false,
-    percent: 0,
-    quality: '',
-    reason: '',
-    releaseMbid: '',
-    retryable: false,
-    retryAt: 0,
-    rgid: '',
-    serverTime: 0,
-    source: '',
-    speedBps: 0,
-    state: 'unknown',
-    total: 0,
-    updatedAt: 0,
-    verifyGaveUp: false,
-};
-
-const FILL_STATES = new Set<LbBotFillState>([
-    'cancelled',
-    'downloading',
-    'failed',
-    'needs_match',
-    'placed',
-    'placing',
-    'queued',
-    'searching',
-    'unknown',
-    'verified',
-]);
-
-/** Normalize one status body — also the `fill` frame's album shape, which the
- *  renderer runs through the same rules (see `fillFrameToStatus`). */
-export const toFillStatus = (data: Json | null): LbBotFillStatus => {
-    if (!data) return UNKNOWN_STATUS;
-    // An lb-bot from before `cancelled` was a state of its own wrote a cancel
-    // as `failed` + `failureKind: 'cancelled'`; read both for one cycle.
-    const rawState = str(data.state) || 'unknown';
-    const legacyCancel = rawState === 'failed' && str(data.failureKind) === 'cancelled';
-    const state = legacyCancel
-        ? 'cancelled'
-        : ((FILL_STATES.has(rawState as LbBotFillState) ? rawState : 'unknown') as LbBotFillState);
-    // The Cancel rule: from the server when it states one, else the states it
-    // would state for an older lb-bot.
-    const cancellable =
-        typeof data.cancellable === 'boolean'
-            ? data.cancellable
-            : state === 'searching' || state === 'queued' || state === 'downloading';
-    return {
-        activeFiles: num(data.activeFiles),
-        album: str(data.album),
-        // B-084: a key lb-bot did not send stays absent - not false, not 0.
-        ...(typeof data.allFiles === 'boolean' ? { allFiles: data.allFiles } : {}),
-        allowMp3: data.allowMp3 === true,
-        artist: str(data.artist),
-        attempts: num(data.attempts),
-        bytesDone: num(data.bytesDone),
-        bytesTotal: num(data.bytesTotal),
-        cancellable,
-        done: num(data.done),
-        failed: num(data.failed),
-        failureKind: legacyCancel ? '' : toFailureKind(data.failureKind),
-        groupId: str(data.groupId),
-        ...(typeof data.leftOut === 'number' && Number.isFinite(data.leftOut)
-            ? { leftOut: data.leftOut }
-            : {}),
-        mp3WouldHelp: data.mp3WouldHelp === true,
-        percent: num(data.percent),
-        quality: str(data.quality),
-        reason: str(data.reason),
-        releaseMbid: str(data.releaseMbid),
-        // An lb-bot that predates the field sends nothing, which reads as false —
-        // and the renderer treats "no failureKind" as unknown-so-offer-Retry, so
-        // an older service does not lose the button.
-        retryable: legacyCancel ? false : data.retryable === true,
-        retryAt: num(data.retryAt),
-        rgid: str(data.rgid),
-        serverTime: num(data.serverTime),
-        source: str(data.source),
-        speedBps: num(data.speedBps),
-        state,
-        total: num(data.total),
-        updatedAt: num(data.updatedAt),
-        verifyGaveUp: data.verifyGaveUp === true,
-    };
-};
-
 // Idempotent per release-group on lb-bot's side: tapping Download twice (or from
 // two devices) returns the fill already in flight instead of starting a second
 // search, a second set of transfers and a second placement pass over one folder.
@@ -2061,6 +1960,9 @@ ipcMain.handle(
             artist?: string;
             /** Peers that already failed or crawled for this album — "try another source". */
             excludeUsers?: string[];
+            /** B-650: download the picked folder anyway (with `sourceUsername` and `sourceFolder`),
+             *  or the folder lb-bot refused for this release (with neither). */
+            overruleNames?: boolean;
             quality?: string;
             releaseMbid?: string;
             rgid: string;
@@ -2077,25 +1979,20 @@ ipcMain.handle(
         // the global Source preference", and sending the key at all would make
         // this download look like an override in its own status view. Same for
         // the chosen source — absent means "let lb-bot rank".
+        // B-650 (contract C-1): a folder is never forced by a peer's name alone.
+        if (overruleShape(args) === 'bad') {
+            return {
+                error: 'Download it anyway needs the picked folder.',
+                existing: false,
+                ok: false,
+                releaseMbid: '',
+                status: 0,
+            };
+        }
         const result = await request('POST', '/lb/album/download', {
             body: albumDownloadBody(args),
         });
-        const data = result.data;
-        const resolved = (data?.resolved ?? {}) as Json;
-        const ok = result.ok && data?.ok === true;
-        const code = ok ? '' : result.code || str(data?.code);
-        return {
-            // B-084: the echo of `allFiles`; absent stays undefined (an older hub or lb-bot).
-            ...(typeof data?.allFiles === 'boolean' ? { allFiles: data.allFiles } : {}),
-            ...(code ? { code } : {}),
-            // A 200 carrying `ok: false` is lb-bot refusing for its own reason —
-            // which it states in `error`, and which is the sentence worth showing.
-            error: ok ? '' : result.error || str(data?.error) || 'lb-bot refused the download.',
-            existing: data?.existing === true,
-            ok,
-            releaseMbid: str(resolved.release_mbid),
-            status: result.status,
-        };
+        return downloadAnswer(result);
     },
 );
 
@@ -2220,82 +2117,6 @@ ipcMain.handle(
 // ranked Soulseek folders, each paired against a canonical tracklist. The only
 // difference is where the files come from — `/lb/album/sources` carries them
 // inline, `/lb/gap` has them stripped by the hub and needs `gapSourceFiles`.
-
-const strList = (value: unknown): string[] =>
-    Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
-
-const toCoverage = (value: unknown): LbBotSourceCoverage => {
-    const r = (value ?? {}) as Json;
-    return {
-        haveTracks: num(r.haveTracks),
-        totalTracks: num(r.totalTracks),
-        unmatched: strList(r.unmatched),
-    };
-};
-
-const toSourceFile = (row: unknown): LbBotSourceFile[] => {
-    if (!row || typeof row !== 'object') return [];
-    const r = row as Json;
-    const match = r.matchedTo;
-    return [
-        {
-            accepted: r.accepted !== false,
-            bitrate: num(r.bitrate),
-            durationSec: num(r.durationSec),
-            ext: str(r.ext),
-            filename: str(r.filename),
-            // Null is meaningful, not missing: a file matching no tracklist slot
-            // is the tell that a folder is the wrong album however plausible its
-            // name reads. Never collapse it to an empty object.
-            matchedTo:
-                match && typeof match === 'object'
-                    ? {
-                          basis: str((match as Json).basis),
-                          position: str((match as Json).position),
-                          title: str((match as Json).title),
-                      }
-                    : null,
-            sizeMb: num(r.sizeMb),
-        },
-    ];
-};
-
-const toSource = (row: unknown): LbBotGapSource[] => {
-    if (!row || typeof row !== 'object') return [];
-    const r = row as Json;
-    return [
-        {
-            albumMatch: num(r.albumMatch),
-            albumMatchOk: r.albumMatchOk === true,
-            // B-019: a missing field is lb-bot's own `True` default — verified.
-            artistVerified: r.artistVerified !== false,
-            bitrate: str(r.bitrate),
-            coverage: str(r.coverage),
-            coverageDetail: toCoverage(r.coverageDetail),
-            coverageFull: r.coverageFull === true,
-            // B-084: absent stays absent (unknown), never 0 - and a gap-fill row has none.
-            ...(typeof r.extraFiles === 'number' && Number.isFinite(r.extraFiles)
-                ? { extraFiles: r.extraFiles }
-                : {}),
-            fileCount: num(r.fileCount),
-            files: Array.isArray(r.files) ? r.files.flatMap(toSourceFile) : [],
-            filesTruncated: r.filesTruncated === true,
-            flags: strList(r.flags),
-            folder: str(r.folder),
-            format: str(r.format),
-            freeSlot: r.freeSlot === true,
-            id: num(r.id),
-            peer: str(r.peer),
-            queueLength: num(r.queueLength),
-            rank: num(r.rank),
-            recommendation: str(r.recommendation),
-            recommended: r.recommended === true,
-            score: num(r.score),
-            size: str(r.size),
-            speedMbps: num(r.speedMbps),
-        },
-    ];
-};
 
 // The route no client ever called, and the one that makes a download reviewable.
 // Coverage here is computed against the canonical MusicBrainz tracklist rather

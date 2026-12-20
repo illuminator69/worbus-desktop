@@ -10,6 +10,7 @@ import type { DismissedRequest } from './need-you.ts';
 import { activityRequests, screenRead } from '../../../../shared/utils/lbbot-activity.ts';
 import { attentionAlbums } from '../../../../shared/utils/lbbot-attention.ts';
 import { singleFlight } from '../../../../shared/utils/single-flight.ts';
+import { describeFill } from '../fill-vocabulary.ts';
 import {
     dismissalsStillListed,
     drawnRow,
@@ -51,6 +52,7 @@ const ledgerRow = (patch: Partial<LedgerRow>): LedgerRow =>
         done: 0,
         failed: 0,
         failureKind: '',
+        forceable: false,
         groupId: '',
         isGap: false,
         key: 'rg-1',
@@ -62,8 +64,10 @@ const ledgerRow = (patch: Partial<LedgerRow>): LedgerRow =>
         mp3WouldHelp: false,
         otherSourceExcludes: [],
         outcome: 'failed',
+        overruleNames: false,
         percent: 0,
         reason: '',
+        refusal: '',
         releaseMbid: 'rel-1',
         retryable: true,
         retryAt: 0,
@@ -87,6 +91,7 @@ const activity = (patch: Partial<LbBotActivityRequest>): LbBotActivityRequest =>
     gapFill: false,
     groupId: '',
     reason: '',
+    refusal: '',
     releaseMbid: 'rel-1',
     retryable: false,
     rgid: 'rg-1',
@@ -549,4 +554,65 @@ test('the badge and the chip read the one set', () => {
     assert.match(route, /const needYou = useNeedYou\(\)/);
     const store = read('src/renderer/features/lbbot/stores/active-fills.store.ts');
     assert.match(store, /dismissed: \[\.\.\.state\.dismissed/, 'Dismiss remembers the request');
+});
+
+// ---- B-650 / S-161 (review F12): a refusal on names drawn from /lb/activity --------------------
+
+const REFUSED = {
+    failureKind: 'no_source',
+    reason: 'The folder you picked holds other versions of the tracks.',
+    refusal: 'other_versions',
+};
+
+test('activityRequests: refusal rides through main; absent is ""', () => {
+    const rows = activityRequests({
+        requests: [activity(REFUSED), { ...activity({}), refusal: 3 }],
+    });
+    assert.equal(rows?.[0].refusal, 'other_versions');
+    assert.equal(rows?.[1].refusal, '');
+    const older: Record<string, unknown> = { ...activity({}) };
+    delete older.refusal;
+    assert.equal(activityRequests({ requests: [older] })?.[0].refusal, '');
+});
+
+test("F12: a request only lb-bot knows gets the refusal's headline, and no button of ours", () => {
+    const listed = items({ activity: [activity(REFUSED)], ledger: [] });
+    assert.equal(listed.length, 1);
+    const row = serverLedgerRow(listed[0].server!);
+    assert.equal(row.refusal, 'other_versions');
+    assert.equal(row.forceable, false);
+    const view = describeFill(row);
+    assert.equal(view.headline, "This source's files are named as other versions");
+    assert.deepEqual(view.sublines, [REFUSED.reason]);
+    assert.equal(view.buttons.includes('wishlist'), false);
+    assert.equal(view.buttons.includes('downloadAnyway'), false);
+});
+
+test("F12: our row under lb-bot's newer refusal is drawn with lb-bot's refusal", () => {
+    const rows = [ledgerRow({ failureKind: 'no_source', sortAt: ms(T0) })];
+    const listed = items({
+        activity: [activity({ ...REFUSED, updatedAt: T0 + 30 })],
+        ledger: rows,
+    });
+    const row = drawnRow(listed[0])!;
+    assert.equal(row.refusal, 'other_versions');
+    assert.equal(describeFill(row).headline, "This source's files are named as other versions");
+});
+
+test("F12: lb-bot's newer row without a refusal clears ours, and its forceable with it", () => {
+    const rows = [
+        ledgerRow({
+            failureKind: 'no_source',
+            forceable: true,
+            refusal: 'other_versions',
+            sortAt: ms(T0),
+        }),
+    ];
+    const listed = items({
+        activity: [activity({ failureKind: 'no_source', updatedAt: T0 + 30 })],
+        ledger: rows,
+    });
+    const row = drawnRow(listed[0])!;
+    assert.equal(row.refusal, '');
+    assert.equal(row.forceable, false);
 });

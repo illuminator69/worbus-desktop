@@ -246,6 +246,13 @@ const RequestBody = ({
                         view.buttons
                             // "Open album" on this page would open this page: shown only once there is a library album.
                             .filter((button) => button !== 'openAlbum')
+                            // B-650: "Download it anyway…" for an admin only (lb-bot strips
+                            // `forceable` for anyone else too).
+                            .filter(
+                                (button) =>
+                                    button !== 'downloadAnyway' ||
+                                    actions.shown([button]).length > 0,
+                            )
                             .map((button) => (
                                 <Button
                                     data-request-button={button}

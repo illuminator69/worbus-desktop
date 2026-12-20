@@ -4,7 +4,10 @@ import { useMemo } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-import { LbBotFailureKind, LbBotResolvedEdition } from '/@/shared/types/lbbot-types';
+import type {
+    LbBotFailureKind,
+    LbBotResolvedEdition,
+} from '../../../../shared/types/lbbot-types.ts';
 
 /**
  * The fill ledger: every download this client has asked lb-bot for, in flight and
@@ -35,6 +38,9 @@ const LEDGER_MAX = 50;
  *  (`dismissalsStillListed`); these bounds only stop a never-answering lb-bot growing them. */
 const DISMISSED_RETAIN_MS = 30 * 24 * 60 * 60 * 1000;
 const DISMISSED_MAX = 200;
+/** Keys whose empty string `describe` writes: lb-bot saying "" is the news (B-650, C-9: a
+ *  `refusal` of "" replaces the last one; every other "" is a poll that knows less). */
+const EMPTY_IS_NEWS = new Set(['refusal']);
 
 export interface ActiveFill {
     /** Display fields, captured at the tap. The downloads view may be opened days
@@ -70,6 +76,9 @@ export interface ActiveFill {
      *  could still carry the old one: a live row with a kind shows no `reason`). */
     failureKind?: LbBotFailureKind;
     finishedAt?: number;
+    /** B-650: lb-bot will start this fill's "download it anyway" (C-5); absent on a row from
+     *  before the field, or from an lb-bot that does not say: not known. */
+    forceable?: boolean;
     /** An id learned from a status poll, whose MEANING depends on state — never
      *  a stable "review group" handle the way `ActiveGap.groupId` is. Before
      *  `needs_match` it is the transfer-group id (`ag…`); at `needs_match` lb-bot
@@ -97,11 +106,15 @@ export interface ActiveFill {
     /** The search rejected mp3s and would have found something with them. */
     mp3WouldHelp?: boolean;
     outcome?: FillOutcome;
+    /** B-650: the current source is filed under its own titles at the person's word. */
+    overruleNames?: boolean;
     percent?: number;
     /** The quality override the download was started with; '' = lb-bot's default. */
     quality: string;
     /** lb-bot's own sentence for a failure. Shown verbatim — it names the cause. */
     reason?: string;
+    /** B-650: lb-bot's refusal beyond `failureKind` (`"other_versions"`), or "" when it said none. */
+    refusal?: string;
     /** The release lb-bot resolved the group to — what the status poll is keyed on. */
     releaseMbid: string;
     /** Whether a plain Retry is worth offering, per lb-bot. False for a format
@@ -273,7 +286,10 @@ export const useActiveFillsStore = create<ActiveFillsState>()(
                         // signature, so TS refuses the direct conversion.
                         const current = state[target][key] as unknown as Record<string, unknown>;
                         const clean = Object.entries(info).filter(
-                            ([k, v]) => v !== undefined && v !== '' && v !== current[k],
+                            ([k, v]) =>
+                                v !== undefined &&
+                                (v !== '' || EMPTY_IS_NEWS.has(k)) &&
+                                v !== current[k],
                         );
                         if (clean.length === 0) return state;
                         return {
@@ -557,6 +573,8 @@ export interface LedgerRow {
      *  wording. Empty on a gap fill, which has no equivalent, and on any row
      *  recorded before lb-bot carried the field. */
     failureKind: LbBotFailureKind;
+    /** B-650: see `ActiveFill.forceable`; false when not known, and for a gap. */
+    forceable: boolean;
     /** lb-bot's review group, when one is known. A gap IS one, so its key doubles as
      *  it; an album fill only learns it from a status poll, and Allow MP3 has nothing
      *  to act on until then. Empty is a real answer — never substitute the rgid. */
@@ -575,8 +593,12 @@ export interface LedgerRow {
      *  any ruled out before. Empty when no peer is known yet, or for a gap. */
     otherSourceExcludes: string[];
     outcome: FillOutcome;
+    /** B-650: see `ActiveFill.overruleNames`; false when not known, and for a gap. */
+    overruleNames: boolean;
     percent: number;
     reason: string;
+    /** B-650: see `ActiveFill.refusal`; "" when not known, and for a gap. */
+    refusal: string;
     /** The release lb-bot fetched (an album fill); "" for a gap. How lb-bot's `/lb/activity` row
      *  is joined to this one (Need you). */
     releaseMbid: string;
@@ -614,6 +636,7 @@ const toRow = (entry: ActiveFill | ActiveGap, isGap: boolean): LedgerRow => ({
     done: entry.done ?? 0,
     failed: entry.failedFiles ?? 0,
     failureKind: isGap ? '' : ((entry as ActiveFill).failureKind ?? ''),
+    forceable: isGap ? false : ((entry as ActiveFill).forceable ?? false),
     groupId: isGap ? (entry as ActiveGap).groupId : ((entry as ActiveFill).groupId ?? ''),
     isGap,
     key: isGap ? (entry as ActiveGap).groupId : (entry as ActiveFill).rgid,
@@ -635,8 +658,10 @@ const toRow = (entry: ActiveFill | ActiveGap, isGap: boolean): LedgerRow => ({
               ),
           ],
     outcome: entry.outcome ?? (entry.settled ? 'gaveUp' : 'running'),
+    overruleNames: isGap ? false : ((entry as ActiveFill).overruleNames ?? false),
     percent: entry.percent ?? 0,
     reason: entry.reason ?? '',
+    refusal: isGap ? '' : ((entry as ActiveFill).refusal ?? ''),
     releaseMbid: isGap ? '' : (entry as ActiveFill).releaseMbid || '',
     retryable: isGap ? true : ((entry as ActiveFill).retryable ?? true),
     retryAt: isGap ? 0 : ((entry as ActiveFill).retryAt ?? 0),
