@@ -151,13 +151,16 @@
    0.7 / 0.5 hover shade is 0.2 / 0.15 on these tiles, the owner's ruling of 2026-12-16: a hovered
    cover answers the pointer like an owned one, and is never darker than it rests). The dashed
    border stays. Same 0.2 s ease-in-out as the card's shade; the global
-   reduced-motion rule ends the transition. */
+   reduced-motion rule ends the transition. [data-touched] is the tile a finger or pen last touched
+   (I-085): it answers as the pointer does. */
 .shade:hover .cover.unowned,
+.shade[data-touched] .cover.unowned,
 .wrapper:focus-within .cover.unowned {
     opacity: 1;
 }
 
-.shade.shade-unowned:hover {
+.shade.shade-unowned:hover,
+.shade.shade-unowned[data-touched] {
     @mixin dark {
         &::before {
             opacity: 0.2;

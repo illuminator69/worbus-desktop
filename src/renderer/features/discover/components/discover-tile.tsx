@@ -148,6 +148,9 @@ export const DiscoverTile = ({
                 [styles.shadeGap]: !cover,
                 [styles.shadeUnowned]: isUnowned && !cover,
             })}
+            // I-085: the tile a finger last touched shows what a resting mouse sees (the shade, and a
+            // not-owned cover back in colour), as an item card does.
+            data-touch-scope="discover-tile"
         >
             {image}
         </div>
