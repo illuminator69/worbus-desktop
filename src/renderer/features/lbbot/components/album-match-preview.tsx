@@ -8,7 +8,7 @@ import {
     slotLabel,
     summarizePreview,
 } from '/@/renderer/features/lbbot/utils/album-override';
-import { Fold } from '/@/renderer/features/motion/fold';
+import { TuckedFold } from '/@/renderer/features/page-box/page-box';
 import { Button } from '/@/shared/components/button/button';
 import { Group } from '/@/shared/components/group/group';
 import { Stack } from '/@/shared/components/stack/stack';
@@ -72,7 +72,7 @@ export const AlbumMatchPreview = ({ preview }: { preview: LbBotPreview }) => {
                     them as an album of their own.
                 </Text>
             )}
-            <Fold name="match-changes" open={open}>
+            <TuckedFold gap="var(--theme-spacing-xs)" name="match-changes" open={open}>
                 <Stack gap="xs">
                     <div className={styles.table}>
                         {rows.map((file, index) => {
@@ -119,7 +119,7 @@ export const AlbumMatchPreview = ({ preview }: { preview: LbBotPreview }) => {
                         </Text>
                     )}
                 </Stack>
-            </Fold>
+            </TuckedFold>
         </Stack>
     );
 };

@@ -3,9 +3,8 @@ import { RefObject, useEffect, useRef } from 'react';
 import styles from './album-request-box.module.css';
 
 import { DOWNLOAD_ANYWAY } from '/@/renderer/features/lbbot/utils/album-download';
-import { Fold } from '/@/renderer/features/motion/fold';
 import { HoldWhile } from '/@/renderer/features/motion/hold-while';
-import { useDrawnWhileFolding } from '/@/renderer/features/page-box/page-box';
+import { TuckedFold, useDrawnWhileFolding } from '/@/renderer/features/page-box/page-box';
 import { Button } from '/@/shared/components/button/button';
 
 /**
@@ -62,10 +61,19 @@ export const DownloadAnywayAsk = ({
 export type AnywayAsk = null | { cancel: () => void; confirm: () => void };
 
 /** The question folding in on a failed request, and away again with its words still in it. */
-export const DownloadAnywayFold = ({ ask, busy }: { ask: AnywayAsk; busy: boolean }) => {
+export const DownloadAnywayFold = ({
+    ask,
+    busy,
+    gap = '0px',
+}: {
+    ask: AnywayAsk;
+    busy: boolean;
+    /** The gap of the column it is in, if any (`TuckedFold`). */
+    gap?: string;
+}) => {
     const drawn = useDrawnWhileFolding(!!ask);
     return (
-        <Fold name="download-anyway" open={!!ask}>
+        <TuckedFold gap={gap} name="download-anyway" open={!!ask}>
             {drawn && (
                 <HoldWhile hold={!ask}>
                     {ask && (
@@ -77,7 +85,7 @@ export const DownloadAnywayFold = ({ ask, busy }: { ask: AnywayAsk; busy: boolea
                     )}
                 </HoldWhile>
             )}
-        </Fold>
+        </TuckedFold>
     );
 };
 

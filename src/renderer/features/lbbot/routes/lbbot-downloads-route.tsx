@@ -129,7 +129,7 @@ const FillRow = ({ now, row }: { now: number; row: LedgerRow }) => {
                 )}
                 {/* The question, where the row has room for its words; the buttons keep their
                     place meanwhile, unseen, so the row's text does not run wider and back. */}
-                <DownloadAnywayFold ask={anywayAsk} busy={busy} />
+                <DownloadAnywayFold ask={anywayAsk} busy={busy} gap="0.15rem" />
             </Stack>
             <Group
                 gap="xs"

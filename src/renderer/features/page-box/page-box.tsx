@@ -23,6 +23,29 @@ import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 
 const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/**
+ * A `Fold` in a column with a gap (`Stack`): closed, it takes back the gap above it, so a box with
+ * nothing unfolded has no empty band; open, the gap is there.
+ */
+export const TuckedFold = ({
+    children,
+    gap,
+    name,
+    open,
+}: {
+    children: ReactNode;
+    /** The column's own gap, as a CSS length. */
+    gap: string;
+    name: string;
+    open: boolean;
+}) => (
+    <div style={{ marginTop: `calc(-1 * ${gap})` }}>
+        <Fold name={name} open={open}>
+            <div style={{ paddingTop: gap }}>{children}</div>
+        </Fold>
+    </div>
+);
+
 /** Any change of a box's stage may leave it shorter (a list turning into one line). */
 const anyChange = () => true;
 

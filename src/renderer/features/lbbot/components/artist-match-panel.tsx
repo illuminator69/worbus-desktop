@@ -16,8 +16,7 @@ import {
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { parseMbidInput } from '/@/renderer/features/lbbot/utils/artist-override';
 import { readState } from '/@/renderer/features/listening/listening-logic';
-import { Fold } from '/@/renderer/features/motion/fold';
-import { useMountedRef } from '/@/renderer/features/page-box/page-box';
+import { TuckedFold, useMountedRef } from '/@/renderer/features/page-box/page-box';
 import { useHubRoles } from '/@/renderer/store/hub.store';
 import { Badge } from '/@/shared/components/badge/badge';
 import { Button } from '/@/shared/components/button/button';
@@ -229,7 +228,7 @@ export const ArtistMatchPanel = ({
                     {t('naviConnect.matchBox.pasteId')}
                 </Button>
             </Group>
-            <Fold name="artist-paste" open={pasteShown}>
+            <TuckedFold gap="var(--theme-spacing-sm)" name="artist-paste" open={pasteShown}>
                 <Group align="flex-end" gap="xs" wrap="nowrap">
                     <TextInput
                         error={
@@ -250,7 +249,7 @@ export const ArtistMatchPanel = ({
                         Use this id
                     </Button>
                 </Group>
-            </Fold>
+            </TuckedFold>
             {failure && <FailedLine message={failure.message} />}
             {overridden && (
                 <Group gap="sm">

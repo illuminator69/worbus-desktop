@@ -30,8 +30,11 @@ import {
     previewSentence,
     siblingGroupFor,
 } from '/@/renderer/features/lbbot/utils/artist-merge';
-import { Fold } from '/@/renderer/features/motion/fold';
-import { useFocusStaysInBox, useMountedRef } from '/@/renderer/features/page-box/page-box';
+import {
+    TuckedFold,
+    useFocusStaysInBox,
+    useMountedRef,
+} from '/@/renderer/features/page-box/page-box';
 import { Button } from '/@/shared/components/button/button';
 import { Group } from '/@/shared/components/group/group';
 import { Progress } from '/@/shared/components/progress/progress';
@@ -159,7 +162,11 @@ export const ArtistMergeBlock = ({ ndId }: { ndId: string }) => {
                     </Button>
                 </div>
             )}
-            <Fold name="merge" open={open && view.kind === 'form'}>
+            <TuckedFold
+                gap="var(--theme-spacing-xs)"
+                name="merge"
+                open={open && view.kind === 'form'}
+            >
                 <Stack gap="xs">
                     <Text fw={600} size="sm">
                         Merge into one name
@@ -228,7 +235,7 @@ export const ArtistMergeBlock = ({ ndId }: { ndId: string }) => {
                         </Button>
                     </Group>
                 </Stack>
-            </Fold>
+            </TuckedFold>
             {view.kind === 'job' && (
                 <Stack gap="xs">
                     {view.from && view.into && (

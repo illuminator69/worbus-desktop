@@ -62,8 +62,12 @@ import {
     wasFinished,
 } from '/@/renderer/features/lbbot/utils/album-override';
 import { forgetAlbumCovers } from '/@/renderer/features/lbbot/utils/forget-album-covers';
-import { Fold } from '/@/renderer/features/motion/fold';
-import { PageBox, useFocusStaysInBox, useMountedRef } from '/@/renderer/features/page-box/page-box';
+import {
+    PageBox,
+    TuckedFold,
+    useFocusStaysInBox,
+    useMountedRef,
+} from '/@/renderer/features/page-box/page-box';
 import { pageBoxes, pageBoxKey } from '/@/renderer/features/page-box/page-boxes';
 import { useHubRoles } from '/@/renderer/store/hub.store';
 import { Button } from '/@/shared/components/button/button';
@@ -694,7 +698,7 @@ const AlbumMatchBody = ({ album, boxKey }: { album: Album; boxKey: string }) => 
                     )}
                 </div>
 
-                <Fold name="match-paste" open={pasteShown}>
+                <TuckedFold gap="var(--theme-spacing-sm)" name="match-paste" open={pasteShown}>
                     <TextInput
                         disabled={busy}
                         error={
@@ -707,9 +711,9 @@ const AlbumMatchBody = ({ album, boxKey }: { album: Album; boxKey: string }) => 
                         ref={pasteRef}
                         value={pasted}
                     />
-                </Fold>
+                </TuckedFold>
 
-                <Fold name="match-covers" open={coversOpen}>
+                <TuckedFold gap="var(--theme-spacing-sm)" name="match-covers" open={coversOpen}>
                     <Stack gap="sm">
                         {covers.isFetching && !covers.data && (
                             <Text isMuted size="sm">
@@ -768,7 +772,7 @@ const AlbumMatchBody = ({ album, boxKey }: { album: Album; boxKey: string }) => 
                         )}
                         {failedAt('cover', () => void saveCoverOnly())}
                     </Stack>
-                </Fold>
+                </TuckedFold>
             </Stack>
         </div>
     );

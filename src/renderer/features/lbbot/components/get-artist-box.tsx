@@ -21,12 +21,12 @@ import {
     useLbBotWishlist,
     useWishlistActions,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
-import { Fold } from '/@/renderer/features/motion/fold';
 import { GROW_MS } from '/@/renderer/features/motion/grow';
 import { HoldWhile } from '/@/renderer/features/motion/hold-while';
 import {
     openerOf,
     PageBox,
+    TuckedFold,
     useFocusStaysInBox,
     usePageBoxOpen,
 } from '/@/renderer/features/page-box/page-box';
@@ -216,7 +216,11 @@ const GetArtistBody = ({
                     </Button>
                 </Group>
             )}
-            <Fold name="get-artist-list" open={choosing && run === null}>
+            <TuckedFold
+                gap="var(--theme-spacing-sm)"
+                name="get-artist-list"
+                open={choosing && run === null}
+            >
                 <Text isMuted size="sm">
                     {t('naviConnect.getArtist.chosen', {
                         count: checked.size,
@@ -251,7 +255,7 @@ const GetArtistBody = ({
                         ];
                     })}
                 </div>
-            </Fold>
+            </TuckedFold>
         </Stack>
     );
 };
