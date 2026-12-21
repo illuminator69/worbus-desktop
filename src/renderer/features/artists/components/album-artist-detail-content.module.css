@@ -4,6 +4,12 @@
     container-type: inline-size;
 }
 
+/* The box a hero button opens: outside the column, whose gap a closed box would leave. */
+.under-hero {
+    min-width: 0;
+    padding: 0 2rem;
+}
+
 /* R10: one column at every width, in Spotify's order (the F7 side column is gone). */
 .detail-container {
     display: flex;

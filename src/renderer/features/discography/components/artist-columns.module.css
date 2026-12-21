@@ -11,6 +11,22 @@
     min-width: 0;
 }
 
+/* The box a hero button opens, first in the page's column: closed, it takes back that column's gap. */
+.under-hero {
+    min-width: 0;
+    margin-bottom: calc(-1 * var(--theme-spacing-2xl));
+}
+
+.under-hero:has(> [data-fold='page-box'][data-open='true']) {
+    margin-bottom: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .under-hero {
+        transition: margin-bottom var(--fold-ms) var(--fold-ease);
+    }
+}
+
 .main,
 .side {
     display: contents;

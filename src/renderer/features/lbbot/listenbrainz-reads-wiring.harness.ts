@@ -56,8 +56,8 @@ test('the_popular_word_fills_the_cards_existing_bottom_line', () => {
     assert.match(missing, /popularLine\(year, /);
 });
 
-test('the_dialog_announces_its_sentence_and_isolates_the_name', () => {
-    const src = read('./components/get-artist-modal.tsx');
+test('the_box_announces_its_sentence_and_isolates_the_name', () => {
+    const src = read('./components/get-artist-box.tsx');
     assert.match(src, /aria-live="polite"/);
     assert.match(src, /role="status"/);
     assert.match(src, /name: iso\(artistName\)/);
@@ -79,9 +79,11 @@ test('the_weekly_row_is_read_again_when_lb_bot_says_the_library_changed', () => 
     assert.match(hook(src, 'useLbBotPlaylistsMissing'), /weeklyMissingPreScan\(/);
 });
 
-test('the_get_dialog_gives_focus_back_to_its_opener', () => {
-    // B-502: Escape (or Close) returns focus to the button that opened the dialog.
-    const src = read('./components/get-artist-modal.tsx');
-    assert.match(src, /const opener =/);
-    assert.match(src, /focusBack\(opener\)/);
+test('the_get_box_gives_focus_back_to_its_opener', () => {
+    // B-502: Escape (or Close) returns focus to the button that opened the box; giving it back is
+    // `pageBoxes.close`'s (page-boxes.harness.ts), so the opener has to be handed over.
+    const src = read('./components/get-artist-box.tsx');
+    assert.match(src, /pageBoxes\.open\(key, openerOf\(document\.activeElement\)\)/);
+    const box = read('../page-box/page-box.tsx');
+    assert.match(box, /event\.key === 'Escape'[\s\S]{0,120}pageBoxes\.close\(boxKey\)/);
 });

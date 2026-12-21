@@ -1,0 +1,24 @@
+.line {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.explain {
+    color: var(--theme-colors-foreground-muted);
+}
+
+/* As many columns as fit, so thirty releases do not push the page away. */
+.list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+    gap: 10px 16px;
+    padding-top: 4px;
+}
+
+.label {
+    grid-column: 1 / -1;
+    margin: 6px 0 0;
+    font-size: 13px;
+    font-weight: 600;
+}

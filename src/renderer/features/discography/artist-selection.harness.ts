@@ -9,6 +9,8 @@ import {
     addSequentially,
     getArtistSelection,
     getArtistSlot,
+    heldOffer,
+    offerCounts,
     slotLeaving,
     toggleChoice,
 } from './artist-selection.ts';
@@ -78,6 +80,51 @@ test('the_first_twenty_checked_of_thirty_five', () => {
     assert.equal(toggleChoice(freed, 'k30', 20).has('k30'), true);
     // Not mutated.
     assert.equal(checked.size, 20);
+});
+
+// Get this artist in the page: only albums are ticked (the owner, 2026-12-22).
+
+const kinds = (albums: number, singles: number) => [
+    ...Array.from({ length: albums }, (_, i) => item({ key: `album${i}`, year: 2030 - i })),
+    ...Array.from({ length: singles }, (_, i) =>
+        item({ key: `single${i}`, kind: 'single', year: 2030 - i }),
+    ),
+];
+
+test('only_albums_are_ticked', () => {
+    const some = getArtistSelection(kinds(3, 31));
+    assert.equal(some.items.length, 34);
+    assert.deepEqual([...some.checked], ['album0', 'album1', 'album2']);
+    const many = getArtistSelection(kinds(25, 4));
+    assert.equal(many.checked.size, 20);
+    assert.deepEqual([...many.checked], keys(many.items).slice(0, 20));
+    const none = getArtistSelection(kinds(0, 31));
+    assert.equal(none.items.length, 31);
+    assert.equal(none.checked.size, 0);
+});
+
+test('the_line_counts_what_the_button_adds', () => {
+    const { checked, items } = getArtistSelection(kinds(3, 31));
+    assert.deepEqual(offerCounts(items, checked), { albums: 3, missing: 34, others: 0 });
+    assert.deepEqual(offerCounts(items, toggleChoice(checked, 'single4')), {
+        albums: 3,
+        missing: 34,
+        others: 1,
+    });
+    assert.deepEqual(offerCounts(items, new Set()), { albums: 0, missing: 34, others: 0 });
+});
+
+test('the_open_box_keeps_the_list_it_opened_with', () => {
+    const a = item({ key: 'a' });
+    const b = item({ key: 'b' });
+    const held = [a, b];
+    assert.deepEqual(heldOffer(null, held, true), held);
+    // Each add lands on the wishlist, which is read again: the list must not shrink under the run.
+    assert.equal(heldOffer(held, [b], true), held);
+    assert.equal(heldOffer(held, [], true), held);
+    // Nothing offered yet is not an offer to hold.
+    assert.equal(heldOffer(null, [], true), null);
+    assert.equal(heldOffer(held, held, false), null);
 });
 
 test('a_smaller_max', () => {

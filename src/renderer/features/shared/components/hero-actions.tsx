@@ -35,6 +35,8 @@ import { Tooltip } from '/@/shared/components/tooltip/tooltip';
 export interface HeroAction {
     /** Disabled with a spinner in place of its icon (the player fetching a radio). */
     busy?: boolean;
+    /** What the button opens under the hero is open (`aria-expanded`). */
+    expanded?: boolean;
     /** Required: a narrow column folds the button to it (B-284). */
     icon: AppIconSelection;
     key: string;
@@ -258,6 +260,7 @@ export const HeroActions = ({
                         ) : (
                             <button
                                 aria-busy={action.busy || undefined}
+                                aria-expanded={action.expanded}
                                 aria-hidden={action.reserved || undefined}
                                 aria-label={folded ? action.label : undefined}
                                 className={clsx(chipStyles.chip, styles.button)}

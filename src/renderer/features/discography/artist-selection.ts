@@ -15,7 +15,8 @@ const byPlaysThenNewest = (a: DiscographyItem, b: DiscographyItem) =>
 /**
  * What the picker offers: the releases the library lacks that lb-bot can name by release group,
  * not already on the wishlist, Album kind first, then the rest, each part by ListenBrainz plays
- * when known, else newest first. The first `max` are checked.
+ * when known, else newest first. Only albums are checked, the first `max` of them (the owner,
+ * 2026-12-22): singles, EPs and the rest are there to be ticked.
  */
 export const getArtistSelection = (
     items: DiscographyItem[],
@@ -25,11 +26,35 @@ export const getArtistSelection = (
     const missing = items.filter(
         (item) => item.ownership === 'missing' && !!item.rgid && !listed.has(item.rgid),
     );
+    const albums = missing.filter((item) => item.kind === 'album').sort(byPlaysThenNewest);
     const ordered = [
-        ...missing.filter((item) => item.kind === 'album').sort(byPlaysThenNewest),
+        ...albums,
         ...missing.filter((item) => item.kind !== 'album').sort(byPlaysThenNewest),
     ];
-    return { checked: new Set(ordered.slice(0, max).map((item) => item.key)), items: ordered };
+    return { checked: new Set(albums.slice(0, max).map((item) => item.key)), items: ordered };
+};
+
+/**
+ * The list a box offers for as long as it is open: the first one there was. Each add lands on the
+ * wishlist, which is read again, so what is offered shrinks under the run. Closed, nothing is held.
+ */
+export const heldOffer = (
+    held: DiscographyItem[] | null,
+    offered: DiscographyItem[],
+    open: boolean,
+): DiscographyItem[] | null => {
+    if (!open) return null;
+    return held ?? (offered.length > 0 ? offered : null);
+};
+
+/** What the button adds, of how many: the ticked albums, the other ticked releases, all missing. */
+export const offerCounts = (
+    items: DiscographyItem[],
+    checked: ReadonlySet<string>,
+): { albums: number; missing: number; others: number } => {
+    const picked = items.filter((item) => checked.has(item.key));
+    const albums = picked.filter((item) => item.kind === 'album').length;
+    return { albums, missing: items.length, others: picked.length - albums };
 };
 
 /** A box pressed: unchecked, or checked while fewer than `max` are. A new set. */

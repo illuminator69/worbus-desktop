@@ -1,5 +1,5 @@
 /**
- * Discovery stage 2 fix round: "Get this artist" runs, kept outside the dialog so closing it
+ * Discovery stage 2 fix round: "Get this artist" runs, kept outside the box so closing it
  * mid-run neither ends the run nor loses its sentence, a reopen shows the running run, and one run
  * at a time across the app (the hub has four proxy slots). Pure (no imports), so
  * `get-artist-runs.harness.ts` runs it.
@@ -66,16 +66,6 @@ export const createRunStore = () => {
 
 /** The app's one store. */
 export const getArtistRuns = createRunStore();
-
-/**
- * B-502: where focus goes when the dialog closes, Escape mid-run included: back to the control that
- * opened it, when that control is still on the page. Mantine's own return left it on the app shell.
- */
-export const focusBack = (opener: null | { focus: () => void; isConnected: boolean }): boolean => {
-    if (!opener || !opener.isConnected) return false;
-    opener.focus();
-    return true;
-};
 
 /** B-501: the waiting sentence's key; a run started with no artist name has a sentence without one. */
 export const waitForKey = (label: null | string): string =>

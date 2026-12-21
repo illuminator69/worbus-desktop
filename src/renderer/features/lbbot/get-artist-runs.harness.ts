@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { createRunStore, focusBack, waitForKey } from './get-artist-runs.ts';
+import { createRunStore, waitForKey } from './get-artist-runs.ts';
 
 /**
- * Discovery stage 2 fix round, finding 2: a "Get this artist" run outlives its dialog. Closing the
- * dialog mid-run does not end the run or lose its sentence, a reopen shows the running run, and a
+ * Discovery stage 2 fix round, finding 2: a "Get this artist" run outlives its box. Closing the
+ * box mid-run does not end the run or lose its sentence, a reopen shows the running run, and a
  * second run cannot start while one is running.
  *
  *     node --test src/renderer/features/lbbot/get-artist-runs.harness.ts
@@ -53,22 +53,7 @@ test('subscribers_hear_every_change', () => {
     assert.equal(heard, 3);
 });
 
-// B-502 (walk, 2026-11-16): Escape mid-run left focus on the app shell. The dialog's close puts it
-// back on the control that opened it, when that control is still on the page.
-
-test('focus_goes_back_to_the_opener', () => {
-    let focused = 0;
-    const opener = { focus: () => (focused += 1), isConnected: true };
-    assert.equal(focusBack(opener), true);
-    assert.equal(focused, 1);
-});
-
-test('a_gone_opener_or_none_is_left_alone', () => {
-    let focused = 0;
-    assert.equal(focusBack({ focus: () => (focused += 1), isConnected: false }), false);
-    assert.equal(focusBack(null), false);
-    assert.equal(focused, 0);
-});
+// B-502 (focus back to the opener) is `pageBoxes.close`'s now: page-boxes.harness.ts.
 
 // B-501: the disabled Add says whose run it waits for.
 test('the_store_names_the_artist_whose_run_is_going', () => {

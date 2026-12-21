@@ -14,7 +14,7 @@ import { ContextMenuController } from '/@/renderer/features/context-menu/context
 import { ownedPlayIds } from '/@/renderer/features/discography/artist-shelves';
 import { useDiscographyItems } from '/@/renderer/features/discography/hooks/use-discography-items';
 import { useFollowHeroAction } from '/@/renderer/features/lbbot/components/follow-control';
-import { useGetArtist } from '/@/renderer/features/lbbot/components/get-artist-modal';
+import { useGetArtist } from '/@/renderer/features/lbbot/components/get-artist-box';
 import { useEffectiveArtistMbid } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { useArtistPicture } from '/@/renderer/features/photos/hooks/use-artist-pictures';
 import { useIsPlayerFetching, usePlayer } from '/@/renderer/features/player/context/player-context';
@@ -166,7 +166,7 @@ export const AlbumArtistDetailHeader = forwardRef<HTMLDivElement, AlbumArtistDet
         const { addToQueueByData } = usePlayer();
         const artistName = detailQuery.data?.name;
         // Discovery stage 2: several of the artist's missing albums onto the wishlist at once.
-        const getArtist = useGetArtist(artistName || '', items, discography.isLoading);
+        const getArtist = useGetArtist(routeId, items, discography.isLoading);
         // Follow an artist (I-007): by the effective MBID (an override wins); its place is kept while
         // the follows read is out, so the row never moves.
         const followAction = useFollowHeroAction({
@@ -328,11 +328,12 @@ export const AlbumArtistDetailHeader = forwardRef<HTMLDivElement, AlbumArtistDet
                         ...(getArtist.slot !== 'absent' || getArtist.leaving
                             ? [
                                   {
+                                      expanded: getArtist.isOpen,
                                       icon: 'add' as const,
                                       key: 'get-artist',
                                       label: t('naviConnect.getArtist.button'),
                                       leaving: getArtist.leaving,
-                                      onClick: getArtist.open,
+                                      onClick: getArtist.toggle,
                                       reserved: getArtist.slot !== 'shown',
                                       variant: 'outline' as const,
                                   },

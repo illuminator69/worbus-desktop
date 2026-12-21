@@ -18,6 +18,8 @@ import {
     ArtistTrackList,
     ArtistTrackListSkeleton,
 } from '/@/renderer/features/artists/components/artist-track-list';
+import { useDiscographyItems } from '/@/renderer/features/discography/hooks/use-discography-items';
+import { GetArtistBox } from '/@/renderer/features/lbbot/components/get-artist-box';
 import { MetaAbout } from '/@/renderer/features/lbbot/components/meta-about';
 import {
     useEffectiveArtistMbid,
@@ -573,6 +575,26 @@ const AlbumArtistMetadataSimilarArtists = ({ routeId }: { routeId: string }) => 
     );
 };
 
+/** "Get this artist", under the hero once its button is pressed; the same items the button reads. */
+const ArtistGetBox = ({
+    artistMbid,
+    artistName,
+    owned,
+    routeId,
+}: {
+    artistMbid?: null | string;
+    artistName: string;
+    owned: Album[];
+    routeId: string;
+}) => {
+    const { items } = useDiscographyItems({ artistMbid, ndId: routeId, owned });
+    return (
+        <div className={styles.underHero}>
+            <GetArtistBox artistName={artistName} items={items} key={routeId} routeId={routeId} />
+        </div>
+    );
+};
+
 interface AlbumArtistDetailContentProps {
     albumsQuery: UseSuspenseQueryResult<AlbumListResponse, Error>;
     detailQuery: UseSuspenseQueryResult<AlbumArtistDetailResponse, Error>;
@@ -611,6 +633,12 @@ export const AlbumArtistDetailContent = ({
 
     return (
         <div className={styles.contentContainer}>
+            <ArtistGetBox
+                artistMbid={mbzId}
+                artistName={artistName || ''}
+                owned={albumsQuery.data?.items ?? NO_ALBUMS}
+                routeId={routeId}
+            />
             <div className={styles.detailContainer}>
                 {enabled.topSongs && (
                     <ArtistPopular

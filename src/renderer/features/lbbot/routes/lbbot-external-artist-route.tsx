@@ -7,7 +7,10 @@ import { Discography } from '/@/renderer/features/discography/components/discogr
 import { SimilarArtistList } from '/@/renderer/features/discography/components/similar-artist-list';
 import { useDiscographyItems } from '/@/renderer/features/discography/hooks/use-discography-items';
 import { FollowButton } from '/@/renderer/features/lbbot/components/follow-control';
-import { GetArtistButton } from '/@/renderer/features/lbbot/components/get-artist-modal';
+import {
+    GetArtistBox,
+    GetArtistButton,
+} from '/@/renderer/features/lbbot/components/get-artist-box';
 import { LbBotIndexButton } from '/@/renderer/features/lbbot/components/lbbot-index-button';
 import { MetaAbout } from '/@/renderer/features/lbbot/components/meta-about';
 import {
@@ -101,9 +104,9 @@ const LbBotExternalArtistRoute = () => {
                                 left (B-567). */}
                             <FollowButton mbid={artistMbid} name={artistName} />
                             <GetArtistButton
-                                artistName={artistName}
                                 items={items}
                                 loading={itemsRead.isLoading}
+                                routeId={ndId}
                             />
                         </Group>
                     </>
@@ -115,6 +118,9 @@ const LbBotExternalArtistRoute = () => {
             route={AppRoute.LIBRARY_ALBUM_ARTISTS}
             title={artistName || 'Artist'}
         >
+            <div className={columns.underHero}>
+                <GetArtistBox artistName={artistName} items={items} key={ndId} routeId={ndId} />
+            </div>
             {/* Not while the mirror is answering: a discography
                 already on screen is the one thing this sentence
                 would contradict. */}
