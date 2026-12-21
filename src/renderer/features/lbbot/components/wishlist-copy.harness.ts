@@ -5,6 +5,7 @@ import test from 'node:test';
 import {
     activityPageCopy,
     askLine,
+    declineStands,
     failedRowWishlistExplain,
     othersAsking,
     placeRows,
@@ -223,6 +224,23 @@ test('an_admins_buttons', () => {
     // A hub that does not proxy the decision: no Approve or Decline (PROTOCOL §15).
     assert.deepEqual(rowActions(a1, true, true, false), ['find', 'remove']);
     assert.deepEqual(rowActions(d1, true, true, false), ['remove']);
+});
+
+// The decline note is typed in the row: an ask decided elsewhere meanwhile closes it.
+test('a_note_field_stands_only_while_its_ask_can_be_declined', () => {
+    const [w1, a1, d1] = ADMIN;
+    const buttons = (row: (typeof ADMIN)[number]) => rowActions(row, true, true);
+    assert.equal(declineStands(a1.rgid, ADMIN, buttons), true);
+    // Another admin approved it, or declined it.
+    assert.equal(declineStands(a1.rgid, [w1, { ...a1, state: 'wanted' }, d1], buttons), false);
+    assert.equal(declineStands(a1.rgid, [w1, { ...a1, state: 'declined' }, d1], buttons), false);
+    // Withdrawn: the row is gone from the read, and is drawn as last seen.
+    assert.equal(declineStands(a1.rgid, [w1, d1], buttons), false);
+    // This user is no admin any more.
+    assert.equal(
+        declineStands(a1.rgid, ADMIN, (row) => rowActions(row, false, true)),
+        false,
+    );
 });
 
 test('a_non_admin_withdraws_their_own_and_nothing_else', () => {

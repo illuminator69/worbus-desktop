@@ -1,5 +1,4 @@
-import { closeAllModals, openModal } from '@mantine/modals';
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 
@@ -10,6 +9,7 @@ import { ReleasePill } from '/@/renderer/features/discography/components/release
 import { confirmRemoveAsk } from '/@/renderer/features/lbbot/components/remove-ask-confirm';
 import {
     askLine,
+    declineStands,
     othersAsking,
     placeRows,
     rememberRows,
@@ -40,11 +40,12 @@ import {
 import { externalAlbumPathFor } from '/@/renderer/features/lbbot/utils/external-paths';
 import { followWishlistLine } from '/@/renderer/features/lbbot/utils/follows';
 import { Fold } from '/@/renderer/features/motion/fold';
+import { HoldWhile } from '/@/renderer/features/motion/hold-while';
+import { TuckedFold, useDrawnWhileFolding } from '/@/renderer/features/page-box/page-box';
 import { useHubStore } from '/@/renderer/store/hub.store';
 import { formatDateRelative } from '/@/renderer/utils/format';
 import { Button } from '/@/shared/components/button/button';
 import { Group } from '/@/shared/components/group/group';
-import { ConfirmModal } from '/@/shared/components/modal/modal';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
 import { Stack } from '/@/shared/components/stack/stack';
 import { TextInput } from '/@/shared/components/text-input/text-input';
@@ -79,8 +80,8 @@ import { LbBotWishlist, LbBotWishlistEntry } from '/@/shared/types/lbbot-types';
  * album is kept for later, with no attempts and no reason (`wishlist-copy.ts`).
  *
  * Non-admin asks (2026-11-15): an admin sees an "Asked for" section first (who asked and when,
- * Approve, Decline with an optional note, Find sources where the server downloads), then the list,
- * then the declined rows folded; a non-admin sees their own rows first and can withdraw only those.
+ * Approve, Decline with an optional note typed in the row, Find sources where the server downloads),
+ * then the list, then the declined rows folded; a non-admin sees their own rows first and can withdraw only those.
  * Where each row stands is fixed when the page loads: an acted-on row keeps its place with its new
  * state, and a row this page took off the list stays as a line saying so, until the next visit.
  */
@@ -95,6 +96,10 @@ export const WishlistList = () => {
     const { data, isError, isLoading } = useLbBotWishlist();
     const { decide, remove } = useWishlistActions();
     const [busy, setBusy] = useState('');
+    // The row being declined and the note so far: kept here, so a poll does not clear it.
+    const [declining, setDeclining] = useState<null | { note: string; rgid: string }>(null);
+    const sending = useRef(false);
+    const root = useRef<HTMLDivElement>(null);
     const [gone, setGone] = useState<Record<string, WishlistGone>>({});
     // B-465: in the URL, so a remount at the narrow breakpoint keeps the fold as it was.
     const [searchParams, setSearchParams] = useSearchParams();
@@ -126,6 +131,11 @@ export const WishlistList = () => {
         setPlaced(null);
         setGone({});
         setSeen({});
+    }
+    const actionsOf = (entry: LbBotWishlistEntry) =>
+        rowActions(entry, who.admin, downloadsShown, canDecide);
+    if (declining && data && !declineStands(declining.rgid, entries, actionsOf)) {
+        setDeclining(null);
     }
     // lb-bot's own cadence, rather than a number written here. The whole
     // mechanism is waiting, so "how long" is the first question this list has to
@@ -179,31 +189,46 @@ export const WishlistList = () => {
             }
         });
 
-    const decline = (entry: LbBotWishlistEntry) =>
-        openModal({
-            children: (
-                <DeclineAsk
-                    onDecline={(note) =>
-                        void run(entry, async () => {
-                            const answer = await decide({
-                                decision: 'decline',
-                                note,
-                                rgid: entry.rgid,
-                            });
-                            if (answer && !answer.changed) {
-                                toast.info({
-                                    message: t('naviConnect.asks.decidedAlready', {
-                                        title: name(entry),
-                                    }),
-                                });
-                            }
-                        })
-                    }
-                    title={name(entry)}
-                />
-            ),
-            title: t('naviConnect.asks.decline'),
-        });
+    const rowOf = (rgid: string) =>
+        root.current?.querySelector<HTMLElement>(`[data-wishlist-row="${rgid}"]`);
+
+    const cancelDecline = (rgid: string) => {
+        setDeclining(null);
+        // Once its button is there again.
+        window.setTimeout(
+            () =>
+                rowOf(rgid)
+                    ?.querySelector<HTMLElement>('[data-wishlist-decline]')
+                    ?.focus({ preventScroll: true }),
+            0,
+        );
+    };
+
+    const sendDecline = async (entry: LbBotWishlistEntry) => {
+        // Two presses of Enter in one tick are one decision.
+        if (sending.current || declining?.rgid !== entry.rgid) return;
+        sending.current = true;
+        try {
+            await run(entry, async () => {
+                const answer = await decide({
+                    decision: 'decline',
+                    note: declining.note.trim(),
+                    rgid: entry.rgid,
+                });
+                // Refused (its reason is a toast): the field stays, with the note in it.
+                if (!answer) return;
+                setDeclining((current) => (current?.rgid === entry.rgid ? null : current));
+                rowOf(entry.rgid)?.focus({ preventScroll: true });
+                if (!answer.changed) {
+                    toast.info({
+                        message: t('naviConnect.asks.decidedAlready', { title: name(entry) }),
+                    });
+                }
+            });
+        } finally {
+            sending.current = false;
+        }
+    };
 
     const takeOff = (entry: LbBotWishlistEntry, how: WishlistGone['how']) =>
         run(entry, async () => {
@@ -232,7 +257,15 @@ export const WishlistList = () => {
             </Button>
         ),
         decline: (entry, off) => (
-            <Button disabled={off} key="decline" onClick={() => decline(entry)} variant="subtle">
+            // Unseen while its field is open: that one has the Decline to press.
+            <Button
+                data-wishlist-decline=""
+                disabled={off}
+                key="decline"
+                onClick={() => setDeclining({ note: '', rgid: entry.rgid })}
+                style={declining?.rgid === entry.rgid ? { visibility: 'hidden' } : undefined}
+                variant="subtle"
+            >
                 {t('naviConnect.asks.decline')}
             </Button>
         ),
@@ -320,14 +353,18 @@ export const WishlistList = () => {
         // Follow an artist (I-007): why a follow put the row there.
         const followLine = followWishlistLine(entry, account);
         const notice = rowNotice(shown, gone);
-        const actions = stale ? [] : rowActions(entry, who.admin, downloadsShown, canDecide);
+        const actions = stale ? [] : actionsOf(entry);
+        const isDeclining = declining?.rgid === entry.rgid && actions.includes('decline');
         return (
             <div
                 aria-disabled={stale || undefined}
                 className={styles.row}
+                data-wishlist-row={entry.rgid}
                 data-wishlist-state={stale ? 'stale' : entry.state}
                 key={entry.rgid}
                 style={stale ? { opacity: 0.5 } : undefined}
+                // Where focus goes once its ask is declined (the button that had it is gone).
+                tabIndex={-1}
             >
                 <ItemImage
                     className={styles.image}
@@ -393,6 +430,16 @@ export const WishlistList = () => {
                             {lines.reason}
                         </Text>
                     )}
+                    {who.admin && (
+                        <DeclineField
+                            busy={busy === entry.rgid}
+                            note={isDeclining ? declining.note : ''}
+                            onCancel={() => cancelDecline(entry.rgid)}
+                            onNote={(note) => setDeclining({ note, rgid: entry.rgid })}
+                            onSend={() => void sendDecline(entry)}
+                            open={isDeclining}
+                        />
+                    )}
                 </Stack>
                 <Group gap="xs" wrap="nowrap">
                     {actions.map((action) => buttons[action](entry, busy === entry.rgid))}
@@ -410,7 +457,7 @@ export const WishlistList = () => {
     const waiting = asked.filter((r) => r.kind === 'row' && r.entry.state === 'asked').length;
 
     return (
-        <Stack gap="lg">
+        <Stack gap="lg" ref={root}>
             {asked.length > 0 && (
                 <Stack data-wishlist-section="asked" gap="sm">
                     {askedHeading && (
@@ -452,27 +499,73 @@ export const WishlistList = () => {
     );
 };
 
-/** Decline's confirm, with an optional note for whoever asked (lb-bot keeps at most 500). */
-const DeclineAsk = ({ onDecline, title }: { onDecline: (note: string) => void; title: string }) => {
+/**
+ * Decline, in the row it is about: an optional note for whoever asked (lb-bot keeps at most 500), with
+ * the cursor in it. Enter declines, Escape cancels.
+ */
+const DeclineField = ({
+    busy,
+    note,
+    onCancel,
+    onNote,
+    onSend,
+    open,
+}: {
+    busy: boolean;
+    note: string;
+    onCancel: () => void;
+    onNote: (note: string) => void;
+    onSend: () => void;
+    open: boolean;
+}) => {
     const { t } = useTranslation();
-    const [note, setNote] = useState('');
+    const drawn = useDrawnWhileFolding(open);
+    const input = useRef<HTMLInputElement>(null);
+    useEffect(() => {
+        if (open) input.current?.focus({ preventScroll: true });
+    }, [open]);
     return (
-        <ConfirmModal
-            labels={{ confirm: t('naviConnect.asks.decline') }}
-            onConfirm={() => {
-                onDecline(note.trim());
-                closeAllModals();
-            }}
-        >
-            <Stack gap="sm" w="100%">
-                <Text>{t('naviConnect.asks.declineConfirm', { title })}</Text>
-                <TextInput
-                    label={t('naviConnect.asks.noteLabel')}
-                    maxLength={500}
-                    onChange={(event) => setNote(event.currentTarget.value)}
-                    value={note}
-                />
-            </Stack>
-        </ConfirmModal>
+        <TuckedFold gap="0.15rem" name="wishlist-decline" open={open}>
+            {drawn && (
+                <HoldWhile hold={!open}>
+                    <Stack
+                        gap="xs"
+                        onKeyDown={(event) => {
+                            if (event.key !== 'Escape') return;
+                            event.stopPropagation();
+                            onCancel();
+                        }}
+                        pt="xs"
+                    >
+                        <TextInput
+                            label={t('naviConnect.asks.noteLabel')}
+                            maxLength={500}
+                            onChange={(event) => onNote(event.currentTarget.value)}
+                            onKeyDown={(event) => {
+                                if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+                                event.preventDefault();
+                                onSend();
+                            }}
+                            ref={input}
+                            value={note}
+                        />
+                        <Group gap="xs">
+                            <Button
+                                disabled={busy}
+                                loading={busy}
+                                onClick={onSend}
+                                size="compact-sm"
+                                variant="filled"
+                            >
+                                {t('naviConnect.asks.decline')}
+                            </Button>
+                            <Button onClick={onCancel} size="compact-sm" variant="subtle">
+                                {t('common.cancel')}
+                            </Button>
+                        </Group>
+                    </Stack>
+                </HoldWhile>
+            )}
+        </TuckedFold>
     );
 };

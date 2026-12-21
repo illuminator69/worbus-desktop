@@ -135,6 +135,14 @@ export const rowActions = (
     return [...find, 'remove'];
 };
 
+/** Whether a row's note field may stay open: its ask is still listed and still this user's to decline.
+ *  Decided or withdrawn elsewhere, or a role lost, it closes and what was typed is sent nowhere. */
+export const declineStands = <T extends { rgid: string }>(
+    rgid: string,
+    entries: readonly T[],
+    actionsOf: (entry: T) => WishlistRowAction[],
+): boolean => entries.some((entry) => entry.rgid === rgid && actionsOf(entry).includes('decline'));
+
 /** A row's state line: an en.json key, its values, and `at` (unix seconds) for the page's own "3
  *  days ago" (`values.ago`), 0 when there is no time. An admin: who asked and since when, or who
  *  declined; nothing for a wanted row. A non-admin: the contract's sentence for their own row,

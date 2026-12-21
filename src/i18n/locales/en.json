@@ -1984,7 +1984,6 @@
             "askedNoName": "Asked",
             "decidedAlready": "{{title}} was already decided.",
             "decline": "Decline",
-            "declineConfirm": "Decline {{title}}? Whoever asked sees that it was declined, and your note if you write one.",
             "declined": "Declined",
             "declinedBy": "Declined by {{who}}, {{ago}}",
             "declinedByNoTime": "Declined by {{who}}",
