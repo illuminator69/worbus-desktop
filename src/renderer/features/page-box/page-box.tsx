@@ -14,6 +14,7 @@ import styles from './page-box.module.css';
 import { pageBoxes, type PageBoxOpener } from './page-boxes';
 
 import gapStyles from '/@/renderer/features/lbbot/components/gap-box.module.css';
+import { useKeepTopInView } from '/@/renderer/features/lbbot/hooks/use-keep-top-in-view';
 import { afterMotion } from '/@/renderer/features/motion/after-motion';
 import { Fold } from '/@/renderer/features/motion/fold';
 import { GROW_MS } from '/@/renderer/features/motion/grow';
@@ -21,6 +22,9 @@ import { GrowBox } from '/@/renderer/features/motion/grow-box';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 
 const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Any change of a box's stage may leave it shorter (a list turning into one line). */
+const anyChange = () => true;
 
 export const usePageBoxOpen = (key: string): boolean =>
     useSyncExternalStore(pageBoxes.subscribe, () => pageBoxes.isOpen(key));
@@ -84,6 +88,8 @@ interface PageBoxProps {
     focusFirst?: RefObject<HTMLElement | null>;
     /** Once the box has closed and folded away. */
     onClose?: () => void;
+    /** What the box is showing: when it changes to something shorter, the box's top stays in view. */
+    stage?: string;
     sub?: ReactNode;
     title: string;
 }
@@ -93,12 +99,21 @@ interface PageBoxProps {
  * pop-up window did for one album or artist, with the page still in view. It never scrolls inside
  * itself, follows its content's height and folds both ways. Escape inside closes it.
  */
-export const PageBox = ({ boxKey, children, focusFirst, onClose, sub, title }: PageBoxProps) => {
+export const PageBox = ({
+    boxKey,
+    children,
+    focusFirst,
+    onClose,
+    stage = '',
+    sub,
+    title,
+}: PageBoxProps) => {
     const { t } = useTranslation();
     const open = usePageBoxOpen(boxKey);
     const asks = useSyncExternalStore(pageBoxes.subscribe, () => pageBoxes.askCount(boxKey));
     const drawn = useDrawnWhileFolding(open, onClose);
     const section = useRef<HTMLElement>(null);
+    useKeepTopInView(section, stage, anyChange);
 
     // Each ask brings the box into view once it has its size; the ask is taken only then, so an
     // effect run twice (or a page still arriving) does not lose it.

@@ -1,6 +1,6 @@
 import { generatePath } from 'react-router';
 
-import type { PollState } from './album-override';
+import type { LeaveDecision, PollState } from './album-override';
 
 import { decideLeaveAfterJob } from './album-override';
 import { forgetAlbumCovers } from './forget-album-covers';
@@ -10,14 +10,16 @@ import { AppRoute } from '/@/renderer/router/routes';
 
 /**
  * Leave the album page a finished apply / remove left dead, from whichever surface
- * started the job (the dialog, or Undo in the data panel) and whether or not it is
- * still open. The decision is {@link decideLeaveAfterJob}; this only goes where it
+ * started the job (the album page's box, or Undo in Library Matches) and whether or not
+ * it is still open. The decision is {@link decideLeaveAfterJob}; this only goes where it
  * says. `startRow` is the override row the caller held BEFORE starting the job: an
  * undo can end before any row was polled, and the decision must not depend on the
- * last row the poll saw. Not harnessed: it needs the router's routes.
+ * last row the poll saw. `beforeLeave` is told the decision first, so a box can go along
+ * to the page that is about to open. Not harnessed: it needs the router's routes.
  */
 export const leaveAfterAlbumJob = (input: {
     artistId: string;
+    beforeLeave?: (decision: LeaveDecision) => void;
     deadAlbumId: string;
     ended: PollState;
     kind: 'apply' | 'remove';
@@ -34,6 +36,7 @@ export const leaveAfterAlbumJob = (input: {
         pathname: currentRoutePath(),
         startRow: input.startRow,
     });
+    input.beforeLeave?.(decision);
     if (decision.kind === 'album') {
         leaveTo(generatePath(AppRoute.LIBRARY_ALBUMS_DETAIL, { albumId: decision.id }));
     } else if (decision.kind === 'artist') {

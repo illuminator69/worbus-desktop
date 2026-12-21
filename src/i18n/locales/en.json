@@ -2160,6 +2160,20 @@
             "intro": "What lb-bot holds on your behalf: the MusicBrainz matches you chose, the ones worth a look, and the tag changes it can undo.",
             "title": "Library Matches"
         },
+        "matchBox": {
+            "changeCover": "Change the cover",
+            "coverSaved": "The cover was saved.",
+            "editions": "Editions",
+            "hideChanges": "Hide changes",
+            "leaveAnyTime": "Leave this page any time. The change also shows in Library Matches.",
+            "newCover": "New cover chosen",
+            "notChanged": "{{album}} was not changed. {{reason}}",
+            "pasteRelease": "Not listed? Paste a release",
+            "showAll": "Show all {{count}}",
+            "showChanges": "Show changes",
+            "title": "Fix album match",
+            "which": "Which release is this album?"
+        },
         "missingAlbum": {
             "edition": "Edition"
         },

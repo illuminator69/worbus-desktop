@@ -450,11 +450,9 @@ export const tagLineFor = (input: {
     return { files: input.files, kind: 'id', releaseMbid: input.releaseMbid };
 };
 
-/** Why "Open" lands on the artist page: the retagged album has no id to open yet. */
+/** Why a finished apply opens the artist page: the retagged album has no id to open yet. */
 export const landingNote = (kind: 'apply' | 'remove', albumId: string): null | string =>
-    kind === 'apply' && !albumId
-        ? 'Navidrome has not indexed the retagged album yet, so this opens the artist page instead.'
-        : null;
+    kind === 'apply' && !albumId ? 'Navidrome has not indexed the retagged album yet.' : null;
 
 // ---------------------------------------------------------------------------
 // What the commit button does, and which covers to ask for
@@ -516,19 +514,6 @@ export const previewCounts = (summary: PreviewSummary): [string, string, string]
     `${plural(summary.noSlot, 'file', 'files')} ${summary.noSlot === 1 ? 'has' : 'have'} no place on this release`,
     `${plural(summary.missing, 'track', 'tracks')} of the release ${summary.missing === 1 ? 'has' : 'have'} no file`,
 ];
-
-export type AfterOverride = { id: string; kind: 'album' | 'artist' } | { kind: 'none' };
-
-/**
- * Where to go once an apply or remove has finished. The album id the modal was
- * opened with is dead (a retag changes it); the row's current `albumId` is the
- * album again, "" while Navidrome has not indexed it - then the artist page.
- */
-export const nextAfterOverride = (albumId: string, artistId: string): AfterOverride => {
-    if (albumId) return { id: albumId, kind: 'album' };
-    if (artistId) return { id: artistId, kind: 'artist' };
-    return { kind: 'none' };
-};
 
 /**
  * {@link decideLeave} for a job that has ended. Whether the release changed comes
@@ -686,10 +671,7 @@ export const decideLeave = (input: {
 //
 // So the seed (X1), the silence clock (X2) and what is remembered afterwards (X3)
 // are testable with a fake clock and a scripted server (`job-runner.harness.ts`);
-// the React hook only supplies the real clock and the real read. Lives here, not in
-// its own module, because the harness runs under Node's type stripping, where a
-// relative import between two of these modules cannot carry the `.ts` suffix tsc
-// refuses.
+// its callers only supply the real clock and the real read.
 
 const finished = new Set<string>();
 

@@ -14,7 +14,6 @@ import {
 } from '/@/renderer/features/discography/album-page-state';
 import { PillTone, ReleasePill } from '/@/renderer/features/discography/components/release-pill';
 import scanStyles from '/@/renderer/features/discography/components/scan.module.css';
-import { openAlbumMatchModal } from '/@/renderer/features/lbbot/components/album-match-modal';
 import { RequestSteps } from '/@/renderer/features/lbbot/components/request-steps';
 import { SourceCards, SourceRefusal } from '/@/renderer/features/lbbot/components/source-cards';
 import {
@@ -56,6 +55,7 @@ import {
     heldTracks,
     searchProgressLine,
 } from '/@/renderer/features/lbbot/gap-stage';
+import { albumMatchJobs } from '/@/renderer/features/lbbot/hooks/follow-album-job';
 import { useKeepTopInView } from '/@/renderer/features/lbbot/hooks/use-keep-top-in-view';
 import {
     allowMp3ForAlbum,
@@ -89,6 +89,8 @@ import { gapPositionLabel, gapShowsDisc } from '/@/renderer/features/lbbot/utils
 import { Fold } from '/@/renderer/features/motion/fold';
 import { GrowBox } from '/@/renderer/features/motion/grow-box';
 import { HoldWhile } from '/@/renderer/features/motion/hold-while';
+import { openerOf } from '/@/renderer/features/page-box/page-box';
+import { pageBoxes, pageBoxKey } from '/@/renderer/features/page-box/page-boxes';
 import {
     ClipButton,
     PlayClipsButton,
@@ -196,6 +198,12 @@ const useTrackLabel = () => {
                 return String(state).replace('_', ' ');
         }
     };
+};
+
+/** One box open at a time, unless lb-bot is at work for the other. Focus stays where it was pressed. */
+const closeMatchBox = (albumId: string) => {
+    const job = albumMatchJobs.get(albumId);
+    if (!job || job.ended) pageBoxes.close(pageBoxKey('albumMatch', albumId), false);
 };
 
 /** Where the album-page state a context-menu entry sends asks the box to open. */
@@ -453,12 +461,13 @@ const GapBox = ({
     useEffect(() => {
         if (!asked || consumedAsks.has(location.key)) return;
         consumedAsks.add(location.key);
+        closeMatchBox(albumId);
         const next = gapViewOnAsk(gapViews.get(groupId) ?? 'folded', asked);
         gapViews.set(groupId, next);
         setViewState(next);
         const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         root.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' });
-    }, [asked, groupId, location.key]);
+    }, [albumId, asked, groupId, location.key]);
 
     // The tracklist follows a fill that lands during the visit (Worbus for Android's `watchGapLanding`): the
     // album is read again a few seconds on, and again while it holds fewer songs than lb-bot counts.
@@ -557,6 +566,7 @@ const GapBox = ({
 
     /** Fill gaps: the same box turns to the sources, asking only when lb-bot holds none and is not looking. */
     const fillGaps = () => {
+        closeMatchBox(albumId);
         setView('sources');
         const looking =
             gap?.sourceTask?.status === 'queued' || gap?.sourceTask?.status === 'running';
@@ -650,15 +660,17 @@ const GapBox = ({
     const openInLbBot = webUrl
         ? () => window.open(`${webUrl}/#/gaps/${encodeURIComponent(groupId)}`, '_blank')
         : null;
-    const wrongEdition =
-        albumControls && gap?.albumId
-            ? () =>
-                  openAlbumMatchModal({
-                      albumId: gap.albumId,
-                      artistId: gap.artistId || undefined,
-                      title: gap.album || albumName,
-                  })
-            : null;
+    // Fix album match is the box above this one: this folds, that opens. Under the page's album id,
+    // not the gap record's (one release can stand for several album ids).
+    const wrongEdition = albumControls
+        ? () => {
+              setView('folded');
+              pageBoxes.open(
+                  pageBoxKey('albumMatch', albumId),
+                  openerOf(root.current?.querySelector('[data-gap-toggle]')),
+              );
+          }
+        : null;
 
     // The tracks a search or fetch is for (B-231: less those a pending match holds downloaded).
     const missing = gap ? gapTracksToFetch(gap) : [];

@@ -18,7 +18,6 @@ import {
     isRunning,
     jobProgress,
     landingNote,
-    nextAfterOverride,
     outcomeSentence,
     POLL_INTERVAL_MS,
     pollStart,
@@ -359,12 +358,6 @@ test('outcomeSentence: problems are counted by problems, not by files (X9) - the
 test('outcomeSentence: failed and removed', () => {
     assert.match(outcomeSentence('apply', row('failed', { done: 2, total: 10 })), /did not finish/);
     assert.equal(outcomeSentence('remove', null), 'lb-bot put the previous tags back.');
-});
-
-test('nextAfterOverride: the new album when lb-bot knows its id, else the artist', () => {
-    assert.deepEqual(nextAfterOverride('al-9', 'ar-1'), { id: 'al-9', kind: 'album' });
-    assert.deepEqual(nextAfterOverride('', 'ar-1'), { id: 'ar-1', kind: 'artist' });
-    assert.deepEqual(nextAfterOverride('', ''), { kind: 'none' });
 });
 
 // --- editions --------------------------------------------------------------

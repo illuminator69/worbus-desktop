@@ -1,0 +1,11 @@
+.table {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 2px var(--theme-spacing-sm);
+    align-items: baseline;
+    font-size: var(--theme-font-size-sm);
+}
+
+.dim {
+    opacity: 0.55;
+}

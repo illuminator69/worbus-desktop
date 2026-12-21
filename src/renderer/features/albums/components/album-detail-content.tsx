@@ -24,6 +24,7 @@ import { aboutRow } from '/@/renderer/features/albums/album-page-layout';
 import { albumQueries } from '/@/renderer/features/albums/api/album-api';
 import { AlbumInfiniteCarousel } from '/@/renderer/features/albums/components/album-infinite-carousel';
 import { useRemoteAwarePlayerSong } from '/@/renderer/features/hub/hooks/use-remote-aware';
+import { AlbumMatchBox } from '/@/renderer/features/lbbot/components/album-match-box';
 import { AlbumGapBox } from '/@/renderer/features/lbbot/components/gap-box';
 import { SimilarAlbumsShelf } from '/@/renderer/features/lbbot/components/similar-albums-shelf';
 import { useLbBotAlbumMeta } from '/@/renderer/features/lbbot/hooks/use-lbbot';
@@ -477,6 +478,11 @@ export const AlbumDetailContent = () => {
                             </div>
                         )}
                     </div>
+                )}
+                {/* Fix album match, once asked for: also on a page with no songs. Keyed by the
+                    album, so a new id's box is never the old one's folding away. */}
+                {detailQuery?.data && (
+                    <AlbumMatchBox album={detailQuery.data} key={detailQuery.data.id} />
                 )}
                 {detailQuery?.data?.songs && detailQuery.data.songs.length > 0 && (
                     <div className={styles.songsColumn}>

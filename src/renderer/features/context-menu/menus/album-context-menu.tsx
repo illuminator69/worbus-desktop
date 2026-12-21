@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import { AddToPlaylistAction } from '/@/renderer/features/context-menu/actions/add-to-playlist-action';
 import { DownloadAction } from '/@/renderer/features/context-menu/actions/download-action';
@@ -15,6 +15,7 @@ import { SetFavoriteAction } from '/@/renderer/features/context-menu/actions/set
 import { SetRatingAction } from '/@/renderer/features/context-menu/actions/set-rating-action';
 import { ShareAction } from '/@/renderer/features/context-menu/actions/share-action';
 import { ContextMenuPreview } from '/@/renderer/features/context-menu/components/context-menu-preview';
+import { openerOf } from '/@/renderer/features/page-box/page-box';
 import { ContextMenu } from '/@/shared/components/context-menu/context-menu';
 import { Album, LibraryItem } from '/@/shared/types/domain-types';
 
@@ -29,9 +30,18 @@ export const AlbumContextMenu = ({ items, type }: AlbumContextMenuProps) => {
         return { ids };
     }, [items]);
 
+    // "Fix album match" opens a box in the page, which takes focus: only then the menu must not give
+    // it back to the control it was opened from. The box does that when it closes, so what had focus
+    // before the menu opened is kept for it here.
+    const [opener] = useState(() => openerOf(document.activeElement));
+    const openedBox = useRef(false);
+
     return (
         <ContextMenu.Content
             bottomStickyContent={<ContextMenuPreview items={items} itemType={type} />}
+            onCloseAutoFocus={(event) => {
+                if (openedBox.current) event.preventDefault();
+            }}
         >
             <SelectAction />
             <PlayAction ids={ids} itemType={LibraryItem.ALBUM} />
@@ -48,7 +58,13 @@ export const AlbumContextMenu = ({ items, type }: AlbumContextMenuProps) => {
             <FindMissingTracksAction album={items.length === 1 ? items[0] : undefined} />
             {/* Renders nothing unless the hub advertises the album-override
                 routes; single selection only. */}
-            <FixAlbumMatchAction album={items.length === 1 ? items[0] : undefined} />
+            <FixAlbumMatchAction
+                album={items.length === 1 ? items[0] : undefined}
+                onOpenBox={() => {
+                    openedBox.current = true;
+                }}
+                opener={opener}
+            />
             <RefreshAboutAction album={items.length === 1 ? items[0] : undefined} />
             <ShareAction ids={ids} itemType={LibraryItem.ALBUM} />
             <ContextMenu.Divider />

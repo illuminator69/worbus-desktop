@@ -7,9 +7,32 @@ import {
 } from '/@/renderer/features/lbbot/utils/album-override';
 import { MatchSection, sectionSearch } from '/@/renderer/features/lbbot/utils/matches-page';
 import { AppRoute } from '/@/renderer/router/routes';
-import { closeAllModals } from '/@/shared/components/modal/modal';
+import { Button } from '/@/shared/components/button/button';
+import { Group } from '/@/shared/components/group/group';
 import { Stack } from '/@/shared/components/stack/stack';
 import { Text } from '/@/shared/components/text/text';
+
+/** What went wrong, in lb-bot's words where it had any, and Try again where that may help. */
+export const FailedLine = ({
+    message,
+    onRetry,
+    retryLabel = 'Try again',
+}: {
+    message: string;
+    onRetry?: () => void;
+    retryLabel?: string;
+}) => (
+    <Group gap="sm">
+        <Text c="red" role="alert" size="sm">
+            {message}
+        </Text>
+        {onRetry && (
+            <Button onClick={onRetry} size="compact-sm" variant="default">
+                {retryLabel}
+            </Button>
+        )}
+    </Group>
+);
 
 /**
  * The problems a job reported, under their count (X9). Shown whenever a row is
@@ -45,7 +68,7 @@ export const JobFailures = ({
 
 /**
  * X3: "lb-bot is still working. The result will show on the Library Matches page."
- * with the page's name as the link that goes there (closing the dialog it sits in).
+ * with the page's name as the link that goes there.
  * B-406 review L3: open on the section where the result shows (the page now opens on To fix
  * while lb-bot has something to fix).
  */
@@ -54,10 +77,7 @@ export const StillWorking = ({ section }: { section: MatchSection }) => {
     return (
         <Text size="sm">
             {lead}
-            <Link
-                onClick={() => closeAllModals()}
-                to={{ pathname: AppRoute.LIBRARY_MATCHES, search: sectionSearch(section) }}
-            >
+            <Link to={{ pathname: AppRoute.LIBRARY_MATCHES, search: sectionSearch(section) }}>
                 {MATCHES_PAGE_NAME}
             </Link>
             {tail}

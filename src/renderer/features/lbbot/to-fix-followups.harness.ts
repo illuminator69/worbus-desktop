@@ -68,7 +68,7 @@ test('still_working_links_to_the_result_not_to_fix', () => {
     assert.match(still, /search: sectionSearch\(section\)/, 'StillWorking links to the bare page');
     assert.equal(matches.sectionSearch('albums'), '?section=albums');
     assert.match(
-        read('src/renderer/features/lbbot/components/album-match-modal.tsx'),
+        read('src/renderer/features/lbbot/components/album-match-box.tsx'),
         /<StillWorking section="albums"/,
     );
     assert.match(

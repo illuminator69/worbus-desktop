@@ -1241,7 +1241,7 @@ export const useAlbumRgidLookup = (artist: string, title: string, enabled: boole
             if (!query) return null;
             const result = await lbBot!.albumLookupChecked(query);
             // A failed lookup THROWS: an error is not kept as an answer, and the
-            // modal says the lookup failed (not that lb-bot does not know the album).
+            // box says the lookup failed (not that lb-bot does not know the album).
             if (!result.ok || !result.data) throw new LbBotReadError(result);
             return pickAlbumCandidate(result.data, { artist, title });
         },
@@ -1297,7 +1297,7 @@ export const removeAlbumOverride = async (id: string): Promise<LbBotResult<LbBot
 /**
  * Follow an apply or a remove: `GET /lb/album/override?id=` every 2 s through the
  * pure {@link pollStep} machine (a failed poll is not an answer; three minutes
- * and it gives up). The loop outlives the modal on purpose - closing the dialog
+ * and it gives up). The loop outlives the row that started it on purpose - leaving the page
  * does not stop lb-bot - and refreshes the override list when it ends, mounted
  * or not. The `library` frame the hub relays when Navidrome has re-indexed is
  * what refreshes the album and discography queries; nothing here refetches those.
@@ -1356,7 +1356,8 @@ const useJobPoll = <TRow extends PollRow>(read: (id: string) => Promise<PollAnsw
     return { reset, start, state };
 };
 
-const readAlbumRow = async (id: string): Promise<PollAnswer<LbBotAlbumOverrideRow>> => {
+/** One read of an album override's row, as `runJob` takes it (also outside a component). */
+export const readAlbumRow = async (id: string): Promise<PollAnswer<LbBotAlbumOverrideRow>> => {
     const result = await lbBot!
         .albumOverride({ id })
         .catch(

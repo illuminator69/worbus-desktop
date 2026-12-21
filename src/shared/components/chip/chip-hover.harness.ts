@@ -206,8 +206,10 @@ const SITES: { file: string; local: string[] }[] = [
     { file: 'src/renderer/features/lbbot/components/source-cards.tsx', local: ['head'] },
     // Home's Continue listening cards: a surface card, so the surface Button's response.
     { file: 'src/renderer/features/home/components/continue-listening-row.tsx', local: ['card'] },
-    // lb-bot's album match modal: the cover choices (the chosen one `aria-pressed`).
-    { file: 'src/renderer/features/lbbot/components/album-match-modal.tsx', local: ['cover'] },
+    // lb-bot's album match box: the cover choices (the chosen one `aria-pressed`), and the editions,
+    // which are Find sources cards.
+    { file: 'src/renderer/features/lbbot/components/album-match-covers.tsx', local: ['cover'] },
+    { file: 'src/renderer/features/lbbot/components/edition-cards.tsx', local: ['head'] },
 ];
 
 /** Each `className={…}` expression in a file, braces balanced. */
