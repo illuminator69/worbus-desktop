@@ -45,7 +45,7 @@ export const ContextMenuContext = createContext<ContextMenuContext | null>(null)
 interface ContentProps {
     bottomStickyContent?: ReactNode;
     children: ReactNode;
-    onCloseAutoFocus?: (event: FocusEvent) => void;
+    onCloseAutoFocus?: (event: Event) => void;
     onEscapeKeyDown?: (event: KeyboardEvent) => void;
     onFocusOutside?: (event: FocusEvent) => void;
     onPointerDownOutside?: (event: PointerEvent) => void;
@@ -121,7 +121,7 @@ export function ContextMenu(props: ContextMenuProps) {
 }
 
 function Content(props: ContentProps) {
-    const { bottomStickyContent, children, stickyContent } = props;
+    const { bottomStickyContent, children, onCloseAutoFocus, stickyContent } = props;
     const { input, open } = useContext(ContextMenuContext) as ContextMenuContext;
     const isTouch = input === 'touch';
 
@@ -132,6 +132,9 @@ function Content(props: ContentProps) {
                     <RadixContextMenu.Content
                         asChild
                         className={styles.content}
+                        // An item that moves focus itself (a box opened in the page) prevents Radix's
+                        // return of it to whatever had it before the menu.
+                        onCloseAutoFocus={onCloseAutoFocus}
                         // A finger resting on a row fires the browser's contextmenu when it lifts (Windows):
                         // inside an open menu it means nothing (in the dev app it would pop "Inspect element").
                         onContextMenu={(event) => event.preventDefault()}
