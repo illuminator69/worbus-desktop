@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import {
+    pickedIn,
     refusalSaysListIsStale,
     shownSelection,
     sourceKey,
@@ -216,7 +217,7 @@ export const useAlbumRequest = ({
         setRefusal(null);
     }, []);
     const rows = useMemo(() => sources.sources ?? [], [sources.sources]);
-    const selectedId = shownSelection(rows, chosen?.id ?? null);
+    const selectedId = shownSelection(rows, pickedIn(rows, chosen));
     const selected = rows.find((row) => row.id === selectedId) ?? null;
     // The album's listing rides along with its sources; a card shows it once chosen.
     const filesFor = useCallback(

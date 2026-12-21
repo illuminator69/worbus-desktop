@@ -9,6 +9,7 @@ import {
     isSafeSource,
     listingNeedsAsking,
     oneTapReview,
+    pickedIn,
     refusalSaysListIsStale,
     refusalUnder,
     shownSelection,
@@ -133,6 +134,22 @@ test('a listing is kept by the folder it lists, not by its place in one search',
     assert.notEqual(sourceKey(first), sourceKey(again));
     assert.equal(sourceKey(first), sourceKey(moved));
     assert.notEqual(sourceKey(first), sourceKey(source({ folder: 'A', id: 0, peer: 'q' })));
+});
+
+test('a pick follows its folder through a new search, never its place in the list', () => {
+    const a = source({ folder: 'A', id: 0, peer: 'p', recommended: false });
+    const b = source({ folder: 'B', id: 1, peer: 'q', recommended: false });
+    // Search again: C came in at B's old place, and B moved down.
+    const c = source({ folder: 'C', id: 1, otherVersions: true, peer: 'r', recommended: false });
+    const moved = { ...b, id: 2 };
+    assert.equal(pickedIn([a, b], b), 1);
+    assert.equal(pickedIn([a, c, moved], b), 2);
+    // B is gone: nothing is picked, least of all C, and the box falls back to the safe one or none.
+    assert.equal(pickedIn([a, c], b), null);
+    assert.equal(shownSelection([a, c], pickedIn([a, c], b)), null);
+    const safe = source({ folder: 'S', id: 0, peer: 's' });
+    assert.equal(shownSelection([safe, c], pickedIn([safe, c], b)), 0);
+    assert.equal(pickedIn([a, b], null), null);
 });
 
 test('a refusal says the list is stale by its code, else by its status, never by its words', () => {

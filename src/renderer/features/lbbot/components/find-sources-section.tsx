@@ -3,11 +3,10 @@ import { useTranslation } from 'react-i18next';
 import styles from './album-request-box.module.css';
 
 import scanStyles from '/@/renderer/features/discography/components/scan.module.css';
-import { confirmDownloadAnyway } from '/@/renderer/features/lbbot/components/download-anyway-confirm';
+import { DownloadAnywayAsk } from '/@/renderer/features/lbbot/components/download-anyway-ask';
 import { SourceCards, SourceRefusal } from '/@/renderer/features/lbbot/components/source-cards';
 import { refusalUnder } from '/@/renderer/features/lbbot/components/source-cards-model';
 import { type AlbumRequest } from '/@/renderer/features/lbbot/hooks/use-album-request';
-import { DOWNLOAD_ANYWAY } from '/@/renderer/features/lbbot/utils/album-download';
 import { pickedDownload } from '/@/renderer/features/lbbot/utils/download-anyway-request';
 import { Button } from '/@/shared/components/button/button';
 import { Select } from '/@/shared/components/select/select';
@@ -128,29 +127,28 @@ export const FindSourcesSection = ({ request }: { request: AlbumRequest }) => {
                 onSelect={request.select}
                 renderUnderSelected={(source) => {
                     const refusal = refusalUnder(request.refusal, source);
-                    // B-650 (C-8): a row named as other versions offers "Download it anyway…"
-                    // in place of the ordinary download, behind the one confirmation.
+                    // B-650 (C-8): a row named as other versions says what downloading it does, over
+                    // "Download anyway" in place of the ordinary download. It is never chosen for
+                    // the user, so that button is already the second deliberate press.
                     const pick = pickedDownload(source);
-                    const anyway = pick.action === 'downloadAnyway';
                     return (
                         <div className={styles.underCard}>
-                            <Button
-                                data-download={anyway ? 'anyway' : ''}
-                                disabled={request.busy}
-                                loading={request.starting}
-                                onClick={() =>
-                                    anyway
-                                        ? confirmDownloadAnyway(
-                                              () => void request.download(pick.options),
-                                          )
-                                        : void request.download(pick.options)
-                                }
-                                variant={anyway ? 'default' : 'filled'}
-                            >
-                                {anyway
-                                    ? DOWNLOAD_ANYWAY.action
-                                    : t('naviConnect.albumPage.downloadFromHere')}
-                            </Button>
+                            {pick.action === 'downloadAnyway' ? (
+                                <DownloadAnywayAsk
+                                    busy={request.busy}
+                                    onConfirm={() => void request.download(pick.options)}
+                                />
+                            ) : (
+                                <Button
+                                    data-download=""
+                                    disabled={request.busy}
+                                    loading={request.starting}
+                                    onClick={() => void request.download(pick.options)}
+                                    variant="filled"
+                                >
+                                    {t('naviConnect.albumPage.downloadFromHere')}
+                                </Button>
+                            )}
                             {/* B-238: a refusal says why right here, in lb-bot's words. */}
                             {refusal && (
                                 <SourceRefusal

@@ -122,6 +122,17 @@ export const shownSelection = (
 export const sourceKey = (source: Pick<LbBotGapSource, 'folder' | 'peer'>): string =>
     `${source.peer}\n${source.folder}`;
 
+/**
+ * The user's pick in the list shown now, by its folder: after Search again the id it had can be
+ * another folder's, which would then sit chosen (a flagged one too) without a tap. Null when the
+ * folder is no longer listed.
+ */
+export const pickedIn = (
+    rows: Pick<LbBotGapSource, 'folder' | 'id' | 'peer'>[],
+    chosen: null | Pick<LbBotGapSource, 'folder' | 'peer'>,
+): null | number =>
+    chosen ? (rows.find((row) => sourceKey(row) === sourceKey(chosen))?.id ?? null) : null;
+
 /** The rank lb-bot gave the folder, 1 first; the list position when it sent none. */
 export const sourceRank = (source: Pick<LbBotGapSource, 'id' | 'rank'>): number =>
     source.rank || source.id + 1;

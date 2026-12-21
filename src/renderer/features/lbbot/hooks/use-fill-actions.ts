@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { generatePath, useNavigate } from 'react-router';
 
-import { confirmDownloadAnyway } from '/@/renderer/features/lbbot/components/download-anyway-confirm';
 import { FillButton, offeredButtons } from '/@/renderer/features/lbbot/fill-vocabulary';
 import {
     allowMp3AndRetry,
@@ -49,6 +48,19 @@ export const useFillActions = (row: LedgerRow) => {
     // MP3 opt-in (Open album, Add to wishlist and Dismiss stay).
     const downloadsShown = useLbBotDownloadsShown();
 
+    // B-650 (C-8): "Download it anyway…" asks where it was pressed. The question is about the row as
+    // it stood then: a row that has changed since, or downloading turned off, drops it.
+    const [askedOf, setAskedOf] = useState('');
+    const stands = JSON.stringify([
+        row.key,
+        row.state,
+        row.settled,
+        row.outcome,
+        row.forceable,
+        row.reason,
+    ]);
+    const asking = downloadsShown && askedOf === stands;
+
     const call = async (action: () => Promise<boolean>) => {
         setBusy(true);
         const ok = await action();
@@ -92,8 +104,8 @@ export const useFillActions = (row: LedgerRow) => {
             ),
         cancel: () => void call(() => cancelFill(row)),
         dismiss: () => dismiss(row.key),
-        // B-650 (C-8): the one confirmation, then C-1's second shape.
-        downloadAnyway: () => confirmDownloadAnyway(() => void downloadAnyway()),
+        // B-650 (C-8): the one question, then C-1's second shape.
+        downloadAnyway: () => setAskedOf(stands),
         openAlbum: () => {
             if (row.rgid)
                 navigate(generatePath(AppRoute.EXTERNAL_ALBUM_DETAIL, { rgid: row.rgid }));
@@ -114,6 +126,16 @@ export const useFillActions = (row: LedgerRow) => {
     };
 
     return {
+        /** The question to draw in place of the buttons while it is asked. */
+        anywayAsk: asking
+            ? {
+                  cancel: () => setAskedOf(''),
+                  confirm: () => {
+                      setAskedOf('');
+                      void downloadAnyway();
+                  },
+              }
+            : null,
         busy,
         label: (button: FillButton) => FILL_BUTTON_LABEL[button],
         run: (button: FillButton) => actions[button](),

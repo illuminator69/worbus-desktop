@@ -7,6 +7,10 @@ import styles from './album-request-box.module.css';
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { ReleasePill } from '/@/renderer/features/discography/components/release-pill';
 import { albumBoxView, requestStage } from '/@/renderer/features/discography/request-stage';
+import {
+    DownloadAnywayFold,
+    useAnywayFocus,
+} from '/@/renderer/features/lbbot/components/download-anyway-ask';
 import { FindSourcesSection } from '/@/renderer/features/lbbot/components/find-sources-section';
 import { RequestSteps } from '/@/renderer/features/lbbot/components/request-steps';
 import { describeFill, SHORT_STATE } from '/@/renderer/features/lbbot/fill-vocabulary';
@@ -142,6 +146,8 @@ const RequestBody = ({
     const now = useNow(!row.settled || row.retryAt > 0);
     const view = describeFill(row, now);
     const actions = useFillActions(row);
+    const waysRef = useRef<HTMLDivElement>(null);
+    useAnywayFocus(waysRef, !!actions.anywayAsk);
     const failed = stage === 'failed';
     const state = (row.state || 'searching') as LbBotFillState;
     const pill =
@@ -227,47 +233,52 @@ const RequestBody = ({
                     </p>
                 )}
                 {view.explain && <p className={styles.line}>{view.explain}</p>}
-                <div className={styles.buttons}>
-                    {stage === 'inLibrary' && ownedAlbumId ? (
-                        <Button
-                            onClick={() =>
-                                navigate(
-                                    generatePath(AppRoute.LIBRARY_ALBUMS_DETAIL, {
-                                        albumId: ownedAlbumId,
-                                    }),
-                                )
-                            }
-                            size="compact-sm"
-                            variant="filled"
-                        >
-                            {actions.label('openAlbum')}
-                        </Button>
-                    ) : (
-                        view.buttons
-                            // "Open album" on this page would open this page: shown only once there is a library album.
-                            .filter((button) => button !== 'openAlbum')
-                            // B-650: "Download it anyway…" for an admin only (lb-bot strips
-                            // `forceable` for anyone else too).
-                            .filter(
-                                (button) =>
-                                    button !== 'downloadAnyway' ||
-                                    actions.shown([button]).length > 0,
-                            )
-                            .map((button) => (
+                <div ref={waysRef}>
+                    <DownloadAnywayFold ask={actions.anywayAsk} busy={actions.busy} />
+                    <Fold name="request-buttons" open={!actions.anywayAsk}>
+                        <div className={styles.buttons}>
+                            {stage === 'inLibrary' && ownedAlbumId ? (
                                 <Button
-                                    data-request-button={button}
-                                    disabled={actions.busy && button !== 'dismiss'}
-                                    key={button}
-                                    onClick={() => actions.run(button)}
+                                    onClick={() =>
+                                        navigate(
+                                            generatePath(AppRoute.LIBRARY_ALBUMS_DETAIL, {
+                                                albumId: ownedAlbumId,
+                                            }),
+                                        )
+                                    }
                                     size="compact-sm"
-                                    variant={button === 'retry' ? 'filled' : 'default'}
+                                    variant="filled"
                                 >
-                                    {button === 'cancel'
-                                        ? t('naviConnect.request.cancelRequest')
-                                        : actions.label(button)}
+                                    {actions.label('openAlbum')}
                                 </Button>
-                            ))
-                    )}
+                            ) : (
+                                view.buttons
+                                    // "Open album" on this page would open this page: shown only once there is a library album.
+                                    .filter((button) => button !== 'openAlbum')
+                                    // B-650: "Download it anyway…" for an admin only (lb-bot strips
+                                    // `forceable` for anyone else too).
+                                    .filter(
+                                        (button) =>
+                                            button !== 'downloadAnyway' ||
+                                            actions.shown([button]).length > 0,
+                                    )
+                                    .map((button) => (
+                                        <Button
+                                            data-request-button={button}
+                                            disabled={actions.busy && button !== 'dismiss'}
+                                            key={button}
+                                            onClick={() => actions.run(button)}
+                                            size="compact-sm"
+                                            variant={button === 'retry' ? 'filled' : 'default'}
+                                        >
+                                            {button === 'cancel'
+                                                ? t('naviConnect.request.cancelRequest')
+                                                : actions.label(button)}
+                                        </Button>
+                                    ))
+                            )}
+                        </div>
+                    </Fold>
                 </div>
             </div>
         </div>

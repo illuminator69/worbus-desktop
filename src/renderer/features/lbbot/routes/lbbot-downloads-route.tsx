@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, Link, useSearchParams } from 'react-router';
 
@@ -6,6 +6,10 @@ import styles from './lbbot-downloads-route.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { allows } from '/@/renderer/features/hub/utils/hub-roles';
+import {
+    DownloadAnywayFold,
+    useAnywayFocus,
+} from '/@/renderer/features/lbbot/components/download-anyway-ask';
 import { ResolveLinkBox } from '/@/renderer/features/lbbot/components/resolve-link-box';
 import { activityPageCopy } from '/@/renderer/features/lbbot/components/wishlist-copy';
 import { WishlistList } from '/@/renderer/features/lbbot/components/wishlist-list';
@@ -77,13 +81,15 @@ const useNow = (): number => {
 
 const FillRow = ({ now, row }: { now: number; row: LedgerRow }) => {
     // F7: the same actions as the album page's request box, so one row offers the same buttons.
-    const { busy, label, run, shown } = useFillActions(row);
+    const { anywayAsk, busy, label, run, shown } = useFillActions(row);
+    const rowRef = useRef<HTMLDivElement>(null);
+    useAnywayFocus(rowRef, !!anywayAsk);
     const downloadsShown = useLbBotDownloadsShown();
     const view = describeFill(row, now, downloadsShown);
     const failed = row.settled && row.outcome !== 'done';
 
     return (
-        <div className={styles.row}>
+        <div className={styles.row} ref={rowRef}>
             {/* Cover art straight from the Archive: lb-bot's own cover route serves
                 Navidrome art keyed by a Navidrome album id, which a release the library
                 lacks does not have. The app's image, so a release with no Archive cover
@@ -121,10 +127,18 @@ const FillRow = ({ now, row }: { now: number; row: LedgerRow }) => {
                         {view.explain}
                     </Text>
                 )}
+                {/* The question, where the row has room for its words; the buttons keep their
+                    place meanwhile, unseen, so the row's text does not run wider and back. */}
+                <DownloadAnywayFold ask={anywayAsk} busy={busy} />
             </Stack>
-            <Group gap="xs">
+            <Group
+                gap="xs"
+                inert={!!anywayAsk}
+                style={anywayAsk ? { visibility: 'hidden' } : undefined}
+            >
                 {shown(view.buttons).map((button) => (
                     <Button
+                        data-request-button={button}
                         disabled={busy && button !== 'dismiss'}
                         key={button}
                         onClick={() => run(button)}
