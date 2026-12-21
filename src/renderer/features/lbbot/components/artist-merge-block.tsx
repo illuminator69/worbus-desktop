@@ -1,53 +1,61 @@
-import { useState } from 'react';
-import { generatePath } from 'react-router';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useTranslation } from 'react-i18next';
 
-import { JobFailures, StillWorking } from '/@/renderer/features/lbbot/components/job-failures';
+import {
+    FailedLine,
+    JobFailures,
+    StillWorking,
+} from '/@/renderer/features/lbbot/components/job-failures';
+import {
+    followMergeJob,
+    mergeJobs,
+    showMergeBlock,
+} from '/@/renderer/features/lbbot/hooks/follow-merge-job';
 import {
     startArtistMerge,
     undoArtistMerge,
     useLbBotAvailable,
     useLbBotSiblings,
     useMergeControls,
-    useMergeJobPoll,
     useMergePreview,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { canTryAgain, jobProgress } from '/@/renderer/features/lbbot/utils/album-override';
 import {
-    decideMergeLeave,
     defaultKeep,
     describeMergeFailure,
-    MERGE_SPEC,
     mergeableOthers,
     mergeBlockView,
     mergeOutcomeSentence,
     planMerge,
     previewSentence,
     siblingGroupFor,
-    UNDO_SPEC,
 } from '/@/renderer/features/lbbot/utils/artist-merge';
-import { currentRoutePath, leaveTo } from '/@/renderer/features/lbbot/utils/leave-page';
-import { AppRoute } from '/@/renderer/router/routes';
+import { Fold } from '/@/renderer/features/motion/fold';
+import { useFocusStaysInBox, useMountedRef } from '/@/renderer/features/page-box/page-box';
 import { Button } from '/@/shared/components/button/button';
 import { Group } from '/@/shared/components/group/group';
 import { Progress } from '/@/shared/components/progress/progress';
 import { Stack } from '/@/shared/components/stack/stack';
 import { Text } from '/@/shared/components/text/text';
+import { toast } from '/@/shared/components/toast/toast';
 import { LbBotMergeRow } from '/@/shared/types/lbbot-types';
 
 /**
- * "Merge into one name" (I-023), inside the artist match dialog: shown when lb-bot
- * lists this artist in a group of library artists with the same MusicBrainz id
- * (`siblings`) and the hub advertises the merge route. Pick the other spelling
- * (when there are several), which name to keep (default: the one with the most
- * albums), read lb-bot's "N files in M albums", apply, follow, done. Undo is in the
- * Library Matches page. Every sentence is a field of an answer.
+ * "Merge into one name" (I-023), at the foot of the artist match: one folded line, "Listed
+ * under 2 names", when lb-bot lists this artist in a group of library artists with the same
+ * MusicBrainz id (`siblings`) and the hub advertises the merge route. Unfolded: pick the other
+ * spelling (when there are several), which name to keep (default: the one with the most
+ * albums), read lb-bot's "N files in M albums", apply. The merge is followed outside this
+ * component (`followMergeJob`), so coming back shows the running one. Undo is in the Library
+ * Matches page. Every sentence is a field of an answer.
  */
 
 export const ArtistMergeBlock = ({ ndId }: { ndId: string }) => {
+    const { t } = useTranslation();
     const available = useLbBotAvailable();
     const controls = useMergeControls();
     const group = siblingGroupFor(useLbBotSiblings(), ndId);
-    const poll = useMergeJobPoll();
+    const job = useSyncExternalStore(mergeJobs.subscribe, () => mergeJobs.get(ndId));
 
     // X5: collaboration credits are not spellings - never offered, never merged.
     const others = mergeableOthers(group, ndId);
@@ -55,7 +63,10 @@ export const ArtistMergeBlock = ({ ndId }: { ndId: string }) => {
     const [keepPick, setKeepPick] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
-    const [started, setStarted] = useState(false);
+    const [open, setOpen] = useState(false);
+    const root = useRef<HTMLDivElement>(null);
+    const mounted = useMountedRef();
+    useFocusStaysInBox(root, job ? (job.ended ? 'ended' : 'running') : 'form');
 
     const self = group?.artists.find((a) => a.ndArtistId === ndId);
     const otherId = others.some((a) => a.ndArtistId === otherPick)
@@ -66,7 +77,7 @@ export const ArtistMergeBlock = ({ ndId }: { ndId: string }) => {
     const keepId = pair.some((a) => a.ndArtistId === keepPick) ? keepPick : defaultKeep(pair);
     const plan = planMerge(ndId, otherId, keepId);
 
-    const preview = useMergePreview(plan, !!plan && !started);
+    const preview = useMergePreview(plan, !!plan && open && !job);
     const previewFailure =
         preview.data && !preview.data.ok ? describeMergeFailure(preview.data) : null;
     const counts = preview.data?.ok ? preview.data.data : null;
@@ -74,16 +85,26 @@ export const ArtistMergeBlock = ({ ndId }: { ndId: string }) => {
     const view = mergeBlockView({
         controls,
         hasOthers: !!group && others.length > 0,
-        poll: poll.state
-            ? { kind: poll.state.spec === UNDO_SPEC ? 'undo' : 'merge', row: poll.state.row }
-            : null,
+        poll: job ? { kind: job.kind, row: job.state?.row ?? null } : null,
     });
-    if (view.kind === 'hidden') return null;
+    // On the screen: the end of this artist's merge is said here, not in a toast.
+    const isShown = view.kind !== 'hidden';
+    useEffect(() => {
+        if (!isShown || !root.current) return undefined;
+        return showMergeBlock(ndId, root.current);
+    }, [isShown, ndId]);
+    if (!isShown) return null;
 
-    const phase = poll.state?.phase ?? null;
-    const row: LbBotMergeRow | null = poll.state?.row ?? null;
-    const isUndo = poll.state?.spec === UNDO_SPEC;
+    const phase = job?.state?.phase ?? 'polling';
+    const row: LbBotMergeRow | null = job?.state?.row ?? null;
+    const isUndo = job?.kind === 'undo';
     const progress = jobProgress(isUndo ? 'undo' : 'merge', row);
+
+    /** A refusal that comes back after the panel closed is still said. */
+    const refused = (message: string) => {
+        if (mounted.current) setError(message);
+        else toast.error({ message });
+    };
 
     const merge = async () => {
         if (!plan) return;
@@ -92,30 +113,14 @@ export const ArtistMergeBlock = ({ ndId }: { ndId: string }) => {
         const result = await startArtistMerge(plan);
         setBusy(false);
         if (!result.ok || !result.data) {
-            setError(describeMergeFailure(result).message);
+            refused(describeMergeFailure(result).message);
             return;
         }
-        setStarted(true);
-        const into = plan.ndId;
-        const from = plan.fromNdId;
-        // The rewritten spelling's id is dead once the merge lands; if that is the
-        // page being shown, move to the kept artist when the poll ends (dialog open or not).
-        poll.start(result.data.id, MERGE_SPEC, {
-            onEnd: (ended) => {
-                if (ended.phase !== 'settled') return;
-                const decision = decideMergeLeave({
-                    fromNdId: from,
-                    intoNdId: into,
-                    pathname: currentRoutePath(),
-                });
-                if (decision.kind === 'artist') {
-                    leaveTo(
-                        generatePath(AppRoute.LIBRARY_ALBUM_ARTISTS_DETAIL, {
-                            albumArtistId: decision.id,
-                        }),
-                    );
-                }
-            },
+        void followMergeJob({
+            kind: 'merge',
+            ndId,
+            plan,
+            rowId: result.data.id,
             seedState: result.data.state,
         });
     };
@@ -127,19 +132,38 @@ export const ArtistMergeBlock = ({ ndId }: { ndId: string }) => {
         const result = await undoArtistMerge(row.id);
         setBusy(false);
         if (!result.ok || !result.data) {
-            setError(describeMergeFailure(result).message);
+            refused(describeMergeFailure(result).message);
             return;
         }
-        poll.start(result.data.id, UNDO_SPEC, { seedState: result.data.state });
+        void followMergeJob({
+            kind: 'undo',
+            ndId,
+            plan: null,
+            rowId: result.data.id,
+            seedState: result.data.state,
+        });
     };
 
     return (
-        <Stack gap="xs" py="sm">
-            <Text fw={600} size="sm">
-                Merge into one name
-            </Text>
+        <Stack data-merge-block={view.kind} gap="xs" ref={root}>
             {view.kind === 'form' && (
-                <>
+                <div>
+                    <Button
+                        aria-expanded={open}
+                        data-merge-toggle=""
+                        onClick={() => setOpen((value) => !value)}
+                        size="compact-sm"
+                        variant="subtle"
+                    >
+                        {t('naviConnect.matchBox.listedUnder', { count: others.length + 1 })}
+                    </Button>
+                </div>
+            )}
+            <Fold name="merge" open={open && view.kind === 'form'}>
+                <Stack gap="xs">
+                    <Text fw={600} size="sm">
+                        Merge into one name
+                    </Text>
                     <Text isMuted size="sm">
                         Your library lists this artist under more than one spelling, all with the
                         same MusicBrainz id.
@@ -182,45 +206,34 @@ export const ArtistMergeBlock = ({ ndId }: { ndId: string }) => {
                         </Text>
                     )}
                     {previewFailure && previewFailure.kind !== 'older' && (
-                        <Group gap="sm">
-                            <Text c="red" size="sm">
-                                {previewFailure.message}
-                            </Text>
-                            {canTryAgain(previewFailure) && (
-                                <Button
-                                    onClick={() => void preview.refetch()}
-                                    size="compact-sm"
-                                    variant="default"
-                                >
-                                    Try again
-                                </Button>
-                            )}
-                        </Group>
+                        <FailedLine
+                            message={previewFailure.message}
+                            onRetry={
+                                canTryAgain(previewFailure)
+                                    ? () => void preview.refetch()
+                                    : undefined
+                            }
+                        />
                     )}
-                    {error && (
-                        <Text c="red" size="sm">
-                            {error}
-                        </Text>
-                    )}
-                    <Group justify="end">
+                    {error && <FailedLine message={error} />}
+                    <Group>
                         <Button
                             disabled={busy || !available || !plan || !counts}
                             loading={busy}
                             onClick={() => void merge()}
+                            size="compact-sm"
                             variant="filled"
                         >
                             Merge
                         </Button>
                     </Group>
-                </>
-            )}
-            {view.kind === 'job' && poll.state && (
+                </Stack>
+            </Fold>
+            {view.kind === 'job' && (
                 <Stack gap="xs">
                     {view.from && view.into && (
                         <Text isMuted size="sm">
-                            {poll.state.spec === UNDO_SPEC
-                                ? `${view.into} → ${view.from}`
-                                : `${view.from} → ${view.into}`}
+                            {isUndo ? `${view.into} → ${view.from}` : `${view.from} → ${view.into}`}
                         </Text>
                     )}
                     {phase === 'polling' && (
@@ -229,16 +242,17 @@ export const ArtistMergeBlock = ({ ndId }: { ndId: string }) => {
                             {progress.bar && <Progress value={progress.percent} />}
                         </>
                     )}
-                    {(phase === 'settled' || phase === 'failed') && (
-                        <Text c={phase === 'failed' ? 'red' : undefined} size="sm">
+                    {phase === 'settled' && (
+                        <Text role="status" size="sm">
                             {mergeOutcomeSentence(isUndo ? 'undo' : 'merge', row)}
                         </Text>
                     )}
-                    {phase === 'gone' && (
-                        <Text c="red" size="sm">
-                            lb-bot no longer has this merge.
-                        </Text>
+                    {phase === 'failed' && (
+                        <FailedLine
+                            message={mergeOutcomeSentence(isUndo ? 'undo' : 'merge', row)}
+                        />
                     )}
+                    {phase === 'gone' && <FailedLine message="lb-bot no longer has this merge." />}
                     {phase === 'timeout' && <StillWorking section="merged" />}
                     {/* Whenever the row failed or carries any problem, merge and undo alike. */}
                     {row && <JobFailures failures={row.failures} />}
@@ -259,11 +273,7 @@ export const ArtistMergeBlock = ({ ndId }: { ndId: string }) => {
                             </Button>
                         </Group>
                     )}
-                    {error && (
-                        <Text c="red" size="sm">
-                            {error}
-                        </Text>
-                    )}
+                    {error && <FailedLine message={error} />}
                 </Stack>
             )}
         </Stack>

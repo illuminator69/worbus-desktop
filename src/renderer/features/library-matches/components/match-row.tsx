@@ -26,6 +26,7 @@ import { LibraryItem } from '/@/shared/types/domain-types';
  */
 export const MatchRow = ({
     actions,
+    below,
     children,
     itemType,
     look,
@@ -33,6 +34,8 @@ export const MatchRow = ({
     title,
 }: {
     actions?: ReactNode;
+    /** What an action unfolds, full width under the row; a `Fold`, so the row's first line stays. */
+    below?: ReactNode;
     /** Further lines under the subtitle: statuses, progress, problems. */
     children?: ReactNode;
     itemType: LibraryItem.ALBUM | LibraryItem.ALBUM_ARTIST;
@@ -75,28 +78,34 @@ export const MatchRow = ({
                 )
             }
         >
-            {to ? <Link to={to}>{image}</Link> : image}
-            <Stack className={styles.body} gap={2}>
-                {to ? (
-                    <Text className={styles.title} component={Link} isLink size="sm" to={to}>
-                        {title}
-                    </Text>
-                ) : (
-                    <Text className={styles.title} size="sm">
-                        {title}
-                    </Text>
+            <div className={styles.line}>
+                {to ? <Link to={to}>{image}</Link> : image}
+                <Stack className={styles.body} gap={2}>
+                    {to ? (
+                        <Text className={styles.title} component={Link} isLink size="sm" to={to}>
+                            {title}
+                        </Text>
+                    ) : (
+                        <Text className={styles.title} size="sm">
+                            {title}
+                        </Text>
+                    )}
+                    {subtitle && (
+                        <Text isMuted size="xs">
+                            {subtitle}
+                        </Text>
+                    )}
+                    {children}
+                </Stack>
+                {actions && (
+                    <Group className={styles.actions} gap="xs" wrap="nowrap">
+                        {actions}
+                    </Group>
                 )}
-                {subtitle && (
-                    <Text isMuted size="xs">
-                        {subtitle}
-                    </Text>
-                )}
-                {children}
-            </Stack>
-            {actions && (
-                <Group className={styles.actions} gap="xs" wrap="nowrap">
-                    {actions}
-                </Group>
+            </div>
+            {below && (
+                // Not the row's own menu: a right click in a field is the field's.
+                <div onContextMenu={(event) => event.stopPropagation()}>{below}</div>
             )}
         </div>
     );

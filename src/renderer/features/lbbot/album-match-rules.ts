@@ -2,17 +2,22 @@ import type { LbBotAlbumOverrideRow } from '/@/shared/types/lbbot-types';
 
 import type { createPageBoxes } from '../page-box/page-boxes.ts';
 import type { createPageJobs } from '../page-box/page-jobs.ts';
-import type { LeaveDecision, PollAnswer, PollPhase, PollState } from './utils/album-override.ts';
+import type {
+    LandingToast,
+    LeaveDecision,
+    PollAnswer,
+    PollPhase,
+    PollState,
+} from './utils/album-override.ts';
 
 import { pageBoxKey } from '../page-box/page-boxes.ts';
 import {
     APPLY_SPEC,
     landingNote,
+    landingSentence,
     outcomeSentence,
-    problemsHeading,
     REMOVE_SPEC,
     runJob,
-    STILL_WORKING,
 } from './utils/album-override.ts';
 
 /**
@@ -119,37 +124,22 @@ export const jobLanding = (input: {
     return { kind: 'toast' };
 };
 
-export interface LandingToast {
-    text: string;
-    tone: 'error' | 'info' | 'success' | 'warn';
-}
-
-export const UNDO_PLACE = 'Undo is in Library Matches.';
-
 /** The end of a job whose box is not on the screen: never a failure told as a success. */
 export const landingToast = (input: {
     album: string;
     kind: MatchJobKind;
     phase: PollPhase;
     row: LbBotAlbumOverrideRow | null;
-}): LandingToast => {
-    const { kind, phase, row } = input;
-    const say = (tone: LandingToast['tone'], ...parts: (null | string)[]): LandingToast => ({
-        text: `${input.album || 'The album'}: ${parts.filter(Boolean).join(' ')}`,
-        tone,
+}): LandingToast =>
+    landingSentence({
+        gone: 'lb-bot no longer has this change.',
+        name: input.album || 'The album',
+        note: input.phase === 'settled' ? landingNote(input.kind, input.row?.albumId ?? '') : null,
+        outcome: outcomeSentence(input.kind, input.row),
+        phase: input.phase,
+        problems: input.row?.failures.length ?? 0,
+        undoable: input.phase === 'failed' || input.kind === 'apply',
     });
-    if (phase === 'gone') return say('error', 'lb-bot no longer has this change.');
-    if (phase !== 'settled' && phase !== 'failed') return say('info', STILL_WORKING);
-    const problems = row?.failures.length ?? 0;
-    const failed = phase === 'failed';
-    return say(
-        failed ? 'error' : problems > 0 ? 'warn' : 'success',
-        outcomeSentence(kind, row),
-        problems > 0 ? `${problemsHeading(problems)}.` : null,
-        failed ? null : landingNote(kind, row?.albumId ?? ''),
-        failed || kind === 'apply' ? UNDO_PLACE : null,
-    );
-};
 
 // ---------------------------------------------------------------------------
 // Following a job

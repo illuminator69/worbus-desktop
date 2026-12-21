@@ -16,7 +16,6 @@ import {
     scanScannable,
     type ScanVisit,
 } from '/@/renderer/features/discography/scan-phase';
-import { openMbidMatchModal } from '/@/renderer/features/lbbot/components/mbid-match-modal';
 import {
     type LbBotDiscographyRead,
     useIndexArtist,
@@ -32,13 +31,15 @@ import { toast } from '/@/shared/components/toast/toast';
 export interface ArtistScan {
     available: boolean;
     busy: boolean;
+    /** Worbus P1: whether the unresolved block offers Match manually (the artist match box): false
+     *  where the hub offers no artist overrides. */
+    canMatch: boolean;
     /** Worbus P1: "6 of 10 done" and the bar's fill (0..1) while a scan with counts runs; null =
      *  the indeterminate bar. */
     counts: null | { fraction: number; text: string };
+    /** The scan's own start and follow, for an override that changes who is scanned. */
+    indexArtist: ReturnType<typeof useIndexArtist>['indexArtist'];
     line: string;
-    /** Worbus P1: the unresolved block's Match manually (the existing match modal); null where
-     *  the hub offers no artist overrides. */
-    matchManually: (() => void) | null;
     phase: ScanPhase;
     scannable: boolean;
     start: () => void;
@@ -149,7 +150,9 @@ export const useArtistScan = (args: {
     return {
         available,
         busy: phase === 'running',
+        canMatch: overrides,
         counts,
+        indexArtist,
         line: scanLine(phase, {
             counted: counts !== null,
             error: scan?.error ?? '',
@@ -159,17 +162,6 @@ export const useArtistScan = (args: {
             scannedAtMs,
             stale: data?.stale ?? false,
         }),
-        matchManually: overrides
-            ? () =>
-                  openMbidMatchModal({
-                      currentMbid: artistMbid,
-                      indexArtist,
-                      name: artistName,
-                      ndId,
-                      // An artist lb-bot could not resolve carries no MBID tag to compare with.
-                      tagMbid: null,
-                  })
-            : null,
         phase,
         scannable,
         start: () => {

@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { MatchRow } from './match-row';
+import styles from './match-row.module.css';
 
+import { ArtistMatchPanel } from '/@/renderer/features/lbbot/components/artist-match-panel';
 import { JobFailures } from '/@/renderer/features/lbbot/components/job-failures';
-import { openMbidMatchModal } from '/@/renderer/features/lbbot/components/mbid-match-modal';
 import {
     removeAlbumOverride,
     undoArtistMerge,
@@ -24,6 +26,9 @@ import { mergeOutcomeSentence, UNDO_SPEC } from '/@/renderer/features/lbbot/util
 import { describeToCheck } from '/@/renderer/features/lbbot/utils/lbbot-data';
 import { leaveAfterAlbumJob } from '/@/renderer/features/lbbot/utils/leave-album';
 import { albumLook, artistLook, mergedLook } from '/@/renderer/features/lbbot/utils/matches-page';
+import { afterMotion } from '/@/renderer/features/motion/after-motion';
+import { Fold } from '/@/renderer/features/motion/fold';
+import { useDrawnWhileFolding } from '/@/renderer/features/page-box/page-box';
 import { Button } from '/@/shared/components/button/button';
 import { Text } from '/@/shared/components/text/text';
 import { LibraryItem } from '/@/shared/types/domain-types';
@@ -93,26 +98,41 @@ export const ArtistOverrideRow = ({
 };
 
 export const ToCheckRow = ({ available, row }: { available: boolean; row: LbBotToCheck }) => {
+    const { t } = useTranslation();
     const { failure, pending, set } = useArtistOverrideActions(row.ndArtistId, null);
+    // Choose… unfolds the artist match in this row: the rows around it stay in view.
+    const [choosing, setChoosing] = useState(false);
+    const drawn = useDrawnWhileFolding(choosing);
+    const chooseRef = useRef<HTMLButtonElement>(null);
+    const panelRef = useRef<HTMLDivElement>(null);
+    const searchRef = useRef<HTMLInputElement>(null);
+    useEffect(() => {
+        const panel = panelRef.current;
+        if (!choosing || !panel) return undefined;
+        return afterMotion(panel, () => {
+            const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            panel.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' });
+            searchRef.current?.focus({ preventScroll: true });
+        });
+    }, [choosing]);
+    const close = () => {
+        setChoosing(false);
+        chooseRef.current?.focus({ preventScroll: true });
+    };
     return (
         <MatchRow
             actions={
                 <>
                     <Button
-                        disabled={!available || pending}
-                        onClick={() =>
-                            openMbidMatchModal({
-                                currentMbid: row.mbid || undefined,
-                                indexArtist: null,
-                                name: row.name,
-                                ndId: row.ndArtistId,
-                                tagMbid: undefined,
-                            })
-                        }
+                        aria-expanded={choosing}
+                        data-match-choose=""
+                        disabled={!choosing && (!available || pending)}
+                        onClick={() => (choosing ? close() : setChoosing(true))}
+                        ref={chooseRef}
                         size="compact-sm"
                         variant="default"
                     >
-                        Choose…
+                        {choosing ? t('common.close') : 'Choose…'}
                     </Button>
                     {row.kind === 'unmatched' && row.mbid && (
                         <Button
@@ -128,6 +148,32 @@ export const ToCheckRow = ({ available, row }: { available: boolean; row: LbBotT
                         </Button>
                     )}
                 </>
+            }
+            below={
+                <div
+                    onKeyDown={(event) => {
+                        if (event.key !== 'Escape') return;
+                        event.stopPropagation();
+                        close();
+                    }}
+                    ref={panelRef}
+                >
+                    <Fold name="artist-match" open={choosing}>
+                        {drawn && (
+                            <div className={styles.panel}>
+                                <ArtistMatchPanel
+                                    currentMbid={row.mbid || undefined}
+                                    indexArtist={null}
+                                    name={row.name}
+                                    ndId={row.ndArtistId}
+                                    onDone={close}
+                                    searchRef={searchRef}
+                                    tagMbid={undefined}
+                                />
+                            </div>
+                        )}
+                    </Fold>
+                </div>
             }
             itemType={LibraryItem.ALBUM_ARTIST}
             look={artistLook({ alive: !!row.ndArtistId, ndArtistId: row.ndArtistId })}

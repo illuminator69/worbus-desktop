@@ -1,17 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { scanScannable } from '/@/renderer/features/discography/scan-phase';
-import { openMbidMatchModal } from '/@/renderer/features/lbbot/components/mbid-match-modal';
 import {
     refreshArtistMeta,
     useArtistOverrideKind,
-    useIndexArtist,
     useIsP1Peer,
     useLbBotAvailable,
     useOverrideControls,
     useScanNeedsMbid,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { isNavidromeArtistId } from '/@/renderer/features/lbbot/utils/artist-override';
+import { openerOf } from '/@/renderer/features/page-box/page-box';
+import { pageBoxes, pageBoxKey } from '/@/renderer/features/page-box/page-boxes';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { Icon } from '/@/shared/components/icon/icon';
@@ -53,7 +53,6 @@ export const LbBotIndexButton = ({
     ndId,
     tagMbid,
 }: LbBotIndexButtonProps) => {
-    const { error, indexArtist, note, pending } = useIndexArtist(ndId);
     const available = useLbBotAvailable();
     // The override controls belong to a NAVIDROME artist: the virtual page's
     // `mb:<uuid>` id is answered 400 by lb-bot. Hidden too once an answer said this
@@ -64,13 +63,7 @@ export const LbBotIndexButton = ({
     const p1Peer = useIsP1Peer();
     const needsMbid = useScanNeedsMbid();
 
-    // A scan's outcome, said once as it arrives: the menu that started it has closed.
-    useEffect(() => {
-        if (error) toast.error({ message: error });
-    }, [error]);
-    useEffect(() => {
-        if (note) toast.info({ message: note });
-    }, [note]);
+    const iconRef = useRef<HTMLButtonElement>(null);
 
     if (!discography) return null;
 
@@ -94,14 +87,9 @@ export const LbBotIndexButton = ({
         olderLbBot: needsMbid,
         p1Peer,
     });
-    const openPicker = () =>
-        openMbidMatchModal({
-            currentMbid: artistMbid,
-            indexArtist,
-            name: artistName,
-            ndId,
-            tagMbid,
-        });
+    // The box under the discography's scan line, which follows the scan a choice starts.
+    const openMatch = () =>
+        pageBoxes.open(pageBoxKey('artistMatch', ndId), openerOf(iconRef.current));
 
     const status =
         overridesSupported && (kind === 'override' || kind === 'override-same')
@@ -116,6 +104,7 @@ export const LbBotIndexButton = ({
                 <ActionIcon
                     icon="brandMusicBrainz"
                     loading={refreshing}
+                    ref={iconRef}
                     tooltip={{ label: 'MusicBrainz match' }}
                     variant="subtle"
                 />
@@ -124,9 +113,9 @@ export const LbBotIndexButton = ({
                 {status && <DropdownMenu.Label>{status}</DropdownMenu.Label>}
                 {overridesSupported && artistName && (
                     <DropdownMenu.Item
-                        disabled={pending || !available}
+                        disabled={!available}
                         leftSection={<Icon icon="edit" />}
-                        onClick={openPicker}
+                        onClick={openMatch}
                     >
                         {artistMbid ? 'Wrong artist?' : 'Choose MusicBrainz artist'}
                     </DropdownMenu.Item>

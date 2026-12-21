@@ -21,7 +21,11 @@ import { useArtistScan } from '/@/renderer/features/discography/hooks/use-artist
 import { useDiscographyItems } from '/@/renderer/features/discography/hooks/use-discography-items';
 import { useDiscographyView } from '/@/renderer/features/discography/hooks/use-discography-view';
 import { type ReleaseKind } from '/@/renderer/features/discography/release-kind';
+import { ArtistMatchPanel } from '/@/renderer/features/lbbot/components/artist-match-panel';
+import { isNavidromeArtistId } from '/@/renderer/features/lbbot/utils/artist-override';
 import { useArrival } from '/@/renderer/features/motion/use-arrival';
+import { openerOf, PageBox } from '/@/renderer/features/page-box/page-box';
+import { pageBoxes, pageBoxKey } from '/@/renderer/features/page-box/page-boxes';
 import { useContainerQuery } from '/@/renderer/hooks';
 import { useHotkeys } from '/@/renderer/hooks/use-hotkeys';
 import { useArtistReleaseTypeItems, useSettingsStore } from '/@/renderer/store/settings.store';
@@ -76,6 +80,8 @@ interface DiscographyProps {
     ndId: string;
     /** Navidrome's albums for the artist; null on the not-owned page. */
     owned: Album[] | null;
+    /** Navidrome's own MBID tag, which `artistMbid` (the effective one) may differ from. */
+    tagMbid?: null | string;
 }
 
 /**
@@ -83,7 +89,14 @@ interface DiscographyProps {
  * filters, ownership and sort the page keeps in its URL. Both artist pages render this one component
  * over the one model, so their kinds cannot drift.
  */
-export const Discography = ({ artistMbid, artistName, menu, ndId, owned }: DiscographyProps) => {
+export const Discography = ({
+    artistMbid,
+    artistName,
+    menu,
+    ndId,
+    owned,
+    tagMbid,
+}: DiscographyProps) => {
     const { t } = useTranslation();
     const { setView, view: urlView } = useDiscographyView();
     const { albumsById, discography, items, known, lbPopularity } = useDiscographyItems({
@@ -101,6 +114,9 @@ export const Discography = ({ artistMbid, artistName, menu, ndId, owned }: Disco
         [lbPopularity, urlView],
     );
     const scan = useArtistScan({ artistMbid, artistName, discography, ndId });
+    // The artist match: one box for Wrong artist?, Choose MusicBrainz artist and Match manually.
+    const matchKey = pageBoxKey('artistMatch', ndId);
+    const matchSearchRef = useRef<HTMLInputElement>(null);
     const releaseTypeItems = useArtistReleaseTypeItems();
     const [search, setSearch] = useState('');
     const [debounced] = useDebouncedValue(search, 300);
@@ -187,7 +203,28 @@ export const Discography = ({ artistMbid, artistName, menu, ndId, owned }: Disco
                 setView={setView}
                 view={view}
             />
-            <ScanBar scan={scan} />
+            <ScanBar onMatch={(button) => pageBoxes.open(matchKey, openerOf(button))} scan={scan} />
+            {/* An artist of the library's only: lb-bot takes no override for an `mb:` page. */}
+            {isNavidromeArtistId(ndId) && (
+                <div className={styles.matchBox}>
+                    <PageBox
+                        boxKey={matchKey}
+                        focusFirst={matchSearchRef}
+                        key={matchKey}
+                        title={`MusicBrainz match for ${artistName}`}
+                    >
+                        <ArtistMatchPanel
+                            currentMbid={artistMbid}
+                            indexArtist={scan.indexArtist}
+                            name={artistName}
+                            ndId={ndId}
+                            onDone={() => pageBoxes.close(matchKey)}
+                            searchRef={matchSearchRef}
+                            tagMbid={tagMbid}
+                        />
+                    </PageBox>
+                </div>
+            )}
             <div className={styles.sections} ref={cq.ref}>
                 {items.length > 0 && shown.length === 0 ? (
                     <div className={styles.empty} data-discography-empty="">

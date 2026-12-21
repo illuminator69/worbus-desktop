@@ -7,6 +7,12 @@
     min-width: 0;
 }
 
+/* The artist match box, absent until asked for: closed, it takes back the column's gap. */
+.match-box {
+    min-width: 0;
+    margin-top: -10px;
+}
+
 .sections {
     display: flex;
     flex-direction: column;

@@ -454,6 +454,40 @@ export const tagLineFor = (input: {
 export const landingNote = (kind: 'apply' | 'remove', albumId: string): null | string =>
     kind === 'apply' && !albumId ? 'Navidrome has not indexed the retagged album yet.' : null;
 
+/** The end of a job nobody was looking at. */
+export interface LandingToast {
+    text: string;
+    tone: 'error' | 'info' | 'success' | 'warn';
+}
+
+/**
+ * That end in one toast, for an apply, a merge and their undos: what happened, how many problems, and
+ * where Undo is while there is something to undo. A timeout says only that lb-bot is still at it.
+ */
+export const landingSentence = (input: {
+    gone: string;
+    name: string;
+    note?: null | string;
+    outcome: string;
+    phase: PollPhase;
+    problems: number;
+    undoable: boolean;
+}): LandingToast => {
+    const say = (tone: LandingToast['tone'], ...parts: (null | string | undefined)[]) => ({
+        text: `${input.name}: ${parts.filter(Boolean).join(' ')}`,
+        tone,
+    });
+    if (input.phase === 'gone') return say('error', input.gone);
+    if (input.phase !== 'settled' && input.phase !== 'failed') return say('info', STILL_WORKING);
+    return say(
+        input.phase === 'failed' ? 'error' : input.problems > 0 ? 'warn' : 'success',
+        input.outcome,
+        input.problems > 0 ? `${problemsHeading(input.problems)}.` : null,
+        input.note,
+        input.undoable ? `Undo is in ${MATCHES_PAGE_NAME}.` : null,
+    );
+};
+
 // ---------------------------------------------------------------------------
 // What the commit button does, and which covers to ask for
 // ---------------------------------------------------------------------------

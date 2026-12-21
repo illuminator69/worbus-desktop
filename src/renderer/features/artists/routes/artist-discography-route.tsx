@@ -150,6 +150,7 @@ const ArtistDiscographyRouteContent = () => {
                                 }
                                 ndId={routeId}
                                 owned={owned}
+                                tagMbid={tagMbid}
                             />
                         </div>
                     </div>

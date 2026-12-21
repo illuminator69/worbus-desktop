@@ -1,8 +1,4 @@
 .row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    align-items: center;
     padding: 0.5rem;
     border: 1px solid alpha(var(--theme-colors-border), 0.4);
     border-radius: var(--theme-radius-md);
@@ -10,6 +6,14 @@
 
 .row:hover {
     background: alpha(var(--theme-colors-foreground), 0.05);
+}
+
+/* The row itself; what an action unfolds goes under it, so nothing here moves. */
+.line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
 }
 
 /* The thumbnail: the same square, rounded container the Discover tiles draw, at a
@@ -41,6 +45,10 @@
     /* Without this a long sentence pushes the buttons off the row instead of
        wrapping - flex items default to min-width:auto. */
     min-width: 0;
+}
+
+.panel {
+    padding-top: 0.75rem;
 }
 
 .title {

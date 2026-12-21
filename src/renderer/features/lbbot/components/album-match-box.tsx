@@ -63,7 +63,7 @@ import {
 } from '/@/renderer/features/lbbot/utils/album-override';
 import { forgetAlbumCovers } from '/@/renderer/features/lbbot/utils/forget-album-covers';
 import { Fold } from '/@/renderer/features/motion/fold';
-import { PageBox, useFocusStaysInBox } from '/@/renderer/features/page-box/page-box';
+import { PageBox, useFocusStaysInBox, useMountedRef } from '/@/renderer/features/page-box/page-box';
 import { pageBoxes, pageBoxKey } from '/@/renderer/features/page-box/page-boxes';
 import { useHubRoles } from '/@/renderer/store/hub.store';
 import { Button } from '/@/shared/components/button/button';
@@ -267,13 +267,7 @@ const AlbumMatchBody = ({ album, boxKey }: { album: Album; boxKey: string }) => 
     }, [album.name, albumId, artistId, job, running]);
 
     // A refusal that comes back to a box closed or a page left meanwhile is still said.
-    const mounted = useRef(false);
-    useEffect(() => {
-        mounted.current = true;
-        return () => {
-            mounted.current = false;
-        };
-    }, []);
+    const mounted = useMountedRef();
     const refused = (at: FailedAt, found: AlbumFailure, reason = found.message) => {
         if (!mounted.current || !pageBoxes.isOpen(boxKey)) {
             toast.error({

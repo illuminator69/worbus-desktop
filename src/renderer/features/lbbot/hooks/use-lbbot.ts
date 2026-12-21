@@ -1090,9 +1090,9 @@ export const useArtistOverrideKind = (
  *
  * On success: refresh the override map first (so the page already resolves to the
  * new MBID), THEN follow the scan lb-bot started with the page's own
- * {@link useIndexArtist} flow — passed in, not a second watcher: the button that
- * owns it stays mounted when the picker closes, so its spinner and its mirror
- * pull outlive the dialog. lb-bot dedupes the scan on the one already running.
+ * {@link useIndexArtist} flow — passed in, not a second watcher: the page's scan
+ * owns it and stays when the match is closed, so its scan line and its mirror pull
+ * go on. lb-bot dedupes the scan on the one already running.
  * A remove falls back to the tag, and re-scans only when there is one.
  */
 export const useArtistOverrideActions = (
@@ -1369,7 +1369,8 @@ export const readAlbumRow = async (id: string): Promise<PollAnswer<LbBotAlbumOve
         : { code: result.code ?? '', ok: false, status: result.ok ? 0 : result.status };
 };
 
-const readMergeRow = async (id: string): Promise<PollAnswer<LbBotMergeRow>> => {
+/** One read of a merge's row, as `runJob` takes it (also outside a component). */
+export const readMergeRow = async (id: string): Promise<PollAnswer<LbBotMergeRow>> => {
     const result = await lbBot!
         .mergeGet(id)
         .catch((): LbBotResult<LbBotMergeRow> => ({ data: null, error: '', ok: false, status: 0 }));

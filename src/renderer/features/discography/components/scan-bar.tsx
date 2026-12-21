@@ -13,7 +13,14 @@ import { Icon } from '/@/shared/components/icon/icon';
  * so a scan starting or landing never moves the tiles below. An artist lb-bot could not find on
  * MusicBrainz (Worbus P1) offers Retry and Match manually inside that same line.
  */
-export const ScanBar = ({ scan }: { scan: ArtistScan }) => {
+export const ScanBar = ({
+    onMatch,
+    scan,
+}: {
+    /** Opens the artist match box; told the button, which gets focus back. */
+    onMatch: (button: Element) => void;
+    scan: ArtistScan;
+}) => {
     const { t } = useTranslation();
     if (!scan.line) return null;
     const failed = scan.phase === 'failed';
@@ -60,11 +67,11 @@ export const ScanBar = ({ scan }: { scan: ArtistScan }) => {
                     >
                         {t('naviConnect.discography.scan.retry')}
                     </Button>
-                    {scan.matchManually && (
+                    {scan.canMatch && (
                         <Button
                             data-scan-match=""
                             disabled={!scan.available}
-                            onClick={scan.matchManually}
+                            onClick={(event) => onMatch(event.currentTarget)}
                             size="compact-sm"
                             variant="subtle"
                         >

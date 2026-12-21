@@ -9,6 +9,7 @@ import {
     MERGE_SPEC,
     mergeableOthers,
     mergeBlockView,
+    mergeLandingToast,
     mergeOutcomeSentence,
     planMerge,
     previewSentence,
@@ -286,4 +287,62 @@ test('item 14: collaboration and files_unreachable come through as lb-bot text; 
 
 test('Minor 2: a hub 503 on a merge route is retryable', () => {
     assert.equal(describeMergeFailure({ error: 'busy', status: 503 }).kind, 'retry');
+});
+
+// --- a merge whose panel is not on the screen when it ends ----------------------
+
+const mergeRow = (over: object = {}) => ({
+    done: 9,
+    failures: [] as { album: string; reason: string; title: string }[],
+    from: { name: 'Belle and Sebastian', ndArtistId: 'b' },
+    id: 'm1',
+    into: { name: 'Belle & Sebastian', ndArtistId: 'a' },
+    mbid: 'mb',
+    setAt: 7,
+    state: 'merged',
+    total: 9,
+    ...over,
+});
+const PROBLEM = { album: 'Tigermilk', reason: 'read-only', title: '01' };
+const UNDO = /Undo is in Library Matches\.$/;
+
+test('mergeLandingToast: what happened, its problems, where Undo is', () => {
+    const done = mergeLandingToast({ kind: 'merge', phase: 'settled', row: mergeRow() });
+    assert.equal(done.tone, 'success');
+    assert.match(done.text, /^Belle & Sebastian: lb-bot retagged 9 files\./);
+    assert.match(done.text, UNDO);
+
+    const partly = mergeLandingToast({
+        kind: 'merge',
+        phase: 'settled',
+        row: mergeRow({ failures: [PROBLEM, PROBLEM] }),
+    });
+    assert.equal(partly.tone, 'warn');
+    assert.match(partly.text, /2 problems\./);
+
+    const failed = mergeLandingToast({
+        kind: 'merge',
+        phase: 'failed',
+        row: mergeRow({ done: 3, state: 'failed' }),
+    });
+    assert.equal(failed.tone, 'error');
+    assert.match(failed.text, /did not finish retagging \(3 of 9 files written\)/);
+    assert.match(failed.text, UNDO);
+
+    const gone = mergeLandingToast({ kind: 'merge', phase: 'gone', row: mergeRow() });
+    assert.equal(gone.tone, 'error');
+    assert.doesNotMatch(gone.text, UNDO);
+
+    const quiet = mergeLandingToast({ kind: 'merge', phase: 'timeout', row: mergeRow() });
+    assert.equal(quiet.tone, 'info');
+    assert.match(quiet.text, /still working/);
+    assert.doesNotMatch(quiet.text, /retagged/);
+});
+
+test('mergeLandingToast: an undo that ended has nothing left to undo', () => {
+    const undone = mergeLandingToast({ kind: 'undo', phase: 'settled', row: null });
+    assert.equal(undone.tone, 'success');
+    assert.match(undone.text, /put the previous names back/);
+    assert.doesNotMatch(undone.text, UNDO);
+    assert.match(mergeLandingToast({ kind: 'undo', phase: 'failed', row: mergeRow() }).text, UNDO);
 });

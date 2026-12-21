@@ -1,10 +1,6 @@
-import {
-    followJob,
-    type LandingToast,
-    type MatchJobKind,
-} from '/@/renderer/features/lbbot/album-match-rules';
+import { followJob, type MatchJobKind } from '/@/renderer/features/lbbot/album-match-rules';
 import { readAlbumRow } from '/@/renderer/features/lbbot/hooks/use-lbbot';
-import { type PollState } from '/@/renderer/features/lbbot/utils/album-override';
+import { type LandingToast, type PollState } from '/@/renderer/features/lbbot/utils/album-override';
 import { leaveAfterAlbumJob } from '/@/renderer/features/lbbot/utils/leave-album';
 import { currentRoutePath } from '/@/renderer/features/lbbot/utils/leave-page';
 import { pageBoxes } from '/@/renderer/features/page-box/page-boxes';

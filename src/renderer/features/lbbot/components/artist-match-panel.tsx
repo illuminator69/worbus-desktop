@@ -1,13 +1,12 @@
-import { useState } from 'react';
+import { RefObject, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
-import styles from './mbid-match-modal.module.css';
+import styles from './artist-match-panel.module.css';
 
 import { allows } from '/@/renderer/features/hub/utils/hub-roles';
+import { firstRows } from '/@/renderer/features/lbbot/album-match-rules';
 import { ArtistMergeBlock } from '/@/renderer/features/lbbot/components/artist-merge-block';
-import {
-    LbModalLayout,
-    lbModalSettings,
-} from '/@/renderer/features/lbbot/components/lb-modal-layout';
+import { FailedLine } from '/@/renderer/features/lbbot/components/job-failures';
 import {
     useArtistOverrideActions,
     useArtistOverrideKind,
@@ -17,25 +16,43 @@ import {
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { parseMbidInput } from '/@/renderer/features/lbbot/utils/artist-override';
 import { readState } from '/@/renderer/features/listening/listening-logic';
+import { Fold } from '/@/renderer/features/motion/fold';
+import { useMountedRef } from '/@/renderer/features/page-box/page-box';
 import { useHubRoles } from '/@/renderer/store/hub.store';
 import { Badge } from '/@/shared/components/badge/badge';
 import { Button } from '/@/shared/components/button/button';
 import { Group } from '/@/shared/components/group/group';
-import { closeModal, openModal } from '/@/shared/components/modal/modal';
 import { Stack } from '/@/shared/components/stack/stack';
 import { TextInput } from '/@/shared/components/text-input/text-input';
 import { Text } from '/@/shared/components/text/text';
+import { toast } from '/@/shared/components/toast/toast';
 import { useDebouncedValue } from '/@/shared/hooks/use-debounced-value';
 import { LbBotArtistCandidate } from '/@/shared/types/lbbot-types';
 
+interface ArtistMatchPanelProps {
+    /** The MBID in force now — the override if there is one, else the tag. */
+    currentMbid: null | string | undefined;
+    /** The artist page's scan follow; null from Library Matches (see
+     *  `useArtistOverrideActions`). */
+    indexArtist: ((mbid: string, name: string) => Promise<boolean>) | null;
+    name: string;
+    ndId: string;
+    /** lb-bot has taken a choice: the box or the row's fold closes. */
+    onDone: () => void;
+    /** The search field, where the cursor goes when the panel opens. */
+    searchRef?: RefObject<HTMLInputElement | null>;
+    tagMbid: null | string | undefined;
+}
+
 /**
  * Pick the right MusicBrainz artist for a library artist whose Navidrome tag is
- * missing or wrong (I-019).
+ * missing or wrong (I-019): in a box on the discography page, and inside its row on
+ * Library Matches.
  *
  * Candidates are lb-bot's own MusicBrainz artist search, shown as they come — a
  * row is NEVER dropped because its name matches (or does not match) the library
- * artist: "Pink" and "Pink Floyd" are different people and the whole point of
- * this dialog is that the user, not a string compare, decides. A pasted MBID or
+ * artist: "Pink" and "Pink Floyd" are different people and the whole point is
+ * that the user, not a string compare, decides. A pasted MBID or
  * `musicbrainz.org/artist/<uuid>` URL is the escape hatch for an artist the
  * search ranks badly. The write is lb-bot's: it validates the id against
  * MusicBrainz, stores it, and starts the scan; a refusal is shown here in place.
@@ -44,32 +61,29 @@ import { LbBotArtistCandidate } from '/@/shared/types/lbbot-types';
  * artists found" only from a 200 with no candidates, an error line (lb-bot's own
  * text, with Retry unless permanent) when the search failed.
  */
-
-interface MbidMatchModalProps {
-    /** The MBID in force now — the override if there is one, else the tag. */
-    currentMbid: null | string | undefined;
-    /** The artist page's scan follow; null from the settings panel (see
-     *  `useArtistOverrideActions`). */
-    indexArtist: ((mbid: string, name: string) => Promise<boolean>) | null;
-    name: string;
-    ndId: string;
-    tagMbid: null | string | undefined;
-}
-
-const MbidMatchModal = ({
+export const ArtistMatchPanel = ({
     currentMbid,
     indexArtist,
-    modalId,
     name,
     ndId,
+    onDone,
+    searchRef,
     tagMbid,
-}: MbidMatchModalProps & { modalId: string }) => {
+}: ArtistMatchPanelProps) => {
+    const { t } = useTranslation();
     const [term, setTerm] = useState(name);
     const [debounced] = useDebouncedValue(term, 500);
+    const [pasteShown, setPasteShown] = useState(false);
     const [pasted, setPasted] = useState('');
+    const pasteRef = useRef<HTMLInputElement>(null);
+    useEffect(() => {
+        if (pasteShown) pasteRef.current?.focus({ preventScroll: true });
+    }, [pasteShown]);
+    // "Show all" is for one search's answer: another term starts from the first few again.
+    const [showAllFor, setShowAllFor] = useState<null | string>(null);
     const available = useLbBotAvailable();
     const controls = useOverrideControls();
-    // Worbus P2 (review M6): a demotion while the dialog is open hides the controls; say why.
+    // Worbus P2 (review M6): a demotion while this is open hides the controls; say why.
     const roles = useHubRoles();
     const search = useLbBotArtistSearch(debounced ?? '');
     const kind = useArtistOverrideKind(ndId, tagMbid);
@@ -79,18 +93,25 @@ const MbidMatchModal = ({
     const overridden = kind === 'override' || kind === 'override-same';
     const canWrite = available && controls;
 
-    // Only the picker closes: from the Settings panel a pick must not eject the user.
-    const choose = async (mbid: string) => {
-        const result = await set(mbid, name);
-        if (result.ok) closeModal(modalId);
+    const mounted = useMountedRef();
+    const settled = (result: { error: string; ok: boolean }) => {
+        if (!mounted.current) {
+            if (!result.ok) toast.error({ message: result.error || 'lb-bot did not accept that.' });
+        } else if (result.ok) {
+            onDone();
+        }
     };
 
-    const handleRemove = async () => {
-        const result = await remove(tagMbid, name);
-        if (result.ok) closeModal(modalId);
-    };
+    const choose = async (mbid: string) => settled(await set(mbid, name));
+
+    const handleRemove = async () => settled(await remove(tagMbid, name));
 
     const candidates: LbBotArtistCandidate[] = search.data ?? [];
+    const shown = firstRows(
+        candidates,
+        showAllFor !== null && showAllFor === (debounced ?? ''),
+        (candidate) => candidate.mbid === currentMbid,
+    );
     const typed = (debounced ?? '').trim().length > 0;
     const settledTerm = typed && (debounced ?? '').trim() === term.trim();
     const reading = readState({
@@ -107,7 +128,7 @@ const MbidMatchModal = ({
         supported: controls,
     });
 
-    const header = (
+    return (
         <Stack gap="sm">
             <Text isMuted size="sm">
                 {tagMbid
@@ -124,97 +145,35 @@ const MbidMatchModal = ({
                 </Text>
             )}
             <TextInput
-                autoFocus
                 label="Search MusicBrainz"
                 onChange={(event) => setTerm(event.currentTarget.value)}
+                ref={searchRef}
                 value={term}
             />
-        </Stack>
-    );
-
-    const footer = (
-        <Stack gap="xs">
-            <Group align="flex-end" gap="xs" wrap="nowrap">
-                <TextInput
-                    error={pasted.trim() && !parsed ? 'Not a MusicBrainz artist id or URL' : null}
-                    label="Or paste an MBID or musicbrainz.org artist URL"
-                    onChange={(event) => setPasted(event.currentTarget.value)}
-                    style={{ flex: 1 }}
-                    value={pasted}
-                />
-                <Button
-                    disabled={pending || !parsed || parsed === currentMbid || !canWrite}
-                    loading={pending}
-                    onClick={() => parsed && choose(parsed)}
-                    variant="filled"
-                >
-                    Use this id
-                </Button>
-            </Group>
-            {failure && (
-                <Text c="red" size="sm">
-                    {failure.message}
-                </Text>
-            )}
-            {overridden && (
-                <Group justify="space-between">
-                    <Text isMuted size="xs">
-                        {tagMbid
-                            ? 'Removing the override goes back to the id in Navidrome.'
-                            : 'Removing the override leaves this artist with no MusicBrainz id.'}
-                    </Text>
-                    <Button
-                        disabled={pending || !canWrite}
-                        onClick={handleRemove}
-                        size="compact-sm"
-                        variant="subtle"
-                    >
-                        Remove override
-                    </Button>
-                </Group>
-            )}
-        </Stack>
-    );
-
-    return (
-        <LbModalLayout footer={footer} header={header}>
-            {/* Inside the scroll, first: two spellings sharing this id is a statement
-                about the match being chosen here, and outside the scroll it could
-                squeeze the candidate list to nothing (Q-067 c). */}
-            <ArtistMergeBlock ndId={ndId} />
             <div>
                 {!typed && available && (
-                    <Text isMuted py="md" size="sm">
+                    <Text isMuted size="sm">
                         Type an artist name to search MusicBrainz.
                     </Text>
                 )}
                 {typed && reading.kind === 'reading' && candidates.length === 0 && (
-                    <Text isMuted py="md" size="sm">
+                    <Text isMuted size="sm">
                         Searching…
                     </Text>
                 )}
                 {typed && reading.kind === 'failed' && (
-                    <Group gap="sm" py="md">
-                        <Text c="red" size="sm">
-                            {reading.text}
-                        </Text>
-                        {!reading.permanent && (
-                            <Button
-                                onClick={() => void search.refetch()}
-                                size="compact-sm"
-                                variant="default"
-                            >
-                                Retry
-                            </Button>
-                        )}
-                    </Group>
+                    <FailedLine
+                        message={reading.text}
+                        onRetry={reading.permanent ? undefined : () => void search.refetch()}
+                        retryLabel="Retry"
+                    />
                 )}
                 {typed && settledTerm && reading.kind === 'empty' && (
-                    <Text isMuted py="md" size="sm">
+                    <Text isMuted size="sm">
                         No MusicBrainz artists found for that search.
                     </Text>
                 )}
-                {candidates.map((candidate) => {
+                {shown.map((candidate) => {
                     const current = candidate.mbid === currentMbid;
                     const detail = [candidate.type, candidate.country].filter(Boolean).join(' · ');
                     return (
@@ -233,13 +192,13 @@ const MbidMatchModal = ({
                                 <Text isMuted size="xs">
                                     {[candidate.disambiguation, detail]
                                         .filter(Boolean)
-                                        .join(' — ') || 'No further detail'}
+                                        .join(' · ') || 'No further detail'}
                                     {candidate.score > 0 ? ` · match ${candidate.score}` : ''}
                                 </Text>
                             </Stack>
                             <Button
                                 disabled={pending || current || !canWrite}
-                                onClick={() => choose(candidate.mbid)}
+                                onClick={() => void choose(candidate.mbid)}
                                 size="compact-sm"
                                 variant="default"
                             >
@@ -249,17 +208,69 @@ const MbidMatchModal = ({
                     );
                 })}
             </div>
-        </LbModalLayout>
+            <Group gap="xs">
+                {candidates.length > shown.length && (
+                    <Button
+                        data-artist-show-all=""
+                        onClick={() => setShowAllFor(debounced ?? '')}
+                        size="compact-sm"
+                        variant="subtle"
+                    >
+                        {t('naviConnect.matchBox.showAll', { count: candidates.length })}
+                    </Button>
+                )}
+                <Button
+                    aria-expanded={pasteShown}
+                    data-artist-paste=""
+                    onClick={() => setPasteShown((value) => !value)}
+                    size="compact-sm"
+                    variant="subtle"
+                >
+                    {t('naviConnect.matchBox.pasteId')}
+                </Button>
+            </Group>
+            <Fold name="artist-paste" open={pasteShown}>
+                <Group align="flex-end" gap="xs" wrap="nowrap">
+                    <TextInput
+                        error={
+                            pasted.trim() && !parsed ? 'Not a MusicBrainz artist id or URL' : null
+                        }
+                        label="Paste an MBID or musicbrainz.org artist URL"
+                        onChange={(event) => setPasted(event.currentTarget.value)}
+                        ref={pasteRef}
+                        style={{ flex: 1 }}
+                        value={pasted}
+                    />
+                    <Button
+                        disabled={pending || !parsed || parsed === currentMbid || !canWrite}
+                        loading={pending}
+                        onClick={() => parsed && void choose(parsed)}
+                        variant="filled"
+                    >
+                        Use this id
+                    </Button>
+                </Group>
+            </Fold>
+            {failure && <FailedLine message={failure.message} />}
+            {overridden && (
+                <Group gap="sm">
+                    <Text isMuted size="xs">
+                        {tagMbid
+                            ? 'Removing the override goes back to the id in Navidrome.'
+                            : 'Removing the override leaves this artist with no MusicBrainz id.'}
+                    </Text>
+                    <Button
+                        disabled={pending || !canWrite}
+                        onClick={() => void handleRemove()}
+                        size="compact-sm"
+                        variant="subtle"
+                    >
+                        Remove override
+                    </Button>
+                </Group>
+            )}
+            {/* Last: two spellings sharing this id is another thing to fix, one folded line. */}
+            <ArtistMergeBlock ndId={ndId} />
+        </Stack>
     );
-};
-
-export const openMbidMatchModal = (props: MbidMatchModalProps) => {
-    const modalId = `mbid-match-${props.ndId}`;
-    openModal({
-        ...lbModalSettings(
-            `MusicBrainz match for ${props.name}`,
-            <MbidMatchModal {...props} modalId={modalId} />,
-        ),
-        modalId,
-    });
 };

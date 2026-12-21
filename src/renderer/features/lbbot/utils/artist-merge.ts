@@ -1,6 +1,8 @@
 import type { LbBotMergeRow, LbBotSiblingGroup } from '/@/shared/types/lbbot-types';
 
-import type { PollSpec } from './album-override';
+import type { LandingToast, PollPhase, PollSpec } from './album-override.ts';
+
+import { landingSentence } from './album-override.ts';
 
 /**
  * I-023 "Merge into one name": the logic that has no React in it. Worbus for Android mirrors it
@@ -144,6 +146,22 @@ export const mergeOutcomeSentence = (
     return `lb-bot retagged ${plural(row.done, 'file', 'files')}.`;
 };
 
+/** The end of a merge whose panel is not on the screen (elsewhere, closed, or gone to the kept
+ *  artist's page), as the album's `landingToast` says an apply's. */
+export const mergeLandingToast = (input: {
+    kind: 'merge' | 'undo';
+    phase: PollPhase;
+    row: LbBotMergeRow | null;
+}): LandingToast =>
+    landingSentence({
+        gone: 'lb-bot no longer has this merge.',
+        name: input.row?.into.name || 'The artist',
+        outcome: mergeOutcomeSentence(input.kind, input.row),
+        phase: input.phase,
+        problems: input.row?.failures.length ?? 0,
+        undoable: input.phase === 'failed' || input.kind === 'merge',
+    });
+
 export type MergeBlockView =
     | { from: string; into: string; kind: 'job' }
     | { kind: 'form' }
@@ -151,7 +169,7 @@ export type MergeBlockView =
 
 /**
  * What the merge block shows. A job in flight or finished stays on screen for as
- * long as the dialog is open - once Navidrome re-indexes a merge lb-bot drops the
+ * long as the match is open - once Navidrome re-indexes a merge lb-bot drops the
  * now-same-name group from `siblings`, and the result, its failures and Undo must
  * not vanish with it - so its names come from the poll's row, never from `siblings`.
  * Otherwise the form, when the hub advertises merging (`controls`) and the artist's

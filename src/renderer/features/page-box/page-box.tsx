@@ -81,6 +81,18 @@ export const useFocusStaysInBox = (inside: RefObject<HTMLElement | null>, stage:
     }, [inside, stage]);
 };
 
+/** Whether the component is still there when an answer comes back: if not, its refusal is a toast. */
+export const useMountedRef = (): RefObject<boolean> => {
+    const mounted = useRef(false);
+    useEffect(() => {
+        mounted.current = true;
+        return () => {
+            mounted.current = false;
+        };
+    }, []);
+    return mounted;
+};
+
 interface PageBoxProps {
     boxKey: string;
     children: ReactNode;

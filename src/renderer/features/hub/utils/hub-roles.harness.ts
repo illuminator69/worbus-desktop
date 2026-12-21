@@ -525,12 +525,12 @@ test('lbbot too old clears on identity or a later answer', () => {
     );
 });
 
-// --- review M6: a demotion while the MBID dialog is open says why -------------------------------
+// --- review M6: a demotion while the artist match is open says why -------------------------------
 
-test('the match dialog says an admin is needed when the user is not one', () => {
-    const modal = read('../../lbbot/components/mbid-match-modal.tsx');
+test('the artist match says an admin is needed when the user is not one', () => {
+    const panel = read('../../lbbot/components/artist-match-panel.tsx');
     assert.match(
-        modal,
+        panel,
         /!allows\(roles, 'artistMatch'\)\s*\?\s*'Only an admin of this server can change this\.'/,
     );
 });
