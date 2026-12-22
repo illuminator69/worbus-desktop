@@ -82,3 +82,48 @@ test('release_attaches_checksums', () => {
     assert.match(createCommand, /files\/\*/, 'every release file is attached');
     assert.match(createCommand, /\bSHA256SUMS\b/, 'and SHA256SUMS with them');
 });
+
+// Update popups (I-086), D4: the release carries what electron-updater reads, per job.
+const jobOf = (yml: string, name: string): string => {
+    const start = yml.indexOf(`\n    ${name}:\n`);
+    assert.ok(start >= 0, `job ${name} exists`);
+    const rest = yml.slice(start + 1);
+    const next = rest.slice(1).search(/\n {4}[a-z-]+:\n/);
+    return next < 0 ? rest : rest.slice(0, next + 1);
+};
+
+const uploadLines = (job: string): string[] => {
+    const block = job.match(
+        /actions\/upload-artifact@[\s\S]*?path:\s*\|?\n?([\s\S]*?)(?:\n\s*\n|\n {4}\S|$)/,
+    );
+    assert.ok(block, 'an upload step with a path');
+    return block[1]
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean);
+};
+
+test('release_uploads_updater_metadata', () => {
+    const yml = text('.github/workflows/release.yml');
+    const windows = jobOf(yml, 'windows');
+    const linux = jobOf(yml, 'linux');
+    const winUpload = uploadLines(windows);
+    for (const line of ['dist/*.exe', 'dist/*.exe.blockmap', 'dist/latest.yml', 'dist/*.zip']) {
+        assert.ok(winUpload.includes(line), `windows uploads ${line}`);
+    }
+    assert.ok(
+        uploadLines(linux).includes('dist/latest-linux.yml'),
+        'linux uploads latest-linux.yml',
+    );
+    const build = windows.match(/run: pnpm exec electron-builder --win[^\n]*/)?.[0] ?? '';
+    for (const flag of [' nsis', '--x64', '--arm64', '--publish never']) {
+        assert.ok(build.includes(flag), `windows build line has ${flag}`);
+    }
+});
+
+test('nsis_is_per_user_and_per_arch', () => {
+    const builder = text('electron-builder.yml');
+    const nsis = builder.match(/\nnsis:\n((?: {4}.*\n)+)/)?.[1] ?? '';
+    assert.match(nsis, /^ {4}perMachine: false$/m);
+    assert.match(nsis, /^ {4}buildUniversalInstaller: false$/m);
+});
