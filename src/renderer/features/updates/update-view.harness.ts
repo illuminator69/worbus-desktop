@@ -59,15 +59,17 @@ test('self_ready_says_when_it_installs', () => {
     assert.equal(view.progressPercent, null);
 });
 
-test('self_failed_offers_the_release_page', () => {
+// Final review #4: a failed download (a blip, the 60 s stall) must be retryable without a restart.
+test('self_failed_offers_try_again', () => {
     const view = modalViewOf(offer(), {
         kind: 'failed',
         reason: "Couldn't download this update",
         version: '0.9.1',
     });
     assert.equal(view.message, "Couldn't download this update");
-    assert.deepEqual(view.primary, { action: 'open-page', label: 'Open release page' });
+    assert.deepEqual(view.primary, { action: 'download', label: 'Try again' });
     assert.equal(view.secondary, 'later');
+    assert.equal(view.showSkip, true);
 });
 
 test('page_copies_always_offer_the_release_page', () => {

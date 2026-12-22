@@ -1,10 +1,11 @@
 import type { BrowserWindow } from 'electron';
 
+import { createHash } from 'crypto';
 import { app, ipcMain, net } from 'electron';
-import { autoUpdater, CancellationToken } from 'electron-updater';
-import { existsSync, promises as fsp } from 'fs';
+import { AppImageUpdater, AppUpdater, CancellationToken, NsisUpdater } from 'electron-updater';
+import { createReadStream, existsSync, promises as fsp } from 'fs';
 import { homedir } from 'os';
-import { dirname, join } from 'path';
+import { basename, dirname, join } from 'path';
 
 import { store } from '../settings';
 
@@ -20,6 +21,7 @@ import {
     cachedUpdateMatches,
     checkAnswerOf,
     DOWNLOAD_STALL_MS,
+    downloadAllowed,
     dueForCheck,
     expectedSha512Of,
     FORK_OWNER,
@@ -53,7 +55,7 @@ let lastOffer: null | UpdateOffer = null;
 // automatic check that finds it shows it again.
 let laterVersion: null | string = null;
 let progress: UpdateProgress = { kind: 'idle' };
-let updaterReady = false;
+let updater: AppUpdater | null = null;
 let watch: null | ReturnType<typeof stallWatch> = null;
 
 // The offer a new page should pop up: not one the user put off with Later, unless its download is
@@ -97,8 +99,8 @@ export function checkForUpdate(manual: boolean): Promise<UpdateCheckAnswer> {
 export async function downloadUpdate(): Promise<void> {
     const offer = lastOffer;
     if (!offer || offer.installKind !== 'self') return;
-    if (progress.kind === 'downloading' || progress.kind === 'ready') return;
-    prepareUpdater();
+    if (!downloadAllowed(offer.version, progress)) return;
+    const u = prepareUpdater();
     setProgress({ kind: 'downloading', percent: 0, version: offer.version });
     const token = new CancellationToken();
     watch?.stop();
@@ -111,7 +113,7 @@ export async function downloadUpdate(): Promise<void> {
         setProgress({ kind: 'failed', reason: DOWNLOAD_FAILED, version: offer.version });
     });
     try {
-        const result = await autoUpdater.checkForUpdates();
+        const result = await u.checkForUpdates();
         if (!result || result.updateInfo.version !== offer.version) {
             log.warn('Updater feed disagrees with the release', {
                 feed: result?.updateInfo.version ?? null,
@@ -121,7 +123,7 @@ export async function downloadUpdate(): Promise<void> {
             return;
         }
         if (token.cancelled) return;
-        await autoUpdater.downloadUpdate(token);
+        await u.downloadUpdate(token);
     } catch (error) {
         log.error('Update download failed', { message: (error as Error)?.message });
         setProgress({ kind: 'failed', reason: DOWNLOAD_FAILED, version: offer.version });
@@ -137,7 +139,7 @@ export function startUpdateChecks(windowGetter: () => BrowserWindow | null): voi
     win?.webContents.once('did-finish-load', () => {
         if (!started) {
             started = true;
-            void automaticCheck();
+            void rearmFromCache().finally(() => void automaticCheck());
             setInterval(() => void automaticCheck(), SCHEDULE_TICK_MS);
             return;
         }
@@ -161,7 +163,6 @@ async function automaticCheck(): Promise<void> {
     if (answer.kind !== 'available') return;
     lastOffer = answer.offer;
     laterVersion = null;
-    await rearmCachedDownload(answer.offer);
     send('update-offer', answer.offer);
 }
 
@@ -196,21 +197,27 @@ async function fetchAnswer(manual: boolean): Promise<UpdateCheckAnswer> {
     }
 }
 
-function prepareUpdater(): void {
-    if (updaterReady) return;
-    updaterReady = true;
-    autoUpdater.logger = autoUpdaterLogInterface;
-    autoUpdater.autoDownload = false;
-    autoUpdater.autoInstallOnAppQuit = true;
-    autoUpdater.autoRunAppAfterInstall = false;
-    autoUpdater.allowPrerelease = false;
-    autoUpdater.allowDowngrade = false;
-    autoUpdater.setFeedURL(
+/**
+ * Built from the install kind (only 'self' copies call this), never through electron-updater's
+ * `autoUpdater` getter: that reads resources/package-type and picks DebUpdater when it says `deb`,
+ * which a CI build of the deb beside the AppImage can leave inside the AppImage (final review #1).
+ */
+function prepareUpdater(): AppUpdater {
+    if (updater) return updater;
+    const u = process.platform === 'win32' ? new NsisUpdater() : new AppImageUpdater();
+    updater = u;
+    u.logger = autoUpdaterLogInterface;
+    u.autoDownload = false;
+    u.autoInstallOnAppQuit = true;
+    u.autoRunAppAfterInstall = false;
+    u.allowPrerelease = false;
+    u.allowDowngrade = false;
+    u.setFeedURL(
         FEED
             ? { provider: 'generic', url: `${FEED}/files/` }
             : { owner: FORK_OWNER, provider: 'github', repo: FORK_REPO },
     );
-    autoUpdater.on('download-progress', (info) => {
+    u.on('download-progress', (info) => {
         if (progress.kind !== 'downloading') return;
         watch?.poke();
         const percent = Math.floor(info.percent);
@@ -218,25 +225,28 @@ function prepareUpdater(): void {
             setProgress({ kind: 'downloading', percent, version: progress.version });
         }
     });
-    autoUpdater.on('update-downloaded', (info) => {
+    u.on('update-downloaded', (info) => {
         log.info('Update downloaded', { version: info.version });
         setProgress({ kind: 'ready', version: info.version });
     });
-    autoUpdater.on('error', (error) => {
+    u.on('error', (error) => {
         log.error('Updater error', { message: error?.message });
         if (progress.kind === 'downloading') {
             setProgress({ kind: 'failed', reason: DOWNLOAD_FAILED, version: progress.version });
         }
     });
+    return u;
 }
 
 /**
  * After a crash or power-off following "Ready", the downloaded file is still in electron-updater's
- * cache, but its install-on-quit handler is gone. Re-arm it only when the cached file is exactly
- * this release's; never start a download nobody asked for.
+ * cache, but its install-on-quit handler is gone. Re-arm it at every start of a copy that can
+ * replace itself (whatever the 24 h stamp or the switch), but only when the cached file is whole and
+ * is exactly the feed's current release: electron-updater would re-download a file whose hash is
+ * wrong, and this must never become a download nobody asked for.
  */
-async function rearmCachedDownload(offer: UpdateOffer): Promise<void> {
-    if (offer.installKind !== 'self') return;
+async function rearmFromCache(): Promise<void> {
+    if (installKind() !== 'self') return;
     try {
         const yml = await fsp.readFile(join(process.resourcesPath, 'app-update.yml'), 'utf8');
         const pending = updaterPendingDirOf(
@@ -249,18 +259,39 @@ async function rearmCachedDownload(offer: UpdateOffer): Promise<void> {
         const record: unknown = JSON.parse(
             await fsp.readFile(join(pending, 'update-info.json'), 'utf8'),
         );
-        prepareUpdater();
-        const result = await autoUpdater.checkForUpdates();
-        if (!result || result.updateInfo.version !== offer.version) return;
+        const fileName = (record as { fileName?: unknown }).fileName;
+        if (typeof fileName !== 'string' || fileName !== basename(fileName)) return;
+        const file = join(pending, fileName);
+        if (!existsSync(file) || !cachedUpdateMatches(record, await sha512Of(file))) return;
+        const u = prepareUpdater();
+        const result = await withTimeout(u.checkForUpdates(), CHECK_TIMEOUT_MS);
+        if (!result?.isUpdateAvailable) return;
         const expected = expectedSha512Of(result.updateInfo.files, process.platform, process.arch);
         if (!expected || !cachedUpdateMatches(record, expected)) return;
-        const fileName = (record as { fileName: string }).fileName;
-        if (!existsSync(join(pending, fileName))) return;
-        setProgress({ kind: 'downloading', percent: 100, version: offer.version });
-        await autoUpdater.downloadUpdate();
+        log.info('Update re-armed from the cache', { version: result.updateInfo.version });
+        setProgress({ kind: 'downloading', percent: 100, version: result.updateInfo.version });
+        await u.downloadUpdate();
     } catch {
-        // No cache record, or an unreadable one: the popup offers Download as usual.
+        // No cache record, an unreadable one, or no feed: the popup offers Download as usual.
+        if (progress.kind === 'downloading') setProgress({ kind: 'idle' });
     }
+}
+
+function sha512Of(file: string): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const hash = createHash('sha512');
+        createReadStream(file)
+            .on('data', (chunk) => hash.update(chunk))
+            .on('end', () => resolve(hash.digest('base64')))
+            .on('error', reject);
+    });
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+    return Promise.race([
+        promise,
+        new Promise<T>((_, reject) => setTimeout(() => reject(new Error('timed out')), ms)),
+    ]);
 }
 
 ipcMain.handle('update-check', async (_event, manual: boolean) => {

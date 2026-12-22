@@ -50,7 +50,13 @@ export function modalViewOf(offer: UpdateOffer, progress: UpdateProgress): Updat
             showSkip: false,
         };
     }
-    if (mine?.kind === 'failed') return { ...offerView, message: mine.reason };
+    if (mine?.kind === 'failed') {
+        return {
+            ...offerView,
+            message: mine.reason,
+            primary: { action: 'download', label: 'Try again' },
+        };
+    }
     return {
         ...offerView,
         primary: {

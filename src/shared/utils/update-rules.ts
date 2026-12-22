@@ -175,6 +175,15 @@ export function updaterPendingDirOf(
 export const DOWNLOAD_STALL_MS = 60_000;
 
 /**
+ * Whether Download may start for `version`: one download at a time, and not again for a version
+ * already downloaded. An older ready version does not block a newer one (it replaces it).
+ */
+export function downloadAllowed(version: string, progress: UpdateProgress): boolean {
+    if (progress.kind === 'downloading') return false;
+    return !(progress.kind === 'ready' && progress.version === version);
+}
+
+/**
  * Calls onStall once when poke() has not been called for `ms`. stop() ends the watch for good.
  * electron-updater's own stall timer never starts under Electron's net.request (D5 walk).
  */

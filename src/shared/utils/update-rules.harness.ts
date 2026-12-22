@@ -7,6 +7,7 @@ import {
     assetSizeFor,
     cachedUpdateMatches,
     checkAnswerOf,
+    downloadAllowed,
     dueForCheck,
     expectedSha512Of,
     installKindOf,
@@ -278,4 +279,20 @@ test('stall_watch_stopped_never_fires', () => {
     } finally {
         mock.timers.reset();
     }
+});
+
+// Final review #3: a tray user with 0.9.91 ready who is offered 0.9.92 pressed Download and nothing happened.
+test('download_allowed_unless_that_version_is_busy_or_another_is_downloading', () => {
+    assert.equal(downloadAllowed('0.9.91', { kind: 'idle' }), true);
+    assert.equal(
+        downloadAllowed('0.9.91', { kind: 'failed', reason: 'x', version: '0.9.91' }),
+        true,
+    );
+    assert.equal(downloadAllowed('0.9.92', { kind: 'ready', version: '0.9.91' }), true);
+    assert.equal(downloadAllowed('0.9.91', { kind: 'ready', version: '0.9.91' }), false);
+    assert.equal(
+        downloadAllowed('0.9.92', { kind: 'downloading', percent: 3, version: '0.9.91' }),
+        false,
+        'one download at a time',
+    );
 });
