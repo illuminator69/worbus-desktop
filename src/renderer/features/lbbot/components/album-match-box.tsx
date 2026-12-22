@@ -62,12 +62,7 @@ import {
     wasFinished,
 } from '/@/renderer/features/lbbot/utils/album-override';
 import { forgetAlbumCovers } from '/@/renderer/features/lbbot/utils/forget-album-covers';
-import {
-    PageBox,
-    TuckedFold,
-    useFocusStaysInBox,
-    useMountedRef,
-} from '/@/renderer/features/page-box/page-box';
+import { PageBox, TuckedFold, useMountedRef } from '/@/renderer/features/page-box/page-box';
 import { pageBoxes, pageBoxKey } from '/@/renderer/features/page-box/page-boxes';
 import { useHubRoles } from '/@/renderer/store/hub.store';
 import { Button } from '/@/shared/components/button/button';
@@ -106,7 +101,8 @@ export const AlbumMatchBox = ({ album }: { album: Album }) => {
             stage={job ? 'job' : 'choosing'}
             title={t(job ? 'naviConnect.matchBox.title' : 'naviConnect.matchBox.which')}
         >
-            <AlbumMatchBody album={album} boxKey={boxKey} />
+            {/* Asked for again after a job, it starts anew: no pick, no fold left open. */}
+            <AlbumMatchBody album={album} boxKey={boxKey} key={job ? 'job' : 'choosing'} />
         </PageBox>
     );
 };
@@ -171,7 +167,7 @@ const AlbumMatchBody = ({ album, boxKey }: { album: Album; boxKey: string }) => 
     const pasteWanted = pasteOpen({
         asked: pasteAsked,
         editions: rgid && editions.data ? rows.length : null,
-        failed: lookup.isError || editionsFailed,
+        failed: (needsLookup && lookup.isError) || editionsFailed,
         noGroup: lookupDeclined,
     });
     if (pasteWanted && !pasteShown) setPasteShown(true);
@@ -381,8 +377,6 @@ const AlbumMatchBody = ({ album, boxKey }: { album: Album; boxKey: string }) => 
         );
 
     // ---- focus ------------------------------------------------------------
-    const root = useRef<HTMLDivElement>(null);
-    useFocusStaysInBox(root, job ? (job.ended ? 'ended' : 'running') : 'choosing');
     const pasteRef = useRef<HTMLInputElement>(null);
     useEffect(() => {
         if (pasteAsked) pasteRef.current?.focus({ preventScroll: true });
@@ -397,7 +391,7 @@ const AlbumMatchBody = ({ album, boxKey }: { album: Album; boxKey: string }) => 
     // ---- rendering --------------------------------------------------------
     if (job) {
         return (
-            <div data-match-stage={job.ended ? 'ended' : 'running'} ref={root}>
+            <div data-match-stage={job.ended ? 'ended' : 'running'}>
                 <JobView
                     busy={busy || !controls}
                     failure={failure?.message ?? ''}
@@ -413,7 +407,7 @@ const AlbumMatchBody = ({ album, boxKey }: { album: Album; boxKey: string }) => 
 
     if (!controls) {
         return (
-            <div data-match-stage="unsupported" ref={root}>
+            <div data-match-stage="unsupported">
                 <Text isMuted size="sm">
                     {!available
                         ? 'lb-bot is not reachable, so nothing can be changed right now.'
@@ -427,7 +421,7 @@ const AlbumMatchBody = ({ album, boxKey }: { album: Album; boxKey: string }) => 
 
     if (!state) {
         return (
-            <div data-match-stage={stateFailure ? 'failed' : 'loading'} ref={root}>
+            <div data-match-stage={stateFailure ? 'failed' : 'loading'}>
                 {!stateFailure && (
                     <Stack gap="sm">
                         <Skeleton height={16} width="60%" />
@@ -453,10 +447,14 @@ const AlbumMatchBody = ({ album, boxKey }: { album: Album; boxKey: string }) => 
         );
     }
 
+    // The album's own title is on the page already.
+    const tagged = rows.find((edition) => edition.current);
     const tagLine = tagLineFor({
         files,
         job: false,
-        listed: rows.find((edition) => edition.current) ?? null,
+        listed: tagged
+            ? { ...tagged, title: tagged.title === state.album ? '' : tagged.title }
+            : null,
         releaseMbid: state.releaseMbid,
     });
     const shown = shownEditions(rows, showAll, picked);
@@ -498,16 +496,7 @@ const AlbumMatchBody = ({ album, boxKey }: { album: Album; boxKey: string }) => 
             )}
             {!preview.isFetching && previewData && summary && (
                 <>
-                    <AlbumMatchPreview
-                        key={picked}
-                        pasted={picked === ownCard}
-                        preview={previewData}
-                    />
-                    {summary.changing === 0 && (
-                        <Text isMuted size="sm">
-                            No file would change.
-                        </Text>
-                    )}
+                    <AlbumMatchPreview key={picked} preview={previewData} />
                     {pending && (
                         <Text data-match-poor="" ref={questionRef} size="sm" tabIndex={-1}>
                             {poorMatchSentence(pending.matched, pending.total)}
@@ -570,7 +559,7 @@ const AlbumMatchBody = ({ album, boxKey }: { album: Album; boxKey: string }) => 
     );
 
     return (
-        <div data-match-stage="choosing" ref={root}>
+        <div data-match-stage="choosing">
             <Stack gap="sm">
                 {tagLine.kind !== 'none' && (
                     <Text isMuted size="sm">
@@ -659,6 +648,11 @@ const AlbumMatchBody = ({ album, boxKey }: { album: Album; boxKey: string }) => 
                         editions={cards}
                         onPick={pick}
                         picked={picked}
+                        revealed={
+                            picked && !preview.isFetching && preview.data
+                                ? `${picked}${pending ? '?' : ''}`
+                                : ''
+                        }
                         underPicked={underPicked}
                     />
                 )}
@@ -702,7 +696,12 @@ const AlbumMatchBody = ({ album, boxKey }: { album: Album; boxKey: string }) => 
                     )}
                 </div>
 
-                <TuckedFold gap="var(--theme-spacing-sm)" name="match-paste" open={pasteShown}>
+                <TuckedFold
+                    gap="var(--theme-spacing-sm)"
+                    name="match-paste"
+                    open={pasteShown}
+                    revealed={pasteAsked ? 'asked' : ''}
+                >
                     <TextInput
                         disabled={busy}
                         error={
@@ -717,7 +716,14 @@ const AlbumMatchBody = ({ album, boxKey }: { album: Album; boxKey: string }) => 
                     />
                 </TuckedFold>
 
-                <TuckedFold gap="var(--theme-spacing-sm)" name="match-covers" open={coversOpen}>
+                <TuckedFold
+                    gap="var(--theme-spacing-sm)"
+                    name="match-covers"
+                    open={coversOpen}
+                    revealed={
+                        coversOpen && covers.data ? (commit === 'cover-only' ? 'save' : 'read') : ''
+                    }
+                >
                     <Stack gap="sm">
                         {covers.isFetching && !covers.data && (
                             <Text isMuted size="sm">

@@ -1,0 +1,8 @@
+/* An edition is one line, "Tagged now" at its end; the rest of a card is source-cards.module.css. */
+.line {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+}

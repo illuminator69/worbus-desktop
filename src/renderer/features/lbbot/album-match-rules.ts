@@ -58,6 +58,7 @@ export const editionWords = (
     edition: {
         country: string;
         disambiguation: string;
+        discCount?: number;
         format: string;
         label: string;
         title: string;
@@ -73,13 +74,20 @@ export const editionWords = (
         edition.trackCount > 0
             ? `${edition.trackCount} ${edition.trackCount === 1 ? 'track' : 'tracks'}`
             : '',
+        (edition.discCount ?? 0) > 1 ? `${edition.discCount} discs` : '',
     ]
         .filter(Boolean)
         .join(' · ');
+    // lb-bot's label is the format in one word ("Vinyl" for 12" Vinyl), or "Other".
+    const label =
+        edition.label === 'Other' ||
+        edition.format.toLowerCase().includes(edition.label.toLowerCase())
+            ? ''
+            : edition.label;
     const more = [
         detail && edition.title !== album ? edition.title : '',
         edition.disambiguation,
-        edition.label,
+        label,
     ]
         .filter(Boolean)
         .join(' · ');

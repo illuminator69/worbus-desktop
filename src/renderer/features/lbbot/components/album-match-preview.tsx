@@ -15,32 +15,10 @@ import { Stack } from '/@/shared/components/stack/stack';
 import { Text } from '/@/shared/components/text/text';
 import { LbBotPreview } from '/@/shared/types/lbbot-types';
 
-/** The release as lb-bot read it, in one line. */
-export const releaseLine = (release: LbBotPreview['release']): string =>
-    [
-        [release.title, release.disambiguation ? `(${release.disambiguation})` : '']
-            .filter(Boolean)
-            .join(' '),
-        release.year,
-        release.country,
-        release.format,
-        release.trackCount > 0 ? `${release.trackCount} tracks` : '',
-        release.discCount > 1 ? `${release.discCount} discs` : '',
-    ]
-        .filter(Boolean)
-        .join(' · ');
-
 /**
- * What an apply would do to the album's files. The counts and the files with no place are always on the screen, since they are what Apply is decided on; the file by file list is folded.
+ * What an apply would do to the album's files; its card names the release. The counts and the files with no place are always on the screen, since they are what Apply is decided on; the file by file list is folded.
  */
-export const AlbumMatchPreview = ({
-    pasted,
-    preview,
-}: {
-    /** Not one of the listed editions, whose cards name them. */
-    pasted: boolean;
-    preview: LbBotPreview;
-}) => {
+export const AlbumMatchPreview = ({ preview }: { preview: LbBotPreview }) => {
     const { t } = useTranslation();
     const [open, setOpen] = useState(false);
     const [showAll, setShowAll] = useState(false);
@@ -54,7 +32,6 @@ export const AlbumMatchPreview = ({
         : preview.files.filter((file) => file.to === null || file.changed);
     return (
         <Stack gap="xs">
-            {pasted && <Text size="sm">{releaseLine(preview.release)}</Text>}
             <Group gap="xs">
                 <Text isMuted size="sm">
                     {previewCounts(summary).join(' · ')}

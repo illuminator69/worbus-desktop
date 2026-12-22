@@ -103,6 +103,19 @@ test('a_card_names_what_tells_an_edition_apart', () => {
         editionWords({ ...edition, disambiguation: 'deluxe', title: 'Bloom (more)' }, 'Bloom'),
         { more: 'Bloom (more) · deluxe · 4AD', name: '2011 · GB · Vinyl · 12 tracks' },
     );
+    // lb-bot's own label is the format in one word ("Digital", "CD", "Vinyl", "Other"): said once.
+    for (const [format, label] of [
+        ['Digital Media', 'Digital'],
+        ['12" Vinyl', 'Vinyl'],
+        ['CD', 'CD'],
+        ['', 'Other'],
+    ]) {
+        assert.equal(editionWords({ ...edition, format, label }, 'Bloom').more, '', format);
+    }
+    assert.equal(
+        editionWords({ ...edition, discCount: 2 }, 'Bloom').name,
+        '2011 · GB · Vinyl · 12 tracks · 2 discs',
+    );
     // Nothing known but the title.
     assert.deepEqual(
         editionWords(

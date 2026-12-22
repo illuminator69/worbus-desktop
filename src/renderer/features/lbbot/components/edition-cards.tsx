@@ -1,13 +1,15 @@
 import clsx from 'clsx';
-import { ReactNode } from 'react';
+import { ReactNode, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import lineStyles from './edition-cards.module.css';
 import styles from './source-cards.module.css';
 
 import { ReleasePill } from '/@/renderer/features/discography/components/release-pill';
 import { Fold } from '/@/renderer/features/motion/fold';
 import { HoldWhile } from '/@/renderer/features/motion/hold-while';
 import { useDrawnWhileFolding } from '/@/renderer/features/page-box/page-box';
+import { revealClass, useReveal } from '/@/renderer/features/page-box/use-reveal';
 import chipStyles from '/@/shared/components/chip/chip.module.css';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
 
@@ -28,12 +30,15 @@ export const EditionCards = ({
     editions,
     onPick,
     picked,
+    revealed,
     underPicked,
 }: {
     disabled?: boolean;
     editions: EditionCard[];
     onPick: (releaseMbid: string) => void;
     picked: null | string;
+    /** What the picked card says, once it says it ('' while it is being read): then it is in view. */
+    revealed: string;
     underPicked: ReactNode;
 }) => {
     const { t } = useTranslation();
@@ -50,6 +55,7 @@ export const EditionCards = ({
                     isPicked={edition.releaseMbid === picked}
                     key={edition.releaseMbid}
                     onPick={onPick}
+                    revealed={edition.releaseMbid === picked ? revealed : ''}
                     under={underPicked}
                 />
             ))}
@@ -62,20 +68,25 @@ const Card = ({
     edition,
     isPicked,
     onPick,
+    revealed,
     under,
 }: {
     disabled?: boolean;
     edition: EditionCard;
     isPicked: boolean;
     onPick: (releaseMbid: string) => void;
+    revealed: string;
     under: ReactNode;
 }) => {
     const drawn = useDrawnWhileFolding(isPicked);
+    const card = useRef<HTMLDivElement>(null);
+    useReveal(card, revealed);
     return (
         <div
-            className={styles.card}
+            className={clsx(styles.card, revealClass)}
             data-edition={edition.releaseMbid}
             data-selected={isPicked ? 'true' : undefined}
+            ref={card}
         >
             <button
                 aria-checked={isPicked}
@@ -87,15 +98,13 @@ const Card = ({
             >
                 <span aria-hidden="true" className={styles.radio} />
                 <span className={styles.body}>
-                    <span className={styles.folder} title={edition.name}>
-                        {edition.name}
+                    <span className={lineStyles.line}>
+                        <span className={styles.folder} title={edition.name}>
+                            {edition.name}
+                        </span>
+                        {edition.current && <ReleasePill tone="owned">Tagged now</ReleasePill>}
                     </span>
                     {edition.more && <span className={styles.meta}>{edition.more}</span>}
-                    {edition.current && (
-                        <span className={styles.pills}>
-                            <ReleasePill tone="owned">Tagged now</ReleasePill>
-                        </span>
-                    )}
                 </span>
             </button>
             {/* The last picked card folds away with what it said, not with the new pick's words. */}
@@ -114,7 +123,7 @@ const Card = ({
 export const EditionCardsSkeleton = () => (
     <div aria-hidden="true" className={styles.cards}>
         {[0, 1, 2].map((n) => (
-            <Skeleton height={64} key={n} />
+            <Skeleton height={46} key={n} />
         ))}
     </div>
 );
