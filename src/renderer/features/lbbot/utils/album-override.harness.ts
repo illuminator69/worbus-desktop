@@ -32,7 +32,7 @@ import {
     STILL_WORKING,
     summarizePreview,
     tagLineFor,
-    undoKind,
+    undoTakesTags,
     waitSentence,
 } from './album-override.ts';
 
@@ -357,25 +357,30 @@ test('outcomeSentence: problems are counted by problems, not by files (X9) - the
 
 test('outcomeSentence: failed and removed', () => {
     assert.match(outcomeSentence('apply', row('failed', { done: 2, total: 10 })), /did not finish/);
-    assert.equal(outcomeSentence('remove', null), 'lb-bot put the previous tags back.');
+    assert.equal(outcomeSentence('remove', null), 'lb-bot put the album back as it was.');
 });
 
-test('undoing a change of the cover alone speaks of the cover, never of tags (B-676)', () => {
-    const cover = { prevReleaseMbid: 'r1', releaseMbid: 'r1', total: 0 };
-    assert.equal(undoKind(cover), 'removeCover');
-    // An album with no release tag keeps none.
-    assert.equal(undoKind({ prevReleaseMbid: '', releaseMbid: '', total: 0 }), 'removeCover');
-    // Its songs were retagged: with the same release (a cover later, one row per album) or another.
-    assert.equal(undoKind({ ...cover, total: 9 }), 'remove');
-    assert.equal(undoKind({ ...cover, prevReleaseMbid: 'r0', total: 9 }), 'remove');
+test('an undo never claims tags came back: it may have been the cover alone (B-676)', () => {
+    const text = [
+        outcomeSentence('remove', null),
+        outcomeSentence('remove', row('failed', { done: 0, total: 9 })),
+        waitSentence('remove'),
+        jobProgress('remove', null).text,
+        rowStatusWords('album', row('removing', { done: 1, total: 4 })),
+    ].join(' ');
+    assert.doesNotMatch(text, /tags/);
+});
 
-    assert.equal(outcomeSentence('removeCover', null), 'lb-bot put the previous cover back.');
-    assert.equal(
-        outcomeSentence('removeCover', row('failed', { done: 0, total: 0 })),
-        'lb-bot could not put the previous cover back.',
-    );
-    assert.doesNotMatch(waitSentence('removeCover'), /tags/);
-    assert.doesNotMatch(jobProgress('removeCover', null).text, /tags/);
+test('Undo is said to take tags too only where the row shows it', () => {
+    const cover = { prevReleaseMbid: 'r1', releaseMbid: 'r1', state: 'applied', total: 0 };
+    assert.equal(undoTakesTags(cover), false);
+    // An album with no release tag.
+    assert.equal(undoTakesTags({ ...cover, prevReleaseMbid: '', releaseMbid: '' }), false);
+    // The songs were retagged: as another release, or as the same one.
+    assert.equal(undoTakesTags({ ...cover, prevReleaseMbid: '', total: 9 }), true);
+    assert.equal(undoTakesTags({ ...cover, total: 9 }), true);
+    // An undo of a cover that failed counts the songs whose picture it had to put back.
+    assert.equal(undoTakesTags({ ...cover, state: 'failed', total: 9 }), false);
 });
 
 // --- editions --------------------------------------------------------------
@@ -637,7 +642,7 @@ test('Minor 10: panel rows word their state; running rows are running', () => {
         rowStatusWords('album', row('applying', { done: 9, total: 9 })),
         /waiting for Navidrome/,
     );
-    assert.match(rowStatusWords('album', row('removing', { done: 1, total: 4 })), /previous tags/);
+    assert.match(rowStatusWords('album', row('removing', { done: 1, total: 4 })), /back as it was/);
     assert.match(rowStatusWords('merge', row('merging', { done: 1, total: 4 })), /1 of 4 files/);
     assert.match(rowStatusWords('merge', row('undoing', { done: 1, total: 4 })), /previous names/);
     assert.equal(rowStatusWords('merge', row('merged')), '');
@@ -648,8 +653,8 @@ test('item 5: a row whose release never changed is a cover change, not "set to"'
     assert.equal(releaseUnchanged({ prevReleaseMbid: 'r1', releaseMbid: 'r1' }), true);
     assert.equal(releaseUnchanged({ prevReleaseMbid: 'r1', releaseMbid: 'r2' }), false);
     assert.equal(releaseUnchanged({ prevReleaseMbid: '', releaseMbid: 'r2' }), false);
-    // blank is unknown, not "unchanged" (X7: non-blank)
-    assert.equal(releaseUnchanged({ prevReleaseMbid: '', releaseMbid: '' }), false);
+    // a cover on an album with no release tag: its undo keeps the page too
+    assert.equal(releaseUnchanged({ prevReleaseMbid: '', releaseMbid: '' }), true);
 });
 
 test('Minor 9: the tagged-release line carries the id and a link when the edition is not listed', () => {
@@ -692,16 +697,12 @@ test('Minor 7: an apply that ended with no album id says the album is not indexe
 
 test('X8: a pasted release that is not among the editions asks for covers by release_mbid alone', () => {
     const listed = new Set(['r1', 'r2']);
-    assert.deepEqual(coverQuery({ current: 'r1', listed, picked: 'r9', rgid: 'rg' }), {
+    assert.deepEqual(coverQuery({ listed, picked: 'r9', rgid: 'rg' }), {
         releaseMbid: 'r9',
         rgid: '',
     });
-    assert.deepEqual(coverQuery({ current: 'r1', listed, picked: 'r2', rgid: 'rg' }), {
+    assert.deepEqual(coverQuery({ listed, picked: 'r2', rgid: 'rg' }), {
         releaseMbid: 'r2',
-        rgid: 'rg',
-    });
-    assert.deepEqual(coverQuery({ current: 'r1', listed, picked: null, rgid: 'rg' }), {
-        releaseMbid: 'r1',
         rgid: 'rg',
     });
 });

@@ -232,7 +232,7 @@ test('the_toast_says_what_happened_with_its_tone', () => {
     // An undo that ended has nothing left to undo; one that failed does.
     const undone = say('remove', 'settled', null);
     assert.equal(undone.tone, 'success');
-    assert.match(undone.text, /put the previous tags back/);
+    assert.match(undone.text, /put the album back as it was/);
     assert.doesNotMatch(undone.text, UNDO);
     assert.match(say('remove', 'failed', row({ state: 'failed' })).text, UNDO);
 

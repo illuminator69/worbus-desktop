@@ -22,7 +22,7 @@ import {
 } from './utils/album-override.ts';
 
 /**
- * Fix album match as a box in the album page: which editions show and in what order, when the paste
+ * Fix match as a box in the album page: which editions show and in what order, when the paste
  * field is open, and where the end of a job is said. What lb-bot's answers mean is
  * `album-override.ts`'s, as before. Pure, so `album-match-rules.harness.ts` runs it.
  */

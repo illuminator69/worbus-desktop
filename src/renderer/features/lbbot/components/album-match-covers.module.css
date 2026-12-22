@@ -55,7 +55,7 @@
     border-color: var(--theme-colors-primary-filled);
 }
 
-.none {
+.under {
     margin-top: var(--theme-spacing-sm);
 }
 

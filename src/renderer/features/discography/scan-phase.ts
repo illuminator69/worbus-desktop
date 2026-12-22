@@ -218,8 +218,8 @@ export const scanLine = (
                 : 'Not scanned yet. Find missing albums looks up every release on MusicBrainz.';
         case 'running':
             return input.counted
-                ? 'Looking up every release on MusicBrainz. You can leave this page; the scan keeps going.'
-                : 'Looking up every release on MusicBrainz. This can take a minute and the count is unknown until it ends. You can leave this page; the scan keeps going.';
+                ? 'Looking up every release on MusicBrainz. You can leave this page.'
+                : 'Looking up every release on MusicBrainz. This can take a minute; you can leave this page.';
         case 'unresolved':
             return "lb-bot couldn't find this artist on MusicBrainz.";
         default:

@@ -1,3 +1,5 @@
+import { closeAllModals } from '@mantine/modals';
+
 import { AppRoute } from '/@/renderer/router/routes';
 import { useFullScreenPlayerStore } from '/@/renderer/store/full-screen-player.store';
 
@@ -8,6 +10,8 @@ import { useFullScreenPlayerStore } from '/@/renderer/store/full-screen-player.s
  * page already there is none, so they are closed here.
  */
 export const openSettingsPage = (): void => {
+    // A window left open (Manage servers) would cover the page.
+    closeAllModals();
     if (window.location.hash.replace(/[?].*$/, '') !== `#${AppRoute.SETTINGS}`) {
         window.location.hash = AppRoute.SETTINGS;
     }

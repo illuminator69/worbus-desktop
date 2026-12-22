@@ -260,7 +260,7 @@ export const describeAlbumFailure = (result: {
         return {
             ...base,
             kind: 'older',
-            message: 'This lb-bot is older and cannot fix album matches yet.',
+            message: 'This lb-bot is older and cannot change albums yet.',
         };
     }
     if (
@@ -306,12 +306,10 @@ export const outcomeSentence = (
     kind: AlbumJobKind,
     row: null | Pick<LbBotAlbumOverrideRow, 'done' | 'failures' | 'state' | 'total'>,
 ): string => {
-    if (kind !== 'apply') {
-        const what = kind === 'removeCover' ? 'cover' : 'tags';
-        if (row && (row.state === 'failed' || row.state === 'applied')) {
-            return `lb-bot could not put ${what === 'cover' ? 'the previous cover' : 'all the previous tags'} back.`;
-        }
-        return `lb-bot put the previous ${what} back.`;
+    if (kind === 'remove') {
+        return row && (row.state === 'failed' || row.state === 'applied')
+            ? 'lb-bot could not put everything back as it was.'
+            : 'lb-bot put the album back as it was.';
     }
     if (!row) return 'lb-bot wrote the tags.';
     if (row.state === 'failed') {
@@ -340,16 +338,18 @@ export const awaitingIndex = (
 ): boolean =>
     !!row && row.total > 0 && row.done + row.failures.length >= row.total && isRunning(row.state);
 
-/** What lb-bot does to an album; undoing a change of the cover alone says "cover", not "tags". */
-export type AlbumJobKind = 'apply' | 'remove' | 'removeCover';
+/**
+ * What lb-bot does to an album. An undo speaks of the album, never of tags: it may put back the cover
+ * alone, and once it runs lb-bot's row does not say which (B-676).
+ */
+export type AlbumJobKind = 'apply' | 'remove';
 
 export type JobKind = 'merge' | 'undo' | AlbumJobKind;
 
 const WAIT_PREFIX: Record<JobKind, string> = {
     apply: 'The tags are written.',
     merge: 'The files are retagged.',
-    remove: 'The previous tags are back in the files.',
-    removeCover: 'The previous cover is back.',
+    remove: 'The files are back as they were.',
     undo: 'The previous names are back in the files.',
 };
 
@@ -359,8 +359,7 @@ export const waitSentence = (kind: JobKind): string =>
 const RUNNING_SENTENCE: Record<JobKind, string> = {
     apply: 'lb-bot is writing the tags…',
     merge: 'lb-bot is retagging the files…',
-    remove: 'lb-bot is putting the previous tags back…',
-    removeCover: 'lb-bot is putting the previous cover back…',
+    remove: 'lb-bot is putting the album back as it was…',
     undo: 'lb-bot is putting the previous names back…',
 };
 
@@ -397,7 +396,7 @@ export const rowStatusWords = (
             if (awaitingIndex(row)) return 'waiting for Navidrome to index';
             if (row.state === 'applying') return `writing tags (${counts})`;
             if (row.state === 'merging') return `retagging (${counts})`;
-            return `putting the previous ${kind === 'merge' ? 'names' : 'tags'} back (${counts})`;
+            return `${kind === 'merge' ? 'putting the previous names back' : 'putting it back as it was'} (${counts})`;
         }
         case 'failed':
             return 'did not finish';
@@ -406,20 +405,23 @@ export const rowStatusWords = (
     }
 };
 
-/** An override whose release never changed was a cover change. Blank is unknown (X7). */
+/**
+ * An override whose release never changed: a cover change, or the same release's tags written again.
+ * Both are blank for a cover changed on an album with no release tag; an apply always names one.
+ */
 export const releaseUnchanged = (row: { prevReleaseMbid: string; releaseMbid: string }): boolean =>
-    !!row.releaseMbid && row.releaseMbid === row.prevReleaseMbid;
+    row.releaseMbid === row.prevReleaseMbid;
 
 /**
- * The job that undoes this change. lb-bot counts no file for a change of the cover alone, whose two
- * releases are the same one (both blank on an album with no release tag).
+ * Whether undoing the row also puts tags back: not for a change of the cover alone, for which lb-bot
+ * counts no file. An undo that started counts files either way, so a row it left `failed` is not told.
  */
-export const undoKind = (row: {
+export const undoTakesTags = (row: {
     prevReleaseMbid: string;
     releaseMbid: string;
+    state: string;
     total: number;
-}): 'remove' | 'removeCover' =>
-    row.releaseMbid === row.prevReleaseMbid && row.total === 0 ? 'removeCover' : 'remove';
+}): boolean => !releaseUnchanged(row) || (row.state === 'applied' && row.total > 0);
 
 export const releaseUrl = (releaseMbid: string): string =>
     `https://musicbrainz.org/release/${releaseMbid}`;
@@ -517,17 +519,13 @@ export const landingSentence = (input: {
  * `rgid` would list the wrong group's covers as "Release group".
  */
 export const coverQuery = (input: {
-    current: string;
     listed: ReadonlySet<string>;
     picked: null | string;
     rgid: string;
-}): { releaseMbid: string; rgid: string } => {
-    if (!input.picked) return { releaseMbid: input.current, rgid: input.rgid };
-    return {
-        releaseMbid: input.picked,
-        rgid: input.listed.has(input.picked) ? input.rgid : '',
-    };
-};
+}): { releaseMbid: string; rgid: string } => ({
+    releaseMbid: input.picked ?? '',
+    rgid: input.picked && input.listed.has(input.picked) ? input.rgid : '',
+});
 
 // ---------------------------------------------------------------------------
 // The preview, in words

@@ -11,13 +11,16 @@ import { AlbumMatchCovers } from '/@/renderer/features/lbbot/components/album-ma
 import { FailedLine } from '/@/renderer/features/lbbot/components/job-failures';
 import { type AlbumChange } from '/@/renderer/features/lbbot/hooks/use-album-change';
 import { setAlbumCover } from '/@/renderer/features/lbbot/hooks/use-lbbot';
-import { describeAlbumFailure, undoKind } from '/@/renderer/features/lbbot/utils/album-override';
+import {
+    describeAlbumFailure,
+    undoTakesTags,
+} from '/@/renderer/features/lbbot/utils/album-override';
 import { forgetAlbumCovers } from '/@/renderer/features/lbbot/utils/forget-album-covers';
-import { TuckedFold } from '/@/renderer/features/page-box/page-box';
 import { Button } from '/@/shared/components/button/button';
 import { Group } from '/@/shared/components/group/group';
 import { Stack } from '/@/shared/components/stack/stack';
 import { Text } from '/@/shared/components/text/text';
+import { toast } from '/@/shared/components/toast/toast';
 import { Album } from '/@/shared/types/domain-types';
 import { LbBotAlbumState } from '/@/shared/types/lbbot-types';
 
@@ -39,7 +42,8 @@ export const AlbumCoverView = ({
     const queryClient = useQueryClient();
     const { busy, failure, lookup, needsLookup, rgid } = change;
     const [coverUrl, setCoverUrl] = useState('');
-    const [saved, setSaved] = useState(false);
+    /** The cover last saved here. */
+    const [saved, setSaved] = useState('');
 
     // The POST is synchronous, so its own 200 is the answer: the row is not followed (it would read
     // as an apply of 0 files, or show an older row's counts).
@@ -47,14 +51,18 @@ export const AlbumCoverView = ({
         if (!coverUrl) return;
         change.setBusy(true);
         change.setFailure(null);
-        setSaved(false);
         const result = await setAlbumCover(album.id, coverUrl);
         change.setBusy(false);
         if (!result.ok || !result.data) {
             change.refused('cover', describeAlbumFailure(result));
             return;
         }
-        setSaved(true);
+        if (!change.shown()) {
+            toast.success({
+                message: t('naviConnect.matchBox.coverSavedAway', { album: album.name }),
+            });
+        }
+        setSaved(coverUrl);
         setCoverUrl('');
         // Review M2: the folder cover is written; the covers this session keeps are dropped now and
         // again on the `library` frame lb-bot sends once Navidrome has rescanned the album.
@@ -69,14 +77,12 @@ export const AlbumCoverView = ({
 
     const choose = (url: string) => {
         setCoverUrl(url);
-        setSaved(false);
         change.setFailure(null);
     };
 
     const reading = !state || (needsLookup && lookup.isFetching);
     const nothingToAsk = !reading && !rgid && !state.releaseMbid;
     const override = state?.override;
-    const footer = coverUrl ? 'save' : saved ? 'saved' : '';
 
     return (
         <div data-match-stage="cover">
@@ -94,28 +100,26 @@ export const AlbumCoverView = ({
                     </Text>
                 )}
                 {!nothingToAsk && (
-                    <AlbumMatchCovers
-                        album={album}
-                        chosen={coverUrl}
-                        disabled={busy}
-                        onChoose={choose}
-                        reading={reading}
-                        releaseMbid={state?.releaseMbid ?? ''}
-                        rgid={rgid}
-                    />
-                )}
-                <TuckedFold
-                    gap="var(--theme-spacing-sm)"
-                    name="cover-save"
-                    open={!!footer}
-                    revealed={footer}
-                >
-                    <Stack gap="sm">
-                        {coverUrl && (
+                    <>
+                        {/* Above the covers, like Apply: in view however many there are, and nothing
+                            moves when one is picked. */}
+                        {saved && !coverUrl ? (
+                            <Group gap="sm">
+                                <Text role="status" size="sm">
+                                    {t('naviConnect.matchBox.coverSaved')}
+                                </Text>
+                                <UndoButton change={change} />
+                                {override && undoTakesTags(override) && (
+                                    <Text isMuted size="sm">
+                                        {t('naviConnect.matchBox.undoTakesTags')}
+                                    </Text>
+                                )}
+                            </Group>
+                        ) : (
                             <Group gap="sm">
                                 <Button
                                     data-match-save-cover=""
-                                    disabled={busy}
+                                    disabled={busy || !coverUrl}
                                     loading={busy}
                                     onClick={() => void saveCover()}
                                     size="compact-sm"
@@ -124,22 +128,10 @@ export const AlbumCoverView = ({
                                     {t('naviConnect.matchBox.saveCover')}
                                 </Button>
                                 <Text isMuted size="sm">
-                                    {t('naviConnect.matchBox.coverOnly')}
+                                    {override && undoTakesTags(override)
+                                        ? t('naviConnect.matchBox.coverOnlyRetagged')
+                                        : t('naviConnect.matchBox.coverOnly')}
                                 </Text>
-                            </Group>
-                        )}
-                        {saved && (
-                            <Group gap="sm">
-                                <Text role="status" size="sm">
-                                    {t('naviConnect.matchBox.coverSaved')}
-                                </Text>
-                                <UndoButton change={change} />
-                                {/* lb-bot keeps one change per album: an earlier retag goes too. */}
-                                {override && undoKind(override) === 'remove' && (
-                                    <Text isMuted size="sm">
-                                        {t('naviConnect.matchBox.undoTakesTags')}
-                                    </Text>
-                                )}
                             </Group>
                         )}
                         {saved && <UndoRefused change={change} />}
@@ -151,8 +143,18 @@ export const AlbumCoverView = ({
                                 }
                             />
                         )}
-                    </Stack>
-                </TuckedFold>
+                        <AlbumMatchCovers
+                            album={album}
+                            chosen={coverUrl}
+                            disabled={busy}
+                            onChoose={choose}
+                            reading={reading}
+                            releaseMbid={state?.releaseMbid ?? ''}
+                            rgid={rgid}
+                            saved={saved}
+                        />
+                    </>
+                )}
             </Stack>
         </div>
     );

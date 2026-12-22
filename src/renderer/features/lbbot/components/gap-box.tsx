@@ -660,7 +660,7 @@ const GapBox = ({
     const openInLbBot = webUrl
         ? () => window.open(`${webUrl}/#/gaps/${encodeURIComponent(groupId)}`, '_blank')
         : null;
-    // Fix album match is the box above this one: this folds, that opens. Under the page's album id,
+    // Fix match is the box above this one: this folds, that opens. Under the page's album id,
     // not the gap record's (one release can stand for several album ids).
     const wrongEdition = albumControls
         ? () => {

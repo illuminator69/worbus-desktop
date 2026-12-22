@@ -106,7 +106,6 @@ export const AlbumEditionsView = ({
     // X8: a release that is not one of the listed editions (a pasted id) is asked
     // for by its own id alone; the album's old release group is not its group.
     const coverAsk = coverQuery({
-        current: state.releaseMbid,
         listed: new Set(rows.map((edition) => edition.releaseMbid)),
         picked,
         rgid,

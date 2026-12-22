@@ -13,7 +13,6 @@ import {
     APPLY_SPEC,
     describeAlbumFailure,
     REMOVE_SPEC,
-    undoKind,
     wasFinished,
 } from '/@/renderer/features/lbbot/utils/album-override';
 import { useMountedRef } from '/@/renderer/features/page-box/page-box';
@@ -79,7 +78,7 @@ export const useAlbumChange = (album: Album, boxKey: string) => {
     useEffect(() => {
         if (!running || job) return;
         const kind = REMOVE_SPEC.active.includes(running.state)
-            ? undoKind(running)
+            ? 'remove'
             : APPLY_SPEC.active.includes(running.state)
               ? 'apply'
               : null;
@@ -119,7 +118,7 @@ export const useAlbumChange = (album: Album, boxKey: string) => {
             return;
         }
         // The row held NOW decides whether the undo moves the album's id (X7).
-        follow(undoKind(target), result.data.id, result.data.state, target);
+        follow('remove', result.data.id, result.data.state, target);
     };
 
     return {

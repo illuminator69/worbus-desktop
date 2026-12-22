@@ -62,7 +62,7 @@ export const followAlbumJob = (job: {
                 beforeLeave,
                 deadAlbumId: job.albumId,
                 ended,
-                kind: job.kind === 'apply' ? 'apply' : 'remove',
+                kind: job.kind,
                 startRow: job.startRow,
             }),
         now: () => Date.now(),

@@ -51,7 +51,7 @@ export const rolesOf = (user: HubUser | null | undefined, signedIn = false): Hub
 export const ROLE_GATES = {
     /** Fix match and Change cover (the album page, its box, the gap box's Wrong edition?). */
     albumMatch: 'admin',
-    /** Fix MusicBrainz match on an artist (the scan's "match manually", the MBID dialog). */
+    /** Fix match on an artist (the discography page, Library Matches). */
     artistMatch: 'admin',
     /** Getting albums: acquire, the fill buttons (retry, cancel, MP3), Activity. */
     downloads: 'admin',

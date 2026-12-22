@@ -56,7 +56,6 @@ export const AlbumMatchBox = ({ album }: { album: Album }) => {
     const asked = useSyncExternalStore(pageBoxes.subscribe, () => pageBoxes.viewOf(boxKey));
     const [view, setView] = useState(asked);
     if (asked && asked !== view) setView(asked);
-    const cover = job ? job.kind === 'removeCover' : view === 'cover';
     return (
         <PageBox
             boxKey={boxKey}
@@ -66,7 +65,7 @@ export const AlbumMatchBox = ({ album }: { album: Album }) => {
             }}
             stage={job ? 'job' : view}
             title={
-                cover
+                view === 'cover'
                     ? t('naviConnect.matchBox.changeCover')
                     : t(job ? 'naviConnect.matchBox.fixMatch' : 'naviConnect.matchBox.which')
             }
@@ -122,7 +121,7 @@ const AlbumMatchBody = ({
                         ? 'lb-bot is not reachable, so nothing can be changed right now.'
                         : !allows(roles, 'albumMatch')
                           ? 'Only an admin of this server can change this.'
-                          : 'This lb-bot is older and cannot fix album matches yet.'}
+                          : 'This lb-bot is older and cannot change albums yet.'}
                 </Text>
             </div>
         );
