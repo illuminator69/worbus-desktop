@@ -15,6 +15,12 @@ export interface PageBoxOpener {
     isConnected: boolean;
 }
 
+/** Escape as "close this": not the one that cancels a word an input method is composing. */
+export const escapePressed = (event: {
+    key: string;
+    nativeEvent: { isComposing: boolean };
+}): boolean => event.key === 'Escape' && !event.nativeEvent.isComposing;
+
 interface OpenBox {
     ask: 'focus' | 'scroll' | null;
     askCount: number;

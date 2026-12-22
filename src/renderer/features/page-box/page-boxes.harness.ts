@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createPageBoxes, pageBoxKey } from './page-boxes.ts';
+import { createPageBoxes, escapePressed, pageBoxKey } from './page-boxes.ts';
 
 /**
  * Which in-page box is open, for which album or artist.
@@ -115,4 +115,13 @@ test('a_listener_hears_each_change_until_it_leaves', () => {
     leave();
     boxes.open(A1);
     assert.equal(heard, 4);
+});
+
+test('escape_closes_a_box_but_not_while_a_word_is_being_composed (M4)', () => {
+    const press = (key: string, isComposing: boolean) =>
+        escapePressed({ key, nativeEvent: { isComposing } });
+    assert.equal(press('Escape', false), true);
+    // An input method's own Escape cancels its word: the box and the search stay.
+    assert.equal(press('Escape', true), false);
+    assert.equal(press('Enter', false), false);
 });

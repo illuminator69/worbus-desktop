@@ -29,6 +29,7 @@ import { albumLook, artistLook, mergedLook } from '/@/renderer/features/lbbot/ut
 import { afterMotion } from '/@/renderer/features/motion/after-motion';
 import { Fold } from '/@/renderer/features/motion/fold';
 import { useDrawnWhileFolding } from '/@/renderer/features/page-box/page-box';
+import { escapePressed } from '/@/renderer/features/page-box/page-boxes';
 import { Button } from '/@/shared/components/button/button';
 import { Text } from '/@/shared/components/text/text';
 import { LibraryItem } from '/@/shared/types/domain-types';
@@ -136,10 +137,11 @@ export const ToCheckRow = ({ available, row }: { available: boolean; row: LbBotT
                     </Button>
                     {row.kind === 'unmatched' && row.mbid && (
                         <Button
-                            disabled={!available || pending}
+                            disabled={!available || pending || choosing}
                             loading={pending}
                             // An ordinary override set to lb-bot's own guess: it becomes
-                            // "set by you", and the row leaves the list.
+                            // "set by you", and the row leaves the list. Not while the panel
+                            // below may be saving another artist: the last write would win.
                             onClick={() => void set(row.mbid, row.name)}
                             size="compact-sm"
                             variant="default"
@@ -152,7 +154,7 @@ export const ToCheckRow = ({ available, row }: { available: boolean; row: LbBotT
             below={
                 <div
                     onKeyDown={(event) => {
-                        if (event.key !== 'Escape') return;
+                        if (!escapePressed(event)) return;
                         event.stopPropagation();
                         close();
                     }}

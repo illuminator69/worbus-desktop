@@ -11,7 +11,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import styles from './page-box.module.css';
-import { pageBoxes, type PageBoxOpener } from './page-boxes';
+import { escapePressed, pageBoxes, type PageBoxOpener } from './page-boxes';
 
 import gapStyles from '/@/renderer/features/lbbot/components/gap-box.module.css';
 import { useKeepTopInView } from '/@/renderer/features/lbbot/hooks/use-keep-top-in-view';
@@ -167,7 +167,7 @@ export const PageBox = ({
     }, [asks, boxKey, focusFirst]);
 
     const onKeyDown = (event: KeyboardEvent) => {
-        if (event.key === 'Escape' && !event.defaultPrevented) {
+        if (escapePressed(event) && !event.defaultPrevented) {
             event.stopPropagation();
             pageBoxes.close(boxKey);
             return;

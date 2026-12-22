@@ -85,5 +85,5 @@ test('the_get_box_gives_focus_back_to_its_opener', () => {
     const src = read('./components/get-artist-box.tsx');
     assert.match(src, /pageBoxes\.open\(key, openerOf\(document\.activeElement\)\)/);
     const box = read('../page-box/page-box.tsx');
-    assert.match(box, /event\.key === 'Escape'[\s\S]{0,120}pageBoxes\.close\(boxKey\)/);
+    assert.match(box, /escapePressed\(event\)[\s\S]{0,120}pageBoxes\.close\(boxKey\)/);
 });
