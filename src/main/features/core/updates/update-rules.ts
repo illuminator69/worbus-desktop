@@ -124,6 +124,22 @@ export function dueForCheck(lastCheckMs: null | number, nowMs: number): boolean 
     return lastCheckMs === null || nowMs - lastCheckMs >= CHECK_INTERVAL_MS;
 }
 
+/** The sha512 electron-updater will expect for this copy: the AppImage, or this arch's installer. */
+export function expectedSha512Of(
+    files: Array<{ sha512: string; url: string }>,
+    platform: NodeJS.Platform,
+    arch: string,
+): null | string {
+    const match =
+        platform === 'linux'
+            ? files.find((f) => f.url.endsWith('.AppImage'))
+            : platform === 'win32'
+              ? (files.find((f) => f.url.endsWith('.exe') && f.url.includes(arch)) ??
+                files.find((f) => f.url.endsWith('.exe')))
+              : undefined;
+    return match ? match.sha512 : null;
+}
+
 export function settingsStatusLine(
     answer: null | UpdateCheckAnswer,
     progress: UpdateProgress,
@@ -135,4 +151,26 @@ export function settingsStatusLine(
     if (answer?.kind === 'none') return `Up to date (${answer.current})`;
     if (answer?.kind === 'failed') return `Couldn't check: ${answer.reason}`;
     return '';
+}
+
+/**
+ * Where electron-updater keeps a downloaded update (copied from electron-updater 6.8.9:
+ * AppAdapter.js getAppCacheDir, AppUpdater.js getOrCreateDownloadHelper, DownloadedUpdateHelper.js
+ * cacheDirForPendingUpdate). The dir name comes from app-update.yml; without it, null.
+ */
+export function updaterPendingDirOf(
+    appUpdateYml: string,
+    platform: NodeJS.Platform,
+    env: { LOCALAPPDATA?: string; XDG_CACHE_HOME?: string },
+    homedir: string,
+): null | string {
+    const name = /^updaterCacheDirName:\s*['"]?([^'"\r\n]+?)['"]?\s*$/m.exec(appUpdateYml)?.[1];
+    if (!name) return null;
+    const base =
+        platform === 'win32'
+            ? env.LOCALAPPDATA || `${homedir}/AppData/Local`
+            : platform === 'darwin'
+              ? `${homedir}/Library/Caches`
+              : env.XDG_CACHE_HOME || `${homedir}/.cache`;
+    return `${base}/${name}/pending`;
 }

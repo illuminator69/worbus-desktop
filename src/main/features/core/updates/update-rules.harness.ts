@@ -8,10 +8,12 @@ import {
     cachedUpdateMatches,
     checkAnswerOf,
     dueForCheck,
+    expectedSha512Of,
     installKindOf,
     isNewer,
     parseVersion,
     settingsStatusLine,
+    updaterPendingDirOf,
 } from './update-rules.ts';
 
 /**
@@ -200,4 +202,40 @@ test('cached_record_must_match_sha512', () => {
     for (const junk of [{}, null, 'junk', { sha512: 'a' }, { fileName: '', sha512: 'a' }]) {
         assert.equal(cachedUpdateMatches(junk, 'a'), false, JSON.stringify(junk));
     }
+});
+
+test('pending_dir_follows_electron_updater', () => {
+    const yml =
+        'owner: illuminator69\nrepo: worbus-desktop\nprovider: github\nupdaterCacheDirName: worbus-updater\n';
+    assert.equal(
+        updaterPendingDirOf(yml, 'linux', {}, '/home/u'),
+        '/home/u/.cache/worbus-updater/pending',
+    );
+    assert.equal(
+        updaterPendingDirOf(yml, 'linux', { XDG_CACHE_HOME: '/c' }, '/home/u'),
+        '/c/worbus-updater/pending',
+    );
+    assert.equal(
+        updaterPendingDirOf(
+            yml,
+            'win32',
+            { LOCALAPPDATA: 'C:/Users/u/AppData/Local' },
+            'C:/Users/u',
+        ),
+        'C:/Users/u/AppData/Local/worbus-updater/pending',
+    );
+    assert.equal(updaterPendingDirOf('provider: github\n', 'linux', {}, '/home/u'), null);
+});
+
+test('expected_sha512_is_this_copys_file', () => {
+    const files = [
+        { sha512: 'X64', url: 'Worbus-0.9.1-win-x64.exe' },
+        { sha512: 'ARM', url: 'Worbus-0.9.1-win-arm64.exe' },
+        { sha512: 'APP', url: 'Worbus-linux-x86_64.AppImage' },
+    ];
+    assert.equal(expectedSha512Of(files, 'win32', 'arm64'), 'ARM');
+    assert.equal(expectedSha512Of(files, 'win32', 'x64'), 'X64');
+    assert.equal(expectedSha512Of(files, 'linux', 'x64'), 'APP');
+    assert.equal(expectedSha512Of([], 'linux', 'x64'), null);
+    assert.equal(expectedSha512Of(files, 'darwin', 'arm64'), null);
 });
