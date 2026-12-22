@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import type { PollAnswer, PollState } from './album-override.ts';
+
+import { createPageJobs } from '../../page-box/page-jobs.ts';
 import { canTryAgain, pollStart, pollStep } from './album-override.ts';
 import {
     decideMergeLeave,
     defaultKeep,
     describeMergeFailure,
+    followMerge,
     MERGE_SPEC,
     mergeableOthers,
     mergeBlockView,
@@ -345,4 +349,103 @@ test('mergeLandingToast: an undo that ended has nothing left to undo', () => {
     assert.match(undone.text, /put the previous names back/);
     assert.doesNotMatch(undone.text, UNDO);
     assert.match(mergeLandingToast({ kind: 'undo', phase: 'failed', row: mergeRow() }).text, UNDO);
+});
+
+// --- the follower, start to end (M10) -----------------------------------------
+
+type Row = ReturnType<typeof mergeRow>;
+
+/** The store as the app has it, with a scripted lb-bot, a page and a panel that is or is not shown. */
+const mergeWorld = (input: {
+    answers: PollAnswer<Row>[];
+    kind?: 'merge' | 'undo';
+    onScreen: boolean;
+    pathname?: string;
+}) => {
+    let clock = 0;
+    let read = 0;
+    const jobs = createPageJobs<'merge' | 'undo', PollState<Row>>();
+    const log: string[] = [];
+    const toasts: { text: string; tone: string }[] = [];
+    const kind = input.kind ?? 'merge';
+    const start = () =>
+        followMerge(
+            {
+                kind,
+                ndId: 'b',
+                plan: kind === 'merge' ? { fromNdId: 'b', ndId: 'a' } : null,
+                rowId: 'm1',
+                seedState: kind === 'merge' ? 'merging' : 'undoing',
+            },
+            {
+                changed: () => void log.push('changed'),
+                jobs,
+                leave: (id) => void log.push(`left:${id} job:${!!jobs.get('b')}`),
+                now: () => clock,
+                onScreen: () => input.onScreen,
+                pathname: () => input.pathname ?? '/library/album-artists/z',
+                read: async () => input.answers[Math.min(read++, input.answers.length - 1)],
+                toast: (said) => {
+                    log.push('toast');
+                    toasts.push(said);
+                },
+                wait: async (ms) => void (clock += ms),
+            },
+        );
+    return { jobs, log, start, toasts };
+};
+const merging = { ok: true, row: mergeRow({ done: 2, state: 'merging' }) } as const;
+const merged = { ok: true, row: mergeRow() } as const;
+
+test('followMerge: an end its panel shows is said there, not in a toast', async () => {
+    const w = mergeWorld({ answers: [merging, merged], onScreen: true });
+    await w.start();
+    assert.deepEqual(w.log, ['changed']);
+    assert.equal(w.jobs.get('b')?.ended, true);
+    assert.equal(w.jobs.get('b')?.state?.phase, 'settled');
+});
+
+test('followMerge: an end no panel shows is one toast, and the next panel starts from the form', async () => {
+    const w = mergeWorld({ answers: [merging, merged], onScreen: false });
+    await w.start();
+    assert.deepEqual(w.log, ['changed', 'toast']);
+    assert.equal(w.toasts[0].tone, 'success');
+    assert.equal(w.jobs.get('b'), null);
+});
+
+test('followMerge: off the rewritten spelling it goes to the kept artist, told once, also with the panel shown', async () => {
+    const w = mergeWorld({
+        answers: [merging, merged],
+        onScreen: true,
+        pathname: '/library/album-artists/b/discography',
+    });
+    await w.start();
+    // Told and forgotten before the page is left: that page takes its panel with it.
+    assert.deepEqual(w.log, ['changed', 'toast', 'left:a job:false']);
+});
+
+test('followMerge: a failure moves nobody and is an error', async () => {
+    const failed = { ok: true, row: mergeRow({ done: 3, state: 'failed' }) } as const;
+    const w = mergeWorld({
+        answers: [merging, failed],
+        onScreen: false,
+        pathname: '/library/album-artists/b',
+    });
+    await w.start();
+    assert.deepEqual(w.log, ['changed', 'toast']);
+    assert.equal(w.toasts[0].tone, 'error');
+});
+
+test('followMerge: an undo moves nobody, and one row has one follower', async () => {
+    const w = mergeWorld({
+        answers: [{ code: 'no_merge', ok: false, status: 404 }],
+        kind: 'undo',
+        onScreen: false,
+        pathname: '/library/album-artists/b',
+    });
+    const first = w.start();
+    await w.start();
+    await first;
+    assert.deepEqual(w.log, ['changed', 'toast']);
+    assert.match(w.toasts[0].text, /put the previous names back/);
 });

@@ -103,10 +103,10 @@ export const ArtistMergeBlock = ({ ndId }: { ndId: string }) => {
     const isUndo = job?.kind === 'undo';
     const progress = jobProgress(isUndo ? 'undo' : 'merge', row);
 
-    /** A refusal that comes back after the panel closed is still said. */
+    /** A refusal that comes back after the panel closed is still said, with the artist's name. */
     const refused = (message: string) => {
         if (mounted.current) setError(message);
-        else toast.error({ message });
+        else toast.error({ message: [self?.name, message].filter(Boolean).join(': ') });
     };
 
     const merge = async () => {
@@ -119,7 +119,7 @@ export const ArtistMergeBlock = ({ ndId }: { ndId: string }) => {
             refused(describeMergeFailure(result).message);
             return;
         }
-        void followMergeJob({
+        followMergeJob({
             kind: 'merge',
             ndId,
             plan,
@@ -138,7 +138,7 @@ export const ArtistMergeBlock = ({ ndId }: { ndId: string }) => {
             refused(describeMergeFailure(result).message);
             return;
         }
-        void followMergeJob({
+        followMergeJob({
             kind: 'undo',
             ndId,
             plan: null,

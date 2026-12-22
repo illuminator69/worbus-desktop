@@ -1,8 +1,9 @@
 import type { LbBotMergeRow, LbBotSiblingGroup } from '/@/shared/types/lbbot-types';
 
-import type { LandingToast, PollPhase, PollSpec } from './album-override.ts';
+import type { createPageJobs } from '../../page-box/page-jobs.ts';
+import type { LandingToast, PollAnswer, PollPhase, PollSpec, PollState } from './album-override.ts';
 
-import { landingSentence } from './album-override.ts';
+import { landingSentence, runJob } from './album-override.ts';
 
 /**
  * I-023 "Merge into one name": the logic that has no React in it. Worbus for Android mirrors it
@@ -161,6 +162,72 @@ export const mergeLandingToast = (input: {
         problems: input.row?.failures.length ?? 0,
         undoable: input.phase === 'failed' || input.kind === 'merge',
     });
+
+export interface MergeEffects {
+    /** The override and merge lists are out of date. */
+    changed: () => void;
+    jobs: ReturnType<typeof createPageJobs<MergeJobKind, PollState<LbBotMergeRow>>>;
+    /** Goes to the kept artist's page. */
+    leave: (artistId: string) => void;
+    now: () => number;
+    /** Whether a panel of this artist shows the merge right now. */
+    onScreen: (ndId: string) => boolean;
+    pathname: () => string;
+    read: (rowId: string) => Promise<PollAnswer<LbBotMergeRow>>;
+    toast: (said: LandingToast) => void;
+    wait: (ms: number) => Promise<void>;
+}
+
+export type MergeJobKind = 'merge' | 'undo';
+
+/**
+ * Follow a merge or its undo to its end, whether or not the panel that started it is still there.
+ * The rewritten spelling's id is dead once a merge lands: if that is the page being shown, the app
+ * moves to the kept artist. An end no panel shows is a toast. Its effects are arguments, so the
+ * harness runs the order itself.
+ */
+export const followMerge = async (
+    job: {
+        kind: MergeJobKind;
+        ndId: string;
+        /** The merge as asked for; an undo moves nobody. */
+        plan: null | { fromNdId: string; ndId: string };
+        rowId: string;
+        seedState: string;
+    },
+    effects: MergeEffects,
+): Promise<void> => {
+    const { kind, ndId, plan, rowId } = job;
+    const { jobs } = effects;
+    if (!jobs.begin(ndId, { ended: false, kind, rowId, state: null })) return;
+    await runJob<LbBotMergeRow>({
+        id: rowId,
+        isCurrent: () => true,
+        now: effects.now,
+        onEnd: (ended) => {
+            effects.changed();
+            const leave =
+                plan && ended.phase === 'settled'
+                    ? decideMergeLeave({
+                          fromNdId: plan.fromNdId,
+                          intoNdId: plan.ndId,
+                          pathname: effects.pathname(),
+                      })
+                    : null;
+            const leaves = leave?.kind === 'artist';
+            if (leaves || !effects.onScreen(ndId)) {
+                if (jobs.get(ndId)?.rowId === rowId) jobs.clear(ndId);
+                effects.toast(mergeLandingToast({ kind, phase: ended.phase, row: ended.row }));
+            }
+            if (leaves) effects.leave(leave.id);
+        },
+        onState: (state) => jobs.update(rowId, state, state.phase !== 'polling'),
+        read: effects.read,
+        seedState: job.seedState,
+        spec: kind === 'undo' ? UNDO_SPEC : MERGE_SPEC,
+        wait: effects.wait,
+    });
+};
 
 export type MergeBlockView =
     | { from: string; into: string; kind: 'job' }

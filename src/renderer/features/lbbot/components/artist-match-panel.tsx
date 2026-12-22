@@ -14,7 +14,10 @@ import {
     useLbBotAvailable,
     useOverrideControls,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
-import { parseMbidInput } from '/@/renderer/features/lbbot/utils/artist-override';
+import {
+    describeOverrideFailure,
+    parseMbidInput,
+} from '/@/renderer/features/lbbot/utils/artist-override';
 import { readState } from '/@/renderer/features/listening/listening-logic';
 import { TuckedFold, useMountedRef } from '/@/renderer/features/page-box/page-box';
 import { useHubRoles } from '/@/renderer/store/hub.store';
@@ -26,7 +29,7 @@ import { TextInput } from '/@/shared/components/text-input/text-input';
 import { Text } from '/@/shared/components/text/text';
 import { toast } from '/@/shared/components/toast/toast';
 import { useDebouncedValue } from '/@/shared/hooks/use-debounced-value';
-import { LbBotArtistCandidate } from '/@/shared/types/lbbot-types';
+import { LbBotArtistCandidate, LbBotResult } from '/@/shared/types/lbbot-types';
 
 interface ArtistMatchPanelProps {
     /** The MBID in force now — the override if there is one, else the tag. */
@@ -93,9 +96,12 @@ export const ArtistMatchPanel = ({
     const canWrite = available && controls;
 
     const mounted = useMountedRef();
-    const settled = (result: { error: string; ok: boolean }) => {
+    const settled = (result: LbBotResult<unknown>) => {
         if (!mounted.current) {
-            if (!result.ok) toast.error({ message: result.error || 'lb-bot did not accept that.' });
+            // Said elsewhere, so it names the artist.
+            if (!result.ok) {
+                toast.error({ message: `${name}: ${describeOverrideFailure(result).message}` });
+            }
         } else if (result.ok) {
             onDone();
         }
