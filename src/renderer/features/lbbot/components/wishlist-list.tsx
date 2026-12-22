@@ -1,3 +1,4 @@
+import clsx from 'clsx';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -364,7 +365,7 @@ export const WishlistList = () => {
         return (
             <div
                 aria-disabled={stale || undefined}
-                className={styles.row}
+                className={clsx(styles.row, styles.unfolds)}
                 data-wishlist-row={entry.rgid}
                 data-wishlist-state={stale ? 'stale' : entry.state}
                 key={entry.rgid}
@@ -372,71 +373,83 @@ export const WishlistList = () => {
                 // Where focus goes once its ask is declined (the button that had it is gone).
                 tabIndex={-1}
             >
-                <ItemImage
-                    className={styles.image}
-                    containerClassName={styles.cover}
-                    itemType={LibraryItem.ALBUM}
-                    src={caaCoverUrl(entry.rgid)}
-                    type="table"
-                />
-                <Stack className={styles.body} gap="0.15rem">
-                    <Text isNoSelect lineClamp={1}>
-                        {name(entry)}
-                    </Text>
-                    <Text isMuted size="sm">
-                        {entry.artist}
-                    </Text>
-                    {notice && (
-                        <Text aria-live="polite" data-wishlist-notice="" isMuted size="sm">
-                            {t(notice)}
+                <div className={styles.line}>
+                    <ItemImage
+                        className={styles.image}
+                        containerClassName={styles.cover}
+                        itemType={LibraryItem.ALBUM}
+                        src={caaCoverUrl(entry.rgid)}
+                        type="table"
+                    />
+                    <Stack className={styles.body} gap="0.15rem">
+                        <Text isNoSelect lineClamp={1}>
+                            {name(entry)}
                         </Text>
-                    )}
-                    {label && (
-                        <span data-wishlist-kind={entry.kind}>
-                            <ReleasePill tone="partly">{t(label.key)}</ReleasePill>
-                        </span>
-                    )}
-                    {ask && (
                         <Text isMuted size="sm">
-                            {t(ask.key, {
-                                ...ask.values,
-                                ago: ask.at
-                                    ? formatDateRelative(new Date(ask.at * 1000).toISOString())
-                                    : '',
-                            })}
+                            {entry.artist}
                         </Text>
-                    )}
-                    {followLine && (
-                        <Text data-follow-line="" isMuted size="sm">
-                            {followLine}
-                        </Text>
-                    )}
-                    {/* An admin's decline note, verbatim (a non-admin sees their own). */}
-                    {entry.state === 'declined' && entry.note && (
-                        <Text lineClamp={3} size="sm">
-                            {entry.note}
-                        </Text>
-                    )}
-                    {/* How often it has looked, which is the only evidence
+                        {notice && (
+                            <Text aria-live="polite" data-wishlist-notice="" isMuted size="sm">
+                                {t(notice)}
+                            </Text>
+                        )}
+                        {label && (
+                            <span data-wishlist-kind={entry.kind}>
+                                <ReleasePill tone="partly">{t(label.key)}</ReleasePill>
+                            </span>
+                        )}
+                        {ask && (
+                            <Text isMuted size="sm">
+                                {t(ask.key, {
+                                    ...ask.values,
+                                    ago: ask.at
+                                        ? formatDateRelative(new Date(ask.at * 1000).toISOString())
+                                        : '',
+                                })}
+                            </Text>
+                        )}
+                        {followLine && (
+                            <Text data-follow-line="" isMuted size="sm">
+                                {followLine}
+                            </Text>
+                        )}
+                        {/* An admin's decline note, verbatim (a non-admin sees their own). */}
+                        {entry.state === 'declined' && entry.note && (
+                            <Text lineClamp={3} size="sm">
+                                {entry.note}
+                            </Text>
+                        )}
+                        {/* How often it has looked, which is the only evidence
                     the user has that waiting is doing anything. There is
                     deliberately no "found it" state: a landing DELETES
                     the row and fires /lb/notify, so an album that arrives
                     simply leaves this list. */}
-                    {lines && (
-                        <Text isMuted size="sm">
-                            {t(lines.status.key, lines.status.values)}
-                        </Text>
-                    )}
-                    {/* lb-bot's own sentence about the last attempt,
+                        {lines && (
+                            <Text isMuted size="sm">
+                                {t(lines.status.key, lines.status.values)}
+                            </Text>
+                        )}
+                        {/* lb-bot's own sentence about the last attempt,
                     verbatim - the same rule the downloads ledger follows,
                     and for the same reason: it carries evidence no label
                     can. */}
-                    {lines?.reason && (
-                        <Text isMuted lineClamp={2} size="sm">
-                            {lines.reason}
-                        </Text>
-                    )}
-                    {who.admin && (
+                        {lines?.reason && (
+                            <Text isMuted lineClamp={2} size="sm">
+                                {lines.reason}
+                            </Text>
+                        )}
+                    </Stack>
+                    <Group gap="xs" wrap="nowrap">
+                        {actions.map((action) => buttons[action](entry, busy === entry.rgid))}
+                        {!stale && !actions.includes('find') && (
+                            <Button onClick={() => open(entry)} variant="subtle">
+                                {t('naviConnect.wishlist.open')}
+                            </Button>
+                        )}
+                    </Group>
+                </div>
+                {who.admin && (
+                    <div className={styles.under}>
                         <DeclineField
                             busy={busy === entry.rgid}
                             note={isDeclining ? declining.note : ''}
@@ -445,16 +458,8 @@ export const WishlistList = () => {
                             onSend={() => void sendDecline(entry)}
                             open={isDeclining}
                         />
-                    )}
-                </Stack>
-                <Group gap="xs" wrap="nowrap">
-                    {actions.map((action) => buttons[action](entry, busy === entry.rgid))}
-                    {!stale && !actions.includes('find') && (
-                        <Button onClick={() => open(entry)} variant="subtle">
-                            {t('naviConnect.wishlist.open')}
-                        </Button>
-                    )}
-                </Group>
+                    </div>
+                )}
             </div>
         );
     };
@@ -531,7 +536,7 @@ const DeclineField = ({
         if (open) input.current?.focus({ preventScroll: true });
     }, [open]);
     return (
-        <TuckedFold gap="0.15rem" name="wishlist-decline" open={open}>
+        <TuckedFold gap="0.15rem" name="wishlist-decline" open={open} revealed={open ? 'open' : ''}>
             {drawn && (
                 <HoldWhile hold={!open}>
                     <Stack

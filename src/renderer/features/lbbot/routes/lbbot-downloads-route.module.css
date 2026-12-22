@@ -7,6 +7,27 @@
     border-radius: var(--theme-radius-md);
 }
 
+/* A row that unfolds a question: that goes under the line, so the picture and the buttons stay put. */
+.unfolds {
+    display: block;
+}
+
+.line {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+}
+
+/* Under the row's words: past the picture and the line's gap. */
+.under {
+    max-width: 48rem;
+    padding-left: calc(56px + 0.75rem);
+}
+
+.under [data-anyway-ask] {
+    padding-top: 8px;
+}
+
 .row:hover {
     background: alpha(var(--theme-colors-foreground), 0.05);
 }

@@ -1,3 +1,4 @@
+import clsx from 'clsx';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, Link, useSearchParams } from 'react-router';
@@ -89,65 +90,68 @@ const FillRow = ({ now, row }: { now: number; row: LedgerRow }) => {
     const failed = row.settled && row.outcome !== 'done';
 
     return (
-        <div className={styles.row} ref={rowRef}>
-            {/* Cover art straight from the Archive: lb-bot's own cover route serves
+        <div className={clsx(styles.row, styles.unfolds)} ref={rowRef}>
+            <div className={styles.line}>
+                {/* Cover art straight from the Archive: lb-bot's own cover route serves
                 Navidrome art keyed by a Navidrome album id, which a release the library
                 lacks does not have. The app's image, so a release with no Archive cover
                 shows the album placeholder (it showed a broken-image icon), and a row with
                 no release id keeps the same slot. */}
-            <ItemImage
-                className={styles.image}
-                containerClassName={styles.cover}
-                itemType={LibraryItem.ALBUM}
-                src={row.rgid ? caaCoverUrl(row.rgid) : null}
-                type="table"
-            />
-            <Stack className={styles.body} gap="0.15rem">
-                <Text isNoSelect lineClamp={1}>
-                    {row.album || row.artist || row.key}
-                </Text>
-                <Text isMuted={!failed} size="sm">
-                    {row.artist && row.album ? `${row.artist} — ` : ''}
-                    {view.headline}
-                </Text>
-                {view.progress === 'determinate' && <Progress size="xs" value={view.percent} />}
-                {view.progress === 'indeterminate' && (
-                    <Progress animated size="xs" striped value={100} />
-                )}
-                {/* lb-bot's own sentence, verbatim, is among these: it is the
+                <ItemImage
+                    className={styles.image}
+                    containerClassName={styles.cover}
+                    itemType={LibraryItem.ALBUM}
+                    src={row.rgid ? caaCoverUrl(row.rgid) : null}
+                    type="table"
+                />
+                <Stack className={styles.body} gap="0.15rem">
+                    <Text isNoSelect lineClamp={1}>
+                        {row.album || row.artist || row.key}
+                    </Text>
+                    <Text isMuted={!failed} size="sm">
+                        {row.artist && row.album ? `${row.artist} — ` : ''}
+                        {view.headline}
+                    </Text>
+                    {view.progress === 'determinate' && <Progress size="xs" value={view.percent} />}
+                    {view.progress === 'indeterminate' && (
+                        <Progress animated size="xs" striped value={100} />
+                    )}
+                    {/* lb-bot's own sentence, verbatim, is among these: it is the
                     only thing that separates "no peer had it" from "every
                     source was rejected for format". */}
-                {view.sublines.map((line, index) => (
-                    <Text isMuted key={index} lineClamp={3} size="sm">
-                        {line}
-                    </Text>
-                ))}
-                {view.explain && (
-                    <Text isMuted size="sm">
-                        {view.explain}
-                    </Text>
-                )}
-                {/* The question, where the row has room for its words; the buttons keep their
-                    place meanwhile, unseen, so the row's text does not run wider and back. */}
-                <DownloadAnywayFold ask={anywayAsk} busy={busy} gap="0.15rem" />
-            </Stack>
-            <Group
-                gap="xs"
-                inert={!!anywayAsk}
-                style={anywayAsk ? { visibility: 'hidden' } : undefined}
-            >
-                {shown(view.buttons).map((button) => (
-                    <Button
-                        data-request-button={button}
-                        disabled={busy && button !== 'dismiss'}
-                        key={button}
-                        onClick={() => run(button)}
-                        variant="subtle"
-                    >
-                        {label(button)}
-                    </Button>
-                ))}
-            </Group>
+                    {view.sublines.map((line, index) => (
+                        <Text isMuted key={index} lineClamp={3} size="sm">
+                            {line}
+                        </Text>
+                    ))}
+                    {view.explain && (
+                        <Text isMuted size="sm">
+                            {view.explain}
+                        </Text>
+                    )}
+                </Stack>
+                <Group
+                    gap="xs"
+                    inert={!!anywayAsk}
+                    style={anywayAsk ? { visibility: 'hidden' } : undefined}
+                >
+                    {shown(view.buttons).map((button) => (
+                        <Button
+                            data-request-button={button}
+                            disabled={busy && button !== 'dismiss'}
+                            key={button}
+                            onClick={() => run(button)}
+                            variant="subtle"
+                        >
+                            {label(button)}
+                        </Button>
+                    ))}
+                </Group>
+            </div>
+            {/* The question, under the row's own line; the buttons keep their place meanwhile, unseen. */}
+            <div className={styles.under}>
+                <DownloadAnywayFold ask={anywayAsk} busy={busy} gap="0px" />
+            </div>
         </div>
     );
 };
