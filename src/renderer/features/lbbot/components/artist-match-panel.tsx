@@ -234,7 +234,12 @@ export const ArtistMatchPanel = ({
                     {t('naviConnect.matchBox.pasteId')}
                 </Button>
             </Group>
-            <TuckedFold gap="var(--theme-spacing-sm)" name="artist-paste" open={pasteShown}>
+            <TuckedFold
+                gap="var(--theme-spacing-sm)"
+                name="artist-paste"
+                open={pasteShown}
+                revealed={pasteShown ? 'open' : ''}
+            >
                 <Group align="flex-end" gap="xs" wrap="nowrap">
                     <TextInput
                         error={

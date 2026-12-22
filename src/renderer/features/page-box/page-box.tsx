@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 
 import styles from './page-box.module.css';
 import { escapePressed, pageBoxes, type PageBoxOpener } from './page-boxes';
+import { revealClass, useReveal } from './use-reveal';
 
 import gapStyles from '/@/renderer/features/lbbot/components/gap-box.module.css';
 import { useKeepTopInView } from '/@/renderer/features/lbbot/hooks/use-keep-top-in-view';
@@ -32,19 +33,26 @@ export const TuckedFold = ({
     gap,
     name,
     open,
+    revealed = '',
 }: {
     children: ReactNode;
     /** The column's own gap, as a CSS length. */
     gap: string;
     name: string;
     open: boolean;
-}) => (
-    <div style={{ marginTop: `calc(-1 * ${gap})` }}>
-        <Fold name={name} open={open}>
-            <div style={{ paddingTop: gap }}>{children}</div>
-        </Fold>
-    </div>
-);
+    /** What the user's press unfolded, once it is there: then it is in view (`useReveal`). */
+    revealed?: string;
+}) => {
+    const tuck = useRef<HTMLDivElement>(null);
+    useReveal(tuck, revealed);
+    return (
+        <div className={revealClass} ref={tuck} style={{ marginTop: `calc(-1 * ${gap})` }}>
+            <Fold name={name} open={open}>
+                <div style={{ paddingTop: gap }}>{children}</div>
+            </Fold>
+        </div>
+    );
+};
 
 /** Any change of a box's stage may leave it shorter (a list turning into one line). */
 const anyChange = () => true;
@@ -91,17 +99,67 @@ export const useDrawnWhileFolding = (open: boolean, onGone?: () => void): boolea
 };
 
 /**
- * The control that had focus went with a change of `stage` (Apply turning into progress): focus stays
- * in the box, so Escape still closes it, instead of falling to the page.
+ * A control that had focus inside went, or was switched off, by what it did (Apply turning into
+ * progress, "Show all 23", "Save this cover"): focus stays inside, so Escape still closes the box and
+ * the next key is not an app shortcut. Not when the user has put it somewhere else.
  */
-export const useFocusStaysInBox = (inside: RefObject<HTMLElement | null>, stage: string) => {
-    const last = useRef(stage);
+export const useFocusStaysInside = (inside: RefObject<HTMLElement | null>) => {
     useEffect(() => {
-        if (last.current === stage) return;
-        last.current = stage;
-        if (document.activeElement !== document.body) return;
-        inside.current?.closest<HTMLElement>('[data-page-box]')?.focus({ preventScroll: true });
-    }, [inside, stage]);
+        const el = inside.current;
+        if (!el) return undefined;
+        let last: HTMLElement | null = null;
+        let wentAway = false;
+        let frame = 0;
+        const usable = (control: HTMLElement) =>
+            control.isConnected && !control.matches(':disabled') && !control.closest('[inert]');
+        const check = () => {
+            const active = document.activeElement;
+            const back = last;
+            if (!back || !wentAway) return;
+            wentAway = false;
+            // Switched off for as long as lb-bot took to refuse: it gets focus back itself.
+            if (active === document.body || (active === back && !usable(back))) {
+                (usable(back) ? back : el).focus({ preventScroll: true });
+            }
+        };
+        // Noted at once (a control can be off for less than a frame), acted on in the next frame: what
+        // is about to take focus (a question, the opener) has it by then.
+        const soon = () => {
+            if (last && !usable(last)) wentAway = true;
+            if (!wentAway) return;
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(check);
+        };
+        // Left for something else, or for nothing (a click beside it): not ours to bring back. A frame
+        // later, since a control that is being taken away loses focus while it is still there.
+        const onFocusOut = () => {
+            soon();
+            const left = last;
+            requestAnimationFrame(() => {
+                if (last === left && left && usable(left) && document.activeElement !== left) {
+                    last = null;
+                }
+            });
+        };
+        const onFocusIn = (event: FocusEvent) => {
+            last = event.target instanceof HTMLElement ? event.target : null;
+            wentAway = false;
+        };
+        const observer = new MutationObserver(soon);
+        observer.observe(el, {
+            attributeFilter: ['disabled', 'inert'],
+            childList: true,
+            subtree: true,
+        });
+        el.addEventListener('focusin', onFocusIn);
+        el.addEventListener('focusout', onFocusOut);
+        return () => {
+            cancelAnimationFrame(frame);
+            observer.disconnect();
+            el.removeEventListener('focusin', onFocusIn);
+            el.removeEventListener('focusout', onFocusOut);
+        };
+    }, [inside]);
 };
 
 /** Whether the component is still there when an answer comes back: if not, its refusal is a toast. */
@@ -149,6 +207,7 @@ export const PageBox = ({
     const drawn = useDrawnWhileFolding(open, onClose);
     const section = useRef<HTMLElement>(null);
     useKeepTopInView(section, stage, anyChange);
+    useFocusStaysInside(section);
 
     // Each ask brings the box into view once it has its size; the ask is taken only then, so an
     // effect run twice (or a page still arriving) does not lose it.
@@ -182,7 +241,7 @@ export const PageBox = ({
         <Fold name="page-box" open={open}>
             <section
                 aria-label={title}
-                className={clsx(drawn && gapStyles.wrap, styles.section)}
+                className={clsx(drawn && gapStyles.wrap, revealClass, styles.section)}
                 data-page-box={boxKey}
                 onKeyDown={onKeyDown}
                 ref={section}

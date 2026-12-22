@@ -28,7 +28,7 @@ import { leaveAfterAlbumJob } from '/@/renderer/features/lbbot/utils/leave-album
 import { albumLook, artistLook, mergedLook } from '/@/renderer/features/lbbot/utils/matches-page';
 import { afterMotion } from '/@/renderer/features/motion/after-motion';
 import { Fold } from '/@/renderer/features/motion/fold';
-import { useDrawnWhileFolding } from '/@/renderer/features/page-box/page-box';
+import { useDrawnWhileFolding, useFocusStaysInside } from '/@/renderer/features/page-box/page-box';
 import { escapePressed } from '/@/renderer/features/page-box/page-boxes';
 import { Button } from '/@/shared/components/button/button';
 import { Text } from '/@/shared/components/text/text';
@@ -107,6 +107,7 @@ export const ToCheckRow = ({ available, row }: { available: boolean; row: LbBotT
     const chooseRef = useRef<HTMLButtonElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);
     const searchRef = useRef<HTMLInputElement>(null);
+    useFocusStaysInside(panelRef);
     useEffect(() => {
         const panel = panelRef.current;
         if (!choosing || !panel) return undefined;
@@ -159,6 +160,8 @@ export const ToCheckRow = ({ available, row }: { available: boolean; row: LbBotT
                         close();
                     }}
                     ref={panelRef}
+                    style={{ outline: 'none' }}
+                    tabIndex={-1}
                 >
                     <Fold name="artist-match" open={choosing}>
                         {drawn && (

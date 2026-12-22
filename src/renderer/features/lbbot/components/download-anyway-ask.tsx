@@ -73,7 +73,7 @@ export const DownloadAnywayFold = ({
 }) => {
     const drawn = useDrawnWhileFolding(!!ask);
     return (
-        <TuckedFold gap={gap} name="download-anyway" open={!!ask}>
+        <TuckedFold gap={gap} name="download-anyway" open={!!ask} revealed={ask ? 'ask' : ''}>
             {drawn && (
                 <HoldWhile hold={!ask}>
                     {ask && (

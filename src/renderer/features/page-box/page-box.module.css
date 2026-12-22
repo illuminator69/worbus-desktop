@@ -1,7 +1,7 @@
 /* A box in the page draws on the Fill gaps surface (gap-box.module.css). Here is only what that lacks:
    its place under the sticky bar when it is brought into view, a head with no back arrow, and the
    body's own padding. */
-.section {
+.reveal {
     scroll-margin: calc(
             var(--window-bar-height, 0px) + var(--top-bar-height, 0px) +
                 var(--page-header-height, 0px)
@@ -22,13 +22,13 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px;
-    align-items: start;
-    padding: 10px 8px 0 16px;
+    align-items: center;
+    padding: 6px 8px 0 16px;
 }
 
 /* The question or the artist's name is said whole, not cut with an ellipsis. */
 .title {
-    margin: 4px 0 0;
+    margin: 0;
     font-size: 14px;
     font-weight: 600;
     overflow-wrap: anywhere;
@@ -38,5 +38,5 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    padding: 8px 16px 14px;
+    padding: 4px 16px 14px;
 }

@@ -30,11 +30,7 @@ import {
     previewSentence,
     siblingGroupFor,
 } from '/@/renderer/features/lbbot/utils/artist-merge';
-import {
-    TuckedFold,
-    useFocusStaysInBox,
-    useMountedRef,
-} from '/@/renderer/features/page-box/page-box';
+import { TuckedFold, useMountedRef } from '/@/renderer/features/page-box/page-box';
 import { Button } from '/@/shared/components/button/button';
 import { Group } from '/@/shared/components/group/group';
 import { Progress } from '/@/shared/components/progress/progress';
@@ -69,7 +65,6 @@ export const ArtistMergeBlock = ({ ndId }: { ndId: string }) => {
     const [open, setOpen] = useState(false);
     const root = useRef<HTMLDivElement>(null);
     const mounted = useMountedRef();
-    useFocusStaysInBox(root, job ? (job.ended ? 'ended' : 'running') : 'form');
 
     const self = group?.artists.find((a) => a.ndArtistId === ndId);
     const otherId = others.some((a) => a.ndArtistId === otherPick)
@@ -166,6 +161,7 @@ export const ArtistMergeBlock = ({ ndId }: { ndId: string }) => {
                 gap="var(--theme-spacing-xs)"
                 name="merge"
                 open={open && view.kind === 'form'}
+                revealed={!open ? '' : preview.data ? 'counted' : 'open'}
             >
                 <Stack gap="xs">
                     <Text fw={600} size="sm">
