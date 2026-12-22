@@ -6,7 +6,7 @@ import { Link, useNavigate } from 'react-router';
 import styles from './app-menu.module.css';
 
 import { useOpenSearch } from '/@/renderer/features/search/hooks/use-open-search';
-import { openSettingsModal } from '/@/renderer/features/settings/utils/open-settings-modal';
+import { openSettingsPage } from '/@/renderer/features/settings/utils/open-settings-page';
 import { ServerSelector } from '/@/renderer/features/sidebar/components/server-selector';
 import { useSidebarFolded } from '/@/renderer/layouts/default-layout/use-shell-fit';
 import {
@@ -224,7 +224,7 @@ export const AppMenu = () => {
             icon: 'settings',
             id: 'settings',
             label: t('page.appMenu.settings'),
-            onClick: () => openSettingsModal(),
+            onClick: () => openSettingsPage(),
             type: 'item',
         },
         {

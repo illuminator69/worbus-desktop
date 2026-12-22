@@ -7,7 +7,7 @@ import { useRemoteAwareStatus } from '/@/renderer/features/hub/hooks/use-remote-
 import { openCreatePlaylistModal } from '/@/renderer/features/playlists/components/create-playlist-form';
 import { openSearchPage } from '/@/renderer/features/search/hooks/use-open-search';
 import { ServerList } from '/@/renderer/features/servers/components/server-list';
-import { openSettingsModal } from '/@/renderer/features/settings/utils/open-settings-modal';
+import { openSettingsPage } from '/@/renderer/features/settings/utils/open-settings-page';
 import { useSidebarFolded } from '/@/renderer/layouts/default-layout/use-shell-fit';
 import {
     useAppStore,
@@ -43,7 +43,7 @@ export const useNativeMenuSync = () => {
         }
 
         window.api.utils.rendererOpenSettings(() => {
-            openSettingsModal();
+            openSettingsPage();
         });
 
         return () => {

@@ -14,6 +14,7 @@ test('theNativeMenuHookUsesNoRouterHook', () => {
     const src = readFileSync(new URL('./use-native-menu-sync.tsx', import.meta.url), 'utf8');
     assert.doesNotMatch(src, /useOpenSearch|useNavigate|useLocation|useSearchParams/);
     assert.match(src, /openSearchPage\(\)/);
+    assert.match(src, /openSettingsPage\(\)/);
 });
 
 test('openSearchPageIsAPlainFunction', () => {
@@ -22,4 +23,13 @@ test('openSearchPageIsAPlainFunction', () => {
         'utf8',
     );
     assert.match(src, /export const openSearchPage = \(/);
+});
+
+test('openSettingsPageIsAPlainFunction', () => {
+    const src = readFileSync(
+        new URL('../features/settings/utils/open-settings-page.ts', import.meta.url),
+        'utf8',
+    );
+    assert.match(src, /export const openSettingsPage = \(/);
+    assert.doesNotMatch(src, /openModal|openContextModal|useNavigate/);
 });
