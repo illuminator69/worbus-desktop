@@ -1,4 +1,4 @@
-import { ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './discography.module.css';
@@ -8,7 +8,6 @@ import { useGridRows } from '/@/renderer/components/item-list/helpers/use-grid-r
 import { FilterBar } from '/@/renderer/features/discography/components/filter-bar';
 import { GhostSections } from '/@/renderer/features/discography/components/ghost-sections';
 import { ReleaseSection } from '/@/renderer/features/discography/components/release-section';
-import { RescanControl } from '/@/renderer/features/discography/components/rescan-control';
 import { ScanBar } from '/@/renderer/features/discography/components/scan-bar';
 import {
     type DiscographyItem,
@@ -24,7 +23,7 @@ import { type ReleaseKind } from '/@/renderer/features/discography/release-kind'
 import { ArtistMatchPanel } from '/@/renderer/features/lbbot/components/artist-match-panel';
 import { isNavidromeArtistId } from '/@/renderer/features/lbbot/utils/artist-override';
 import { useArrival } from '/@/renderer/features/motion/use-arrival';
-import { openerOf, PageBox } from '/@/renderer/features/page-box/page-box';
+import { PageBox } from '/@/renderer/features/page-box/page-box';
 import { pageBoxes, pageBoxKey } from '/@/renderer/features/page-box/page-boxes';
 import { useContainerQuery } from '/@/renderer/hooks';
 import { useHotkeys } from '/@/renderer/hooks/use-hotkeys';
@@ -75,8 +74,6 @@ const scrollParentOf = (el: HTMLElement | null): HTMLElement | null => {
 interface DiscographyProps {
     artistMbid?: null | string;
     artistName: string;
-    /** The MusicBrainz menu (Wrong artist, Refresh About), after the Rescan control. */
-    menu?: ReactNode;
     ndId: string;
     /** Navidrome's albums for the artist; null on the not-owned page. */
     owned: Album[] | null;
@@ -89,14 +86,7 @@ interface DiscographyProps {
  * filters, ownership and sort the page keeps in its URL. Both artist pages render this one component
  * over the one model, so their kinds cannot drift.
  */
-export const Discography = ({
-    artistMbid,
-    artistName,
-    menu,
-    ndId,
-    owned,
-    tagMbid,
-}: DiscographyProps) => {
+export const Discography = ({ artistMbid, artistName, ndId, owned, tagMbid }: DiscographyProps) => {
     const { t } = useTranslation();
     const { setView, view: urlView } = useDiscographyView();
     const { albumsById, discography, items, known, lbPopularity } = useDiscographyItems({
@@ -114,7 +104,7 @@ export const Discography = ({
         [lbPopularity, urlView],
     );
     const scan = useArtistScan({ artistMbid, artistName, discography, ndId });
-    // The artist match: one box for Wrong artist?, Choose MusicBrainz artist and Match manually.
+    // The artist match: one box, which Fix match opens and closes.
     const matchKey = pageBoxKey('artistMatch', ndId);
     const matchSearchRef = useRef<HTMLInputElement>(null);
     const releaseTypeItems = useArtistReleaseTypeItems();
@@ -191,19 +181,14 @@ export const Discography = ({
                 items={items}
                 known={known}
                 lbPopularity={lbPopularity}
-                rescan={
-                    <>
-                        <RescanControl scan={scan} />
-                        {menu}
-                    </>
-                }
                 search={search}
                 searchRef={searchRef}
                 setSearch={setSearch}
                 setView={setView}
                 view={view}
             />
-            <ScanBar onMatch={(button) => pageBoxes.open(matchKey, openerOf(button))} scan={scan} />
+            {/* Nothing from an lb-bot that is not set up or cannot be reached: no Fix match either. */}
+            <ScanBar match={discography.data && scan.canMatch ? matchKey : null} scan={scan} />
             {/* An artist of the library's only: lb-bot takes no override for an `mb:` page. */}
             {isNavidromeArtistId(ndId) && (
                 <div className={styles.matchBox}>

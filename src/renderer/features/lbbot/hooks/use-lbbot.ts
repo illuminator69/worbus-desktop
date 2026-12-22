@@ -1971,16 +1971,6 @@ const refreshMeta = async (
     return { message: classifyRefresh(result, same), ok: result.ok };
 };
 
-export const refreshArtistMeta = (
-    mbid: null | string | undefined,
-    name: null | string | undefined,
-) =>
-    refreshMeta(['lbbot', 'meta-artist', mbid || `name:${name}`], {
-        kind: 'artist',
-        mbid: mbid ?? undefined,
-        name: mbid ? undefined : (name ?? undefined),
-    });
-
 export const refreshAlbumMeta = (
     rgid: null | string | undefined,
     releaseMbid: null | string | undefined,

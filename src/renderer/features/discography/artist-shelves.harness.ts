@@ -240,7 +240,7 @@ test('anArtistWithOnlyAppearsOnStillReachesTheScan', () => {
 
 test('aFailedLbBotAnswerIsNotScannable', () => {
     // B-369 review finding 4: main answers the discography read `null` when lb-bot is unreachable
-    // or erroring, and LbBotIndexButton hides on it. The line must stay away then too
+    // or erroring, and Fix match hides on it. The line must stay away then too
     // (navi-connect/CLAUDE.md §7: lb-bot unreachable renders nothing, the page looks as before).
     assert.equal(lbBotCanScan(undefined), false, 'not configured');
     assert.equal(lbBotCanScan(null), false, 'lb-bot down: the empty line showed with no scan');

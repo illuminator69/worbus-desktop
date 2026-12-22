@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { type KeyboardEvent, ReactNode, RefObject } from 'react';
+import { type KeyboardEvent, RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './filter-bar.module.css';
@@ -32,8 +32,6 @@ interface FilterBarProps {
     known: boolean;
     /** ListenBrainz answered with plays for the artist: "Popular on ListenBrainz" is offered. */
     lbPopularity?: boolean;
-    /** The Rescan control (Task 4), at the right end. */
-    rescan?: ReactNode;
     search: string;
     searchRef?: RefObject<HTMLInputElement | null>;
     setSearch: (value: string) => void;
@@ -50,7 +48,6 @@ export const FilterBar = ({
     items,
     known,
     lbPopularity,
-    rescan,
     search,
     searchRef,
     setSearch,
@@ -184,7 +181,6 @@ export const FilterBar = ({
             >
                 <Icon icon={view.dir === 'desc' ? 'sortDesc' : 'sortAsc'} size="sm" />
             </button>
-            {rescan && <div className={styles.end}>{rescan}</div>}
         </div>
     );
 };

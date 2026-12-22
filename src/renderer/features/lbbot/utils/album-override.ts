@@ -303,13 +303,15 @@ export const problemsHeading = (n: number): string => plural(n, 'problem', 'prob
 /** What a finished job says it did, from the row alone. Problems are listed apart
  *  under {@link problemsHeading}; this counts only what was written. */
 export const outcomeSentence = (
-    kind: 'apply' | 'remove',
+    kind: AlbumJobKind,
     row: null | Pick<LbBotAlbumOverrideRow, 'done' | 'failures' | 'state' | 'total'>,
 ): string => {
-    if (kind === 'remove') {
-        return row && (row.state === 'failed' || row.state === 'applied')
-            ? 'lb-bot could not put all the previous tags back.'
-            : 'lb-bot put the previous tags back.';
+    if (kind !== 'apply') {
+        const what = kind === 'removeCover' ? 'cover' : 'tags';
+        if (row && (row.state === 'failed' || row.state === 'applied')) {
+            return `lb-bot could not put ${what === 'cover' ? 'the previous cover' : 'all the previous tags'} back.`;
+        }
+        return `lb-bot put the previous ${what} back.`;
     }
     if (!row) return 'lb-bot wrote the tags.';
     if (row.state === 'failed') {
@@ -338,12 +340,16 @@ export const awaitingIndex = (
 ): boolean =>
     !!row && row.total > 0 && row.done + row.failures.length >= row.total && isRunning(row.state);
 
-export type JobKind = 'apply' | 'merge' | 'remove' | 'undo';
+/** What lb-bot does to an album; undoing a change of the cover alone says "cover", not "tags". */
+export type AlbumJobKind = 'apply' | 'remove' | 'removeCover';
+
+export type JobKind = 'merge' | 'undo' | AlbumJobKind;
 
 const WAIT_PREFIX: Record<JobKind, string> = {
     apply: 'The tags are written.',
     merge: 'The files are retagged.',
     remove: 'The previous tags are back in the files.',
+    removeCover: 'The previous cover is back.',
     undo: 'The previous names are back in the files.',
 };
 
@@ -354,6 +360,7 @@ const RUNNING_SENTENCE: Record<JobKind, string> = {
     apply: 'lb-bot is writing the tags…',
     merge: 'lb-bot is retagging the files…',
     remove: 'lb-bot is putting the previous tags back…',
+    removeCover: 'lb-bot is putting the previous cover back…',
     undo: 'lb-bot is putting the previous names back…',
 };
 
@@ -403,6 +410,17 @@ export const rowStatusWords = (
 export const releaseUnchanged = (row: { prevReleaseMbid: string; releaseMbid: string }): boolean =>
     !!row.releaseMbid && row.releaseMbid === row.prevReleaseMbid;
 
+/**
+ * The job that undoes this change. lb-bot counts no file for a change of the cover alone, whose two
+ * releases are the same one (both blank on an album with no release tag).
+ */
+export const undoKind = (row: {
+    prevReleaseMbid: string;
+    releaseMbid: string;
+    total: number;
+}): 'remove' | 'removeCover' =>
+    row.releaseMbid === row.prevReleaseMbid && row.total === 0 ? 'removeCover' : 'remove';
+
 export const releaseUrl = (releaseMbid: string): string =>
     `https://musicbrainz.org/release/${releaseMbid}`;
 
@@ -451,7 +469,7 @@ export const tagLineFor = (input: {
 };
 
 /** Why a finished apply opens the artist page: the retagged album has no id to open yet. */
-export const landingNote = (kind: 'apply' | 'remove', albumId: string): null | string =>
+export const landingNote = (kind: AlbumJobKind, albumId: string): null | string =>
     kind === 'apply' && !albumId ? 'Navidrome has not indexed the retagged album yet.' : null;
 
 /** The end of a job nobody was looking at. */
@@ -489,29 +507,8 @@ export const landingSentence = (input: {
 };
 
 // ---------------------------------------------------------------------------
-// What the commit button does, and which covers to ask for
+// Which covers to ask for
 // ---------------------------------------------------------------------------
-
-export type AlbumCommit = 'apply' | 'cover-only' | 'nothing';
-
-/**
- * Mirrors Worbus for Android's `albumCommit`: the album's own release with nothing to change and
- * a cover chosen is a cover-only save (`POST /lb/album/cover`), so it stays
- * reachable after an edition was previewed. One divergence, kept on purpose: a
- * DIFFERENT release with zero changes is `nothing` here (Worbus for Android asks lb-bot).
- * `changing` is null until the preview is in.
- */
-export const albumCommit = (input: {
-    changing: null | number;
-    coverChosen: boolean;
-    current: string;
-    picked: null | string;
-}): AlbumCommit => {
-    if (!input.picked) return input.coverChosen ? 'cover-only' : 'nothing';
-    if (input.changing === null) return 'nothing';
-    if (input.changing > 0) return 'apply';
-    return input.picked === input.current && input.coverChosen ? 'cover-only' : 'nothing';
-};
 
 /**
  * The cover lookup's parameters (X8). A release that is not one of the listed

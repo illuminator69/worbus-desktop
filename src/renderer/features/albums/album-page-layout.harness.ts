@@ -27,6 +27,11 @@ test('sideOnly: tags without About', () => {
     assert.equal(aboutRow({ ...none, linkCount: 1 }), 'side-only');
 });
 
+test('the match and cover buttons need the side on an album with nothing else on it', () => {
+    assert.equal(aboutRow({ ...none, hasActions: true }), 'side-only');
+    assert.equal(aboutRow({ ...none, hasAbout: true, hasActions: true }), 'two');
+});
+
 test('two: About and tags or links', () => {
     assert.equal(aboutRow({ ...none, hasAbout: true, tagCount: 3 }), 'two');
     assert.equal(aboutRow({ ...none, hasAbout: true, linkCount: 2 }), 'two');

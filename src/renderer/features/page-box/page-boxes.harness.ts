@@ -61,6 +61,19 @@ test('a_moved_box_is_open_under_the_new_key_and_scrolls_without_taking_focus', (
     assert.equal(boxes.takeAsk(A2), null);
 });
 
+test('a_box_with_two_views_shows_the_one_asked_for_last_and_keeps_it_when_moved', () => {
+    const boxes = createPageBoxes();
+    assert.equal(boxes.viewOf(A1), '');
+    boxes.open(A1, null, 'match');
+    boxes.open(A1, null, 'cover');
+    assert.equal(boxes.viewOf(A1), 'cover');
+    boxes.move(A1, A2);
+    assert.equal(boxes.viewOf(A1), '');
+    assert.equal(boxes.viewOf(A2), 'cover');
+    boxes.close(A2);
+    assert.equal(boxes.viewOf(A2), '');
+});
+
 test('moving_a_closed_box_opens_nothing', () => {
     const boxes = createPageBoxes();
     boxes.move(A1, A2);

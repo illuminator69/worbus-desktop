@@ -10,7 +10,7 @@ interface RefreshAboutActionProps {
 /**
  * navi-connect: ask lb-bot to read an album's About again. It was a text button of its
  * own between the album page's description and its tracklist; an action on one album
- * belongs in that album's menu, beside "Fix album match…". The outcome is a toast, in
+ * belongs in that album's menu. The outcome is a toast, in
  * lb-bot's words: the menu has closed by the time it answers.
  */
 export const RefreshAboutAction = ({ album }: RefreshAboutActionProps) => {

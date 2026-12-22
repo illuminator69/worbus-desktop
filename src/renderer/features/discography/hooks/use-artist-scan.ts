@@ -31,8 +31,8 @@ import { toast } from '/@/shared/components/toast/toast';
 export interface ArtistScan {
     available: boolean;
     busy: boolean;
-    /** Worbus P1: whether the unresolved block offers Match manually (the artist match box): false
-     *  where the hub offers no artist overrides. */
+    /** Whether Fix match (the artist match box) is offered: not where the hub takes no artist
+     *  overrides, the account may not set them, or the artist is not the library's. */
     canMatch: boolean;
     /** Worbus P1: "6 of 10 done" and the bar's fill (0..1) while a scan with counts runs; null =
      *  the indeterminate bar. */

@@ -183,7 +183,7 @@ const LibraryMatchesRoute = () => {
                 <Stack gap="sm">
                     {albums.length === 0 && (
                         <Text isMuted>
-                            None. Use “Fix album match…” on an album to choose its MusicBrainz
+                            None. Use “Fix match” on an album’s page to choose its MusicBrainz
                             release.
                         </Text>
                     )}

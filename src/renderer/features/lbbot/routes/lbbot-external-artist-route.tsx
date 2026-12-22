@@ -11,7 +11,6 @@ import {
     GetArtistBox,
     GetArtistButton,
 } from '/@/renderer/features/lbbot/components/get-artist-box';
-import { LbBotIndexButton } from '/@/renderer/features/lbbot/components/lbbot-index-button';
 import { MetaAbout } from '/@/renderer/features/lbbot/components/meta-about';
 import {
     useLbBotArtistMeta,
@@ -144,14 +143,6 @@ const LbBotExternalArtistRoute = () => {
                             <Discography
                                 artistMbid={artistMbid}
                                 artistName={artistName}
-                                menu={
-                                    <LbBotIndexButton
-                                        artistMbid={artistMbid}
-                                        artistName={artistName}
-                                        discography={discography.data}
-                                        ndId={ndId}
-                                    />
-                                }
                                 ndId={ndId}
                                 owned={null}
                             />

@@ -24,6 +24,10 @@ import { aboutRow } from '/@/renderer/features/albums/album-page-layout';
 import { albumQueries } from '/@/renderer/features/albums/api/album-api';
 import { AlbumInfiniteCarousel } from '/@/renderer/features/albums/components/album-infinite-carousel';
 import { useRemoteAwarePlayerSong } from '/@/renderer/features/hub/hooks/use-remote-aware';
+import {
+    AlbumFixButtons,
+    useAlbumFixOffered,
+} from '/@/renderer/features/lbbot/components/album-fix-buttons';
 import { AlbumMatchBox } from '/@/renderer/features/lbbot/components/album-match-box';
 import { AlbumGapBox } from '/@/renderer/features/lbbot/components/gap-box';
 import { SimilarAlbumsShelf } from '/@/renderer/features/lbbot/components/similar-albums-shelf';
@@ -374,9 +378,11 @@ export const AlbumDetailContent = () => {
 
     const chips = useAlbumChips(detailQuery?.data);
     const links = useAlbumLinks(detailQuery?.data);
+    const fixOffered = useAlbumFixOffered(detailQuery?.data);
     const row = aboutRow({
         aboutLoading: descriptionLoading,
         hasAbout: hasDescription,
+        hasActions: fixOffered,
         linkCount: links.length,
         tagCount: chips.genres.length + chips.tags.length,
     });
@@ -458,7 +464,7 @@ export const AlbumDetailContent = () => {
                             <div className={styles.side}>
                                 <ChipLine chips={chips.genres} />
                                 <ChipLine chips={chips.tags} />
-                                {links.length > 0 && (
+                                {(links.length > 0 || fixOffered) && (
                                     <div className={styles.links}>
                                         {links.map((link) => (
                                             <a
@@ -473,13 +479,18 @@ export const AlbumDetailContent = () => {
                                                 <Icon icon="externalLink" size="sm" />
                                             </a>
                                         ))}
+                                        {fixOffered && (
+                                            <div className={styles.fix}>
+                                                <AlbumFixButtons albumId={albumId} />
+                                            </div>
+                                        )}
                                     </div>
                                 )}
                             </div>
                         )}
                     </div>
                 )}
-                {/* Fix album match, once asked for: also on a page with no songs. Keyed by the
+                {/* Fix match and Change cover, once asked for: also on a page with no songs. Keyed by the
                     album, so a new id's box is never the old one's folding away. */}
                 {detailQuery?.data && (
                     <AlbumMatchBox album={detailQuery.data} key={detailQuery.data.id} />

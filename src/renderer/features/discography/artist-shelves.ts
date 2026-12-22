@@ -169,7 +169,7 @@ export const discographyChips = (
 /**
  * Whether lb-bot can scan this artist: its discography read (`useLbBotDiscography`'s `data`) is an
  * answer. `undefined` is lb-bot not configured, and `null` is main's answer when the read failed
- * (unreachable or erroring); `LbBotIndexButton` hides on both, so the line must too
+ * (unreachable or erroring); Fix match hides on both, so the line must too
  * (navi-connect/CLAUDE.md §7: fail-soft, the page looks exactly as without lb-bot).
  */
 export const lbBotCanScan = (discography: unknown): boolean => !!discography;

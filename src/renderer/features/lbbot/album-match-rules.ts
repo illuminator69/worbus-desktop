@@ -3,6 +3,7 @@ import type { LbBotAlbumOverrideRow } from '/@/shared/types/lbbot-types';
 import type { createPageBoxes, PageBoxOpener } from '../page-box/page-boxes.ts';
 import type { createPageJobs } from '../page-box/page-jobs.ts';
 import type {
+    AlbumJobKind,
     LandingToast,
     LeaveDecision,
     PollAnswer,
@@ -112,8 +113,6 @@ export const pasteOpen = (input: {
 
 export type JobLanding = { kind: 'box' } | { kind: 'move'; to: string } | { kind: 'toast' };
 
-export type MatchJobKind = 'apply' | 'remove';
-
 /**
  * In the open box, when that is what the user is looking at; along with the box to the album's new
  * id; else a toast. A closed box is never the place, whatever page is shown.
@@ -135,7 +134,7 @@ export const jobLanding = (input: {
 /** The end of a job whose box is not on the screen: never a failure told as a success. */
 export const landingToast = (input: {
     album: string;
-    kind: MatchJobKind;
+    kind: AlbumJobKind;
     phase: PollPhase;
     row: LbBotAlbumOverrideRow | null;
 }): LandingToast =>
@@ -167,7 +166,10 @@ export interface FollowEffects {
     wait: (ms: number) => Promise<void>;
 }
 
-type AlbumJobs = ReturnType<typeof createPageJobs<MatchJobKind, PollState>>;
+/** What the album's box is about: which release it is, or its cover alone. */
+export type MatchView = 'cover' | 'match';
+
+type AlbumJobs = ReturnType<typeof createPageJobs<AlbumJobKind, PollState>>;
 
 /**
  * Ask for the box. A finished result still in it goes, so asking again shows the editions; a job
@@ -177,9 +179,10 @@ export const openMatch = (
     albumId: string,
     opener: null | PageBoxOpener,
     { boxes, jobs }: { boxes: Pick<ReturnType<typeof createPageBoxes>, 'open'>; jobs: AlbumJobs },
+    view: MatchView = 'match',
 ): void => {
     if (jobs.get(albumId)?.ended) jobs.clear(albumId);
-    boxes.open(pageBoxKey('albumMatch', albumId), opener);
+    boxes.open(pageBoxKey('albumMatch', albumId), opener, view);
 };
 
 /**
@@ -191,7 +194,7 @@ export const followJob = async (
     job: {
         album: string;
         albumId: string;
-        kind: MatchJobKind;
+        kind: AlbumJobKind;
         rowId: string;
         seedState: string;
         startRow: LbBotAlbumOverrideRow | null;

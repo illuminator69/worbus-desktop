@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-    albumCommit,
     APPLY_SPEC,
     awaitingIndex,
     canTryAgain,
@@ -33,6 +32,7 @@ import {
     STILL_WORKING,
     summarizePreview,
     tagLineFor,
+    undoKind,
     waitSentence,
 } from './album-override.ts';
 
@@ -360,6 +360,24 @@ test('outcomeSentence: failed and removed', () => {
     assert.equal(outcomeSentence('remove', null), 'lb-bot put the previous tags back.');
 });
 
+test('undoing a change of the cover alone speaks of the cover, never of tags (B-676)', () => {
+    const cover = { prevReleaseMbid: 'r1', releaseMbid: 'r1', total: 0 };
+    assert.equal(undoKind(cover), 'removeCover');
+    // An album with no release tag keeps none.
+    assert.equal(undoKind({ prevReleaseMbid: '', releaseMbid: '', total: 0 }), 'removeCover');
+    // Its songs were retagged: with the same release (a cover later, one row per album) or another.
+    assert.equal(undoKind({ ...cover, total: 9 }), 'remove');
+    assert.equal(undoKind({ ...cover, prevReleaseMbid: 'r0', total: 9 }), 'remove');
+
+    assert.equal(outcomeSentence('removeCover', null), 'lb-bot put the previous cover back.');
+    assert.equal(
+        outcomeSentence('removeCover', row('failed', { done: 0, total: 0 })),
+        'lb-bot could not put the previous cover back.',
+    );
+    assert.doesNotMatch(waitSentence('removeCover'), /tags/);
+    assert.doesNotMatch(jobProgress('removeCover', null).text, /tags/);
+});
+
 // --- editions --------------------------------------------------------------
 
 const edition = (releaseMbid: string, extra: object = {}) => ({
@@ -669,44 +687,6 @@ test('Minor 7: an apply that ended with no album id says the album is not indexe
 });
 
 // --- item 6: the cover-only path stays reachable --------------------------------
-
-test('item 6: picked equals current, zero changes, a cover chosen -> cover only', () => {
-    assert.equal(
-        albumCommit({ changing: 0, coverChosen: true, current: 'r1', picked: 'r1' }),
-        'cover-only',
-    );
-    assert.equal(
-        albumCommit({ changing: 0, coverChosen: false, current: 'r1', picked: 'r1' }),
-        'nothing',
-    );
-    assert.equal(
-        albumCommit({ changing: 3, coverChosen: true, current: 'r1', picked: 'r1' }),
-        'apply',
-    );
-    // another release with nothing to change stays disabled (documented divergence from Worbus for Android)
-    assert.equal(
-        albumCommit({ changing: 0, coverChosen: true, current: 'r1', picked: 'r2' }),
-        'nothing',
-    );
-    assert.equal(
-        albumCommit({ changing: 4, coverChosen: false, current: 'r1', picked: 'r2' }),
-        'apply',
-    );
-    // no edition picked at all: the cover alone
-    assert.equal(
-        albumCommit({ changing: null, coverChosen: true, current: 'r1', picked: null }),
-        'cover-only',
-    );
-    assert.equal(
-        albumCommit({ changing: null, coverChosen: false, current: 'r1', picked: null }),
-        'nothing',
-    );
-    // preview not in yet
-    assert.equal(
-        albumCommit({ changing: null, coverChosen: true, current: 'r1', picked: 'r1' }),
-        'nothing',
-    );
-});
 
 // --- X8: covers for a release that is not a listed edition ---------------------------
 

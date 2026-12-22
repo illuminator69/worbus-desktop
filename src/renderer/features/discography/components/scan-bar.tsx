@@ -2,36 +2,50 @@ import { useTranslation } from 'react-i18next';
 
 import styles from './scan.module.css';
 
+import { RescanControl } from '/@/renderer/features/discography/components/rescan-control';
 import { type ArtistScan } from '/@/renderer/features/discography/hooks/use-artist-scan';
+import { openerOf, usePageBoxOpen } from '/@/renderer/features/page-box/page-box';
+import { pageBoxes } from '/@/renderer/features/page-box/page-boxes';
 import { Button } from '/@/shared/components/button/button';
 import { Icon } from '/@/shared/components/icon/icon';
 
 /**
- * The scan's one line, and while it runs the bar: determinate with lb-bot's counts ("6 of 10 done",
- * Worbus P1), else indeterminate (no value: the length is unknown). The block's height does not
- * change between phases (the bar's track is always there and the line keeps room for two lines),
- * so a scan starting or landing never moves the tiles below. An artist lb-bot could not find on
- * MusicBrainz (Worbus P1) offers Retry and Match manually inside that same line.
+ * The scan's one line with its two buttons at the right end (Rescan, and Fix match for a wrong or
+ * missing MusicBrainz artist), and while it runs the bar under them: determinate with lb-bot's counts
+ * ("6 of 10 done", Worbus P1), else indeterminate (no value: the length is unknown). The block's
+ * height does not change between phases (the bar's track is always there and the line keeps room for
+ * two lines), so a scan starting or landing never moves the tiles below.
  */
 export const ScanBar = ({
-    onMatch,
+    match,
     scan,
 }: {
-    /** Opens the artist match box; told the button, which gets focus back. */
-    onMatch: (button: Element) => void;
+    /** The artist match box's key; null where a match cannot be set. */
+    match: null | string;
     scan: ArtistScan;
 }) => {
     const { t } = useTranslation();
-    if (!scan.line) return null;
+    if (!scan.line && !match && scan.phase === 'unavailable') return null;
     const failed = scan.phase === 'failed';
     const running = scan.phase === 'running';
-    const unresolved = scan.phase === 'unresolved';
     return (
-        <div
-            className={styles.status}
-            data-scan-status={scan.phase}
-            data-steady={!failed && !unresolved}
-        >
+        <div className={styles.status} data-scan-status={scan.phase} data-steady={!failed}>
+            <div className={styles.row}>
+                <div className={styles.room}>
+                    <p
+                        className={styles.line}
+                        data-tone={failed ? 'failed' : undefined}
+                        role={failed ? 'alert' : undefined}
+                    >
+                        {failed && <Icon icon="warn" />}
+                        {running && scan.counts ? `${scan.counts.text} · ${scan.line}` : scan.line}
+                    </p>
+                </div>
+                <div className={styles.controls}>
+                    <RescanControl scan={scan} />
+                    {match && <FixMatch available={scan.available} boxKey={match} />}
+                </div>
+            </div>
             {running ? (
                 <div
                     aria-label={scan.counts?.text ?? t('naviConnect.discography.scan.barLabel')}
@@ -55,40 +69,29 @@ export const ScanBar = ({
             ) : (
                 <div aria-hidden="true" className={styles.bar} data-hidden="true" />
             )}
-            {unresolved ? (
-                <div className={styles.line} data-actions="true" data-scan-unresolved="">
-                    <span>{scan.line}</span>
-                    <Button
-                        data-scan-retry=""
-                        disabled={!scan.scannable || !scan.available}
-                        onClick={scan.start}
-                        size="compact-sm"
-                        variant="default"
-                    >
-                        {t('naviConnect.discography.scan.retry')}
-                    </Button>
-                    {scan.canMatch && (
-                        <Button
-                            data-scan-match=""
-                            disabled={!scan.available}
-                            onClick={(event) => onMatch(event.currentTarget)}
-                            size="compact-sm"
-                            variant="subtle"
-                        >
-                            {t('naviConnect.discography.scan.matchManually')}
-                        </Button>
-                    )}
-                </div>
-            ) : (
-                <p
-                    className={styles.line}
-                    data-tone={failed ? 'failed' : undefined}
-                    role={failed ? 'alert' : undefined}
-                >
-                    {failed && <Icon icon="warn" />}
-                    {running && scan.counts ? `${scan.counts.text} · ${scan.line}` : scan.line}
-                </p>
-            )}
         </div>
+    );
+};
+
+const FixMatch = ({ available, boxKey }: { available: boolean; boxKey: string }) => {
+    const { t } = useTranslation();
+    const open = usePageBoxOpen(boxKey);
+    return (
+        <Button
+            aria-expanded={open}
+            data-fix-match=""
+            disabled={!available && !open}
+            leftSection={<Icon icon="brandMusicBrainz" />}
+            onClick={(event) =>
+                open
+                    ? pageBoxes.close(boxKey)
+                    : pageBoxes.open(boxKey, openerOf(event.currentTarget))
+            }
+            size="compact-sm"
+            title={available ? undefined : t('naviConnect.discography.scan.lbbotDown')}
+            variant="default"
+        >
+            {t('naviConnect.matchBox.fixMatch')}
+        </Button>
     );
 };

@@ -3,7 +3,7 @@ import type { LbBotAlbumOverrideRow } from '/@/shared/types/lbbot-types';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { PollAnswer, PollPhase, PollState } from './utils/album-override.ts';
+import type { AlbumJobKind, PollAnswer, PollPhase, PollState } from './utils/album-override.ts';
 
 import { createPageBoxes, pageBoxKey } from '../page-box/page-boxes.ts';
 import { createPageJobs } from '../page-box/page-jobs.ts';
@@ -272,7 +272,7 @@ const world = (input: {
     let read = 0;
     let pathname = input.pathname ?? HERE;
     const boxes = createPageBoxes();
-    const jobs = createPageJobs<'apply' | 'remove', PollState>();
+    const jobs = createPageJobs<AlbumJobKind, PollState>();
     const key = pageBoxKey('albumMatch', 'a1');
     if (input.boxOpen) boxes.open(key);
     const toasts: { text: string; tone: string }[] = [];
@@ -403,7 +403,7 @@ test('a_row_already_followed_gets_no_second_runner', async () => {
 test('asking again over a finished result shows the editions, never a running job away (I1)', () => {
     const ask = (ended: boolean) => {
         const boxes = createPageBoxes();
-        const jobs = createPageJobs<'apply' | 'remove', PollState>();
+        const jobs = createPageJobs<AlbumJobKind, PollState>();
         const key = pageBoxKey('albumMatch', 'a1');
         boxes.open(key);
         jobs.begin('a1', { ended, kind: 'apply', rowId: 'ov1', state: null });

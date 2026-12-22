@@ -2049,12 +2049,11 @@
                     "failed": "Retry scan",
                     "idle": "Rescan discography",
                     "never": "Find missing albums",
-                    "running": "Scanning discography"
+                    "running": "Scanning discography",
+                    "unresolved": "Retry scan"
                 },
                 "ghostLabel": "Discography loading",
                 "lbbotDown": "lb-bot cannot be reached right now.",
-                "matchManually": "Match manually",
-                "retry": "Retry",
                 "unscannable": "lb-bot needs this artist's MusicBrainz id and name to scan."
             },
             "showAll": "Show all",
@@ -2160,19 +2159,27 @@
             "title": "Library Matches"
         },
         "matchBox": {
-            "changeCover": "Change the cover",
+            "changeCover": "Change cover",
+            "coverNeedsMatch": "lb-bot does not know which MusicBrainz release this album is, so it cannot look for covers. Use Fix match first.",
+            "coverOfGroup": "Other release",
+            "coverOfRelease": "This release",
+            "coverOnly": "Replaces the cover in the folder and inside the songs. Nothing else changes, and it can be undone.",
             "coverSaved": "The cover was saved.",
+            "currentCover": "Current cover",
             "editions": "Editions",
+            "fixMatch": "Fix match",
             "hideChanges": "Hide changes",
             "leaveAnyTime": "Leave this page any time. The change also shows in Library Matches.",
             "listedUnder": "Listed under {{count}} names",
             "newCover": "New cover chosen",
+            "noCovers": "The Cover Art Archive has no covers for this release.",
             "notChanged": "{{album}} was not changed. {{reason}}",
             "pasteId": "Paste an id",
             "pasteRelease": "Not listed? Paste a release",
+            "saveCover": "Save this cover",
             "showAll": "Show all {{count}}",
             "showChanges": "Show changes",
-            "title": "Fix album match",
+            "undoTakesTags": "Undo also puts the previous tags back.",
             "which": "Which release is this album?"
         },
         "missingAlbum": {

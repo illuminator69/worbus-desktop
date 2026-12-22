@@ -1,10 +1,10 @@
-import {
-    followJob,
-    type MatchJobKind,
-    openMatch,
-} from '/@/renderer/features/lbbot/album-match-rules';
+import { followJob, type MatchView, openMatch } from '/@/renderer/features/lbbot/album-match-rules';
 import { readAlbumRow } from '/@/renderer/features/lbbot/hooks/use-lbbot';
-import { type LandingToast, type PollState } from '/@/renderer/features/lbbot/utils/album-override';
+import {
+    type AlbumJobKind,
+    type LandingToast,
+    type PollState,
+} from '/@/renderer/features/lbbot/utils/album-override';
 import { leaveAfterAlbumJob } from '/@/renderer/features/lbbot/utils/leave-album';
 import { currentRoutePath } from '/@/renderer/features/lbbot/utils/leave-page';
 import { pageBoxes, type PageBoxOpener } from '/@/renderer/features/page-box/page-boxes';
@@ -14,11 +14,14 @@ import { toast } from '/@/shared/components/toast/toast';
 import { LbBotAlbumOverrideRow } from '/@/shared/types/lbbot-types';
 
 /** The album match jobs this app follows, by the album page they belong to. */
-export const albumMatchJobs = createPageJobs<MatchJobKind, PollState>();
+export const albumMatchJobs = createPageJobs<AlbumJobKind, PollState>();
 
-/** "Fix album match" and "Wrong edition?": the box in the album page, asked for ({@link openMatch}). */
-export const openAlbumMatch = (albumId: string, opener: null | PageBoxOpener): void =>
-    openMatch(albumId, opener, { boxes: pageBoxes, jobs: albumMatchJobs });
+/** "Fix match", "Change cover" and "Wrong edition?": the box in the album page ({@link openMatch}). */
+export const openAlbumMatch = (
+    albumId: string,
+    opener: null | PageBoxOpener,
+    view: MatchView = 'match',
+): void => openMatch(albumId, opener, { boxes: pageBoxes, jobs: albumMatchJobs }, view);
 
 /** A job's end as a toast (the merge's too). */
 export const toastLanding = ({ text, tone }: LandingToast): void => {
@@ -44,7 +47,7 @@ export const followAlbumJob = (job: {
     album: string;
     albumId: string;
     artistId: string;
-    kind: MatchJobKind;
+    kind: AlbumJobKind;
     rowId: string;
     seedState: string;
     startRow: LbBotAlbumOverrideRow | null;
@@ -59,7 +62,7 @@ export const followAlbumJob = (job: {
                 beforeLeave,
                 deadAlbumId: job.albumId,
                 ended,
-                kind: job.kind,
+                kind: job.kind === 'apply' ? 'apply' : 'remove',
                 startRow: job.startRow,
             }),
         now: () => Date.now(),

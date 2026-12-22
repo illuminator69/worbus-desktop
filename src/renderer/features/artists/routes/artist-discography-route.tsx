@@ -11,11 +11,9 @@ import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
 import artistStyles from '/@/renderer/features/artists/components/album-artist-detail-content.module.css';
 import { LbBotDiscographyPrefetch } from '/@/renderer/features/artists/components/lbbot-discography-prefetch';
 import { Discography } from '/@/renderer/features/discography/components/discography';
-import { LbBotIndexButton } from '/@/renderer/features/lbbot/components/lbbot-index-button';
 import {
     useEffectiveArtistMbid,
     useIndexMirrorReady,
-    useLbBotDiscography,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { LibraryBackgroundOverlay } from '/@/renderer/features/shared/components/library-background-overlay';
@@ -78,11 +76,9 @@ const ArtistDiscographyRouteContent = () => {
 
     const artistName = detailQuery.data?.name || '';
     const owned = albumsQuery.data?.items ?? NO_ALBUMS;
-    // I-019: Navidrome's tag unless the user chose a MusicBrainz artist; the menu needs both.
+    // I-019: Navidrome's tag unless the user chose a MusicBrainz artist; the match box needs both.
     const tagMbid = detailQuery.data?.mbz;
     const artistMbid = useEffectiveArtistMbid(routeId, tagMbid);
-    // Read here for the menu; the discography reads the same entries itself.
-    const discographyQuery = useLbBotDiscography(routeId, artistMbid);
 
     const artistLink = artistId
         ? generatePath(AppRoute.LIBRARY_ARTISTS_DETAIL, { artistId })
@@ -139,15 +135,6 @@ const ArtistDiscographyRouteContent = () => {
                             <Discography
                                 artistMbid={artistMbid}
                                 artistName={artistName}
-                                menu={
-                                    <LbBotIndexButton
-                                        artistMbid={artistMbid}
-                                        artistName={artistName}
-                                        discography={discographyQuery.data}
-                                        ndId={routeId}
-                                        tagMbid={tagMbid}
-                                    />
-                                }
                                 ndId={routeId}
                                 owned={owned}
                                 tagMbid={tagMbid}

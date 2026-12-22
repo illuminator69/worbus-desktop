@@ -136,9 +136,11 @@ export const ArtistMatchPanel = ({
     return (
         <Stack gap="sm">
             <Text isMuted size="sm">
-                {tagMbid
-                    ? 'Navidrome has a MusicBrainz id for this artist. Choose another if it is the wrong one.'
-                    : 'Navidrome has no MusicBrainz id for this artist. Choose who they are on MusicBrainz.'}
+                {overridden
+                    ? 'You set this match. Choose another if it is the wrong one.'
+                    : tagMbid
+                      ? 'Navidrome has a MusicBrainz id for this artist. Choose another if it is the wrong one.'
+                      : 'Navidrome has no MusicBrainz id for this artist. Choose who they are on MusicBrainz.'}
             </Text>
             {(!available || !controls) && (
                 <Text isMuted size="sm">

@@ -49,7 +49,7 @@ export const rolesOf = (user: HubUser | null | undefined, signedIn = false): Hub
  * hub sends `HUB_ND_USER`'s credentials for the fingerprint).
  */
 export const ROLE_GATES = {
-    /** Fix album match (the context menu, the gap box's album controls, the album dialog). */
+    /** Fix match and Change cover (the album page, its box, the gap box's Wrong edition?). */
     albumMatch: 'admin',
     /** Fix MusicBrainz match on an artist (the scan's "match manually", the MBID dialog). */
     artistMatch: 'admin',

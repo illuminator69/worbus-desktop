@@ -25,6 +25,7 @@ interface OpenBox {
     ask: 'focus' | 'scroll' | null;
     askCount: number;
     opener: null | PageBoxOpener;
+    view: string;
 }
 
 export const createPageBoxes = () => {
@@ -53,12 +54,13 @@ export const createPageBoxes = () => {
             if (!box || from === to) return;
             boxes.delete(from);
             asks += 1;
-            boxes.set(to, { ask: 'scroll', askCount: asks, opener: box.opener });
+            boxes.set(to, { ...box, ask: 'scroll', askCount: asks });
             emit();
         },
-        open: (key: string, opener: null | PageBoxOpener = null) => {
+        /** `view`: which of a box's contents was asked for, where it has more than one. */
+        open: (key: string, opener: null | PageBoxOpener = null, view = '') => {
             asks += 1;
-            boxes.set(key, { ask: 'focus', askCount: asks, opener });
+            boxes.set(key, { ask: 'focus', askCount: asks, opener, view });
             emit();
         },
         subscribe: (listener: () => void) => {
@@ -75,6 +77,7 @@ export const createPageBoxes = () => {
             box.ask = null;
             return ask;
         },
+        viewOf: (key: string): string => boxes.get(key)?.view ?? '',
     };
 };
 

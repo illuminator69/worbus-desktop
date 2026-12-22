@@ -16,16 +16,19 @@ export type AboutRow = 'about-only' | 'none' | 'side-only' | 'two';
 export const aboutRow = ({
     aboutLoading,
     hasAbout,
+    hasActions = false,
     linkCount,
     tagCount,
 }: {
     aboutLoading: boolean;
     hasAbout: boolean;
+    /** Fix match and Change cover, which stand at the end of the links' line. */
+    hasActions?: boolean;
     linkCount: number;
     tagCount: number;
 }): AboutRow => {
     const left = hasAbout || aboutLoading;
-    const right = tagCount > 0 || linkCount > 0;
+    const right = tagCount > 0 || linkCount > 0 || hasActions;
     if (left && right) return 'two';
     if (left) return 'about-only';
     if (right) return 'side-only';

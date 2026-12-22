@@ -420,15 +420,15 @@ test('a_changed_cover_is_forgotten_at_every_size', async () => {
 });
 
 /**
- * M2's callers: the album match box's cover-only save, the end of an override or undo job
+ * M2's callers: Change cover's save, the end of an override or undo job
  * (from the box or Library Matches), and the `library` frame lb-bot sends once Navidrome has
  * rescanned the album (`albumIndexed` with its id).
  */
 test('a_cover_changed_in_the_app_is_forgotten_where_it_changes', () => {
     const read = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8');
-    const box = read('../../../renderer/features/lbbot/components/album-match-box.tsx');
-    const save = box.slice(box.indexOf('const saveCoverOnly'), box.indexOf('const undo'));
-    assert.match(save, /forgetAlbumCovers\(\[albumId\]\)/, 'the cover-only save');
+    const box = read('../../../renderer/features/lbbot/components/album-cover-view.tsx');
+    const save = box.slice(box.indexOf('const saveCover ='), box.indexOf('const choose'));
+    assert.match(save, /forgetAlbumCovers\(\[album\.id\]\)/, 'the cover save');
     assert.match(
         read('../../../renderer/features/lbbot/utils/leave-album.ts'),
         /forgetAlbumCovers\(/,
