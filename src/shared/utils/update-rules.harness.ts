@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { UpdateCheckAnswer, UpdateProgress } from '../../../../shared/types/updates.ts';
+import type { UpdateCheckAnswer, UpdateProgress } from '../types/updates.ts';
 
 import {
     assetSizeFor,
@@ -17,7 +17,7 @@ import {
 } from './update-rules.ts';
 
 /**
- * Update popups (I-086), desktop D1:  node --test src/main/features/core/updates/update-rules.harness.ts
+ * Update popups (I-086), desktop D1:  node --test src/shared/utils/update-rules.harness.ts
  *
  * What the popup is allowed to offer: only a published release on the fork whose version is
  * numerically newer, never one the user skipped (unless they asked with Check now), and a

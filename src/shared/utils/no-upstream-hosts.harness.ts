@@ -125,9 +125,7 @@ test('noCodePathNamesUpstreamsRepositoryOrCallsGithubsApi', () => {
         [],
         'no GitHub API address but the fork release check',
     );
-    assert.deepEqual(hitsOutsideUserAgent(/api\.github\.com/), [
-        'main/features/core/updates/update-rules.ts',
-    ]);
+    assert.deepEqual(hitsOutsideUserAgent(/api\.github\.com/), ['shared/utils/update-rules.ts']);
 });
 
 test('noReleaseNotesModalOrGithubReleasesHookRemains', () => {

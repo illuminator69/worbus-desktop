@@ -1,0 +1,8 @@
+.notes {
+    max-height: 40vh;
+}
+
+.notes-text {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}

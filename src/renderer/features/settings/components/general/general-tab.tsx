@@ -4,12 +4,14 @@ import { Fragment } from 'react/jsx-runtime';
 import { QueueSettings } from '/@/renderer/features/settings/components/general/application-settings';
 import { ExternalLinksSettings } from '/@/renderer/features/settings/components/general/external-links-settings';
 import { LyricSettings } from '/@/renderer/features/settings/components/general/lyric-settings';
+import { UpdateSettings } from '/@/renderer/features/settings/components/general/update-settings';
 import { Divider } from '/@/shared/components/divider/divider';
 import { Stack } from '/@/shared/components/stack/stack';
 
-// What is left once the looks have gone to Appearance: how the queue behaves, the links shown on
-// album and artist pages, and lyrics.
+// What is left once the looks have gone to Appearance: updates (I-086), how the queue behaves, the
+// links shown on album and artist pages, and lyrics.
 const sections = [
+    { component: UpdateSettings, key: 'updates' },
     { component: QueueSettings, key: 'queue' },
     { component: ExternalLinksSettings, key: 'externalLinks' },
     { component: LyricSettings, key: 'lyrics' },

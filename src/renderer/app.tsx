@@ -19,6 +19,7 @@ import { useSyncSettingsToMain } from '/@/renderer/hooks/use-sync-settings-to-ma
 import { useFillAnnouncements } from '/@/renderer/features/lbbot/hooks/use-fill-announcements';
 import { useFillLedgerWatcher } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { AppRouter } from '/@/renderer/router/app-router';
+import { useUpdateOffers } from '/@/renderer/features/updates/use-update-offers';
 import {
     useCssSettings,
     useHotkeySettings,
@@ -149,6 +150,7 @@ const AppEffects = () => (
         <GlobalShortcutsEffect />
         <LanguageEffect />
         <NativeMenuSyncEffect />
+        <UpdateOffersEffect />
         <FullscreenToggleEffect />
         <FullscreenAutoOpenEffect />
         <InputFocusEffect />
@@ -303,6 +305,12 @@ const LanguageEffect = () => {
 
 const NativeMenuSyncEffect = () => {
     useNativeMenuSync();
+
+    return null;
+};
+
+const UpdateOffersEffect = () => {
+    useUpdateOffers();
 
     return null;
 };

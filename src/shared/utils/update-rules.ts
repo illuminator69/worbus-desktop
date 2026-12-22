@@ -1,8 +1,4 @@
-import type {
-    UpdateCheckAnswer,
-    UpdateInstallKind,
-    UpdateProgress,
-} from '../../../../shared/types/updates.ts';
+import type { UpdateCheckAnswer, UpdateInstallKind, UpdateProgress } from '../types/updates.ts';
 
 // Update popups (I-086). Pure rules, no Electron import, so the harness runs them under plain node.
 // The fork is the only feed: upstream's releases would replace this app with upstream's build.

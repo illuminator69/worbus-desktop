@@ -7,6 +7,15 @@ import { homedir } from 'os';
 import { dirname, join } from 'path';
 
 import { store } from '../settings';
+
+import { disableAutoUpdates } from '/@/main/env';
+import log, { autoUpdaterLogInterface } from '/@/main/logger';
+import {
+    UpdateCheckAnswer,
+    UpdateInstallKind,
+    UpdateOffer,
+    UpdateProgress,
+} from '/@/shared/types/updates';
 import {
     cachedUpdateMatches,
     checkAnswerOf,
@@ -17,16 +26,7 @@ import {
     installKindOf,
     LATEST_URL,
     updaterPendingDirOf,
-} from './update-rules';
-
-import { disableAutoUpdates } from '/@/main/env';
-import log, { autoUpdaterLogInterface } from '/@/main/logger';
-import {
-    UpdateCheckAnswer,
-    UpdateInstallKind,
-    UpdateOffer,
-    UpdateProgress,
-} from '/@/shared/types/updates';
+} from '/@/shared/utils/update-rules';
 
 /**
  * Update popups (I-086). The main process owns the check, the 24 h schedule and the download; the
@@ -47,8 +47,18 @@ let started = false;
 let getWindow: () => BrowserWindow | null = () => null;
 let inFlight: null | Promise<UpdateCheckAnswer> = null;
 let lastOffer: null | UpdateOffer = null;
+// Later: this session does not show that offer again (a reopened window, a reload); the next
+// automatic check that finds it shows it again.
+let laterVersion: null | string = null;
 let progress: UpdateProgress = { kind: 'idle' };
 let updaterReady = false;
+
+// The offer a new page should pop up: not one the user put off with Later, unless its download is
+// under way or ready (then the page should say so).
+const shownOffer = (): null | UpdateOffer =>
+    lastOffer && (lastOffer.version !== laterVersion || progress.kind !== 'idle')
+        ? lastOffer
+        : null;
 
 const popupsOn = (): boolean => !disableAutoUpdates() && store.get('update_popups', true) !== false;
 
@@ -115,8 +125,9 @@ export function startUpdateChecks(windowGetter: () => BrowserWindow | null): voi
             setInterval(() => void automaticCheck(), SCHEDULE_TICK_MS);
             return;
         }
-        if (lastOffer) send('update-offer', lastOffer);
         send('update-progress', progress);
+        const offer = shownOffer();
+        if (offer) send('update-offer', offer);
     });
 }
 
@@ -133,6 +144,7 @@ async function automaticCheck(): Promise<void> {
     });
     if (answer.kind !== 'available') return;
     lastOffer = answer.offer;
+    laterVersion = null;
     await rearmCachedDownload(answer.offer);
     send('update-offer', answer.offer);
 }
@@ -250,7 +262,11 @@ ipcMain.handle('update-skip', (_event, version: string) => {
 
 ipcMain.handle('update-progress-get', () => progress);
 
-ipcMain.handle('update-offer-get', () => lastOffer);
+ipcMain.handle('update-offer-get', () => shownOffer());
+
+ipcMain.handle('update-later', (_event, version: string) => {
+    if (typeof version === 'string') laterVersion = version;
+});
 
 ipcMain.handle('update-auto-get', () => popupsOn());
 
