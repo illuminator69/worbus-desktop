@@ -37,6 +37,10 @@ Renderer UI (imports, composition, CSS Modules, theme, i18n/icons/toasts/modals,
 
 App logging (renderer `logger` / main `log`): read `docs/agents/logging.md` when adding or changing diagnosable code paths — failures, fallbacks, engine/connection lifecycle.
 
+### Update popups
+
+`src/main/features/core/updates/index.ts` checks the fork's `releases/latest` (never upstream) at launch and every 24 h, shows the popup through IPC, and downloads with electron-updater only on the user's press; the file installs when Worbus quits (AppImage and the per-user NSIS copy; any other copy gets "Open release page"). Rules and their harness: `src/shared/utils/update-rules.ts`. A build made with `MAIN_VITE_UPDATE_FEED` reads a stand-in feed instead (CI never sets it; `no-upstream-hosts.harness.ts` pins that).
+
 ### Commits
 
 Conventional Commits + allowed scopes: read `docs/agents/commits.md` when writing a commit message. Enforced by commitlint in CI.
