@@ -174,7 +174,14 @@ export const useMountedRef = (): RefObject<boolean> => {
     return mounted;
 };
 
+/** The page's box goes with the page: what it showed is not looked for again on coming back. */
+export const useCloseWithPage = (boxKey: string) => {
+    useEffect(() => () => pageBoxes.close(boxKey, false), [boxKey]);
+};
+
 interface PageBoxProps {
+    /** The box stands above what it is about, so its gap is under it. */
+    above?: boolean;
     boxKey: string;
     children: ReactNode;
     /** Where the cursor goes when the box is opened; the box itself when not given. */
@@ -193,6 +200,7 @@ interface PageBoxProps {
  * itself, follows its content's height and folds both ways. Escape inside closes it.
  */
 export const PageBox = ({
+    above = false,
     boxKey,
     children,
     focusFirst,
@@ -241,7 +249,11 @@ export const PageBox = ({
         <Fold name="page-box" open={open}>
             <section
                 aria-label={title}
-                className={clsx(drawn && gapStyles.wrap, revealClass, styles.section)}
+                className={clsx(
+                    drawn && (above ? styles.above : gapStyles.wrap),
+                    revealClass,
+                    styles.section,
+                )}
                 data-page-box={boxKey}
                 onKeyDown={onKeyDown}
                 ref={section}

@@ -20,6 +20,9 @@ test('no_english_in_the_saved_queue_menus', () => {
     for (const file of [
         '../home/components/continue-listening-row.tsx',
         './routes/saved-queues-route.tsx',
+        './components/save-queue-line.tsx',
+        './components/saved-queue-box.tsx',
+        './components/saved-queue-view.tsx',
     ]) {
         const hits = read(file)
             .split('\n')
@@ -32,16 +35,18 @@ test('no_english_in_the_saved_queue_menus', () => {
 test('the_strings_exist_in_english', () => {
     const en = JSON.parse(read('../../../i18n/locales/en.json'));
     for (const key of [
-        'couldNotAddTracks',
+        'couldNotMake',
+        'madeWithoutTracks',
+        'playlistName',
         'previewQueue',
         'queueActions',
         'removeFromHistory',
         'renameQueue',
         'resume',
         'saveAsPlaylist',
-        'saveQueueAsPlaylist',
         'savedTracks_one',
         'savedTracks_other',
+        'showSongs',
     ]) {
         assert.equal(typeof en.page.savedQueues?.[key], 'string', key);
     }

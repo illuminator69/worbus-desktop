@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ReactNode, useMemo, useState } from 'react';
+import { type KeyboardEvent, ReactNode, type RefObject, useMemo, useState } from 'react';
 
 import { genresQueries } from '/@/renderer/features/genres/api/genres-api';
 import { allows } from '/@/renderer/features/hub/utils/hub-roles';
@@ -31,7 +31,6 @@ import { useHubRoles } from '/@/renderer/store/hub.store';
 import { useStationSettings } from '/@/renderer/store/settings.store';
 import { Button } from '/@/shared/components/button/button';
 import { Group } from '/@/shared/components/group/group';
-import { closeAllModals } from '/@/shared/components/modal/modal';
 import { Pill } from '/@/shared/components/pill/pill';
 import { SegmentedControl } from '/@/shared/components/segmented-control/segmented-control';
 import { Select } from '/@/shared/components/select/select';
@@ -64,7 +63,11 @@ import { StationCharacterId, StationVariety } from '/@/shared/types/station-type
 const NEW_MIX_COUNT = 50;
 
 interface MixFormProps {
+    connected: boolean;
+    onCancel: () => void;
     onSubmit: (mix: MixRecipe) => void;
+    /** Given the artist search while it is shown, for the box to put the cursor in. */
+    searchRef: RefObject<HTMLElement | null>;
 }
 
 /**
@@ -74,6 +77,7 @@ interface MixFormProps {
  * label after it leaves `data`, and puts it back on blur.
  */
 const TypeToPick = ({
+    autoFocus,
     label,
     nothingFound,
     onPick,
@@ -83,6 +87,7 @@ const TypeToPick = ({
     typed,
     value,
 }: {
+    autoFocus?: boolean;
     label: string;
     nothingFound?: ReactNode;
     onPick: (value: null | string, label: string) => void;
@@ -91,26 +96,42 @@ const TypeToPick = ({
     placeholder: string;
     typed: string;
     value: null | string;
-}) => (
-    <Select
-        data={options}
-        filter={({ options: all }) => all}
-        label={label}
-        nothingFoundMessage={nothingFound}
-        onChange={(next, option) => onPick(next, option?.label ?? '')}
-        onSearchChange={onTyped}
-        placeholder={placeholder}
-        searchable
-        searchValue={typed}
-        value={value}
-    />
-);
+}) => {
+    const [listOpen, setListOpen] = useState(false);
+    return (
+        <div
+            onKeyDown={(event: KeyboardEvent) => {
+                // Escape closes the list first; the box it is in only once there is no list.
+                if (listOpen && event.key === 'Escape') event.stopPropagation();
+            }}
+        >
+            <Select
+                autoFocus={autoFocus}
+                data={options}
+                filter={({ options: all }) => all}
+                label={label}
+                nothingFoundMessage={nothingFound}
+                onChange={(next, option) => onPick(next, option?.label ?? '')}
+                onDropdownClose={() => setListOpen(false)}
+                onDropdownOpen={() => setListOpen(true)}
+                onSearchChange={onTyped}
+                placeholder={placeholder}
+                searchable
+                searchValue={typed}
+                value={value}
+            />
+        </div>
+    );
+};
 
 const ArtistPicker = ({
+    autoFocus,
     onPick,
     picked,
     serverId,
 }: {
+    /** The next artist, after one was picked: the cursor stays where it was typing. */
+    autoFocus: boolean;
     onPick: (artist: null | { id: string; name: string }) => void;
     picked: null | { id: string; name: string };
     serverId: string;
@@ -146,6 +167,7 @@ const ArtistPicker = ({
 
     return (
         <TypeToPick
+            autoFocus={autoFocus}
             label="Artist"
             nothingFound={
                 artistPickerEmpty({
@@ -288,7 +310,7 @@ const useCountWords = (
     return { blocks: false, line: 'Count unavailable', muted: true };
 };
 
-export const MixForm = ({ onSubmit }: MixFormProps) => {
+export const MixForm = ({ connected, onCancel, onSubmit, searchRef }: MixFormProps) => {
     const song = usePlayerSong();
     const serverId = useCurrentServerId();
     // Your mix is the hub's station from what you play most, so it is offered only with it.
@@ -296,7 +318,8 @@ export const MixForm = ({ onSubmit }: MixFormProps) => {
     const offered = formKindsFor(useStationMode() === 'stations', allows(useHubRoles(), 'yourMix'));
     const words = useStationWords();
     const stationSettings = useStationSettings();
-    const [chosenKind, setKind] = useState<FormKind>('radio');
+    // A radio is built around the playing song; with none it could not be saved, so not that one first.
+    const [chosenKind, setKind] = useState<FormKind>(song?.name ? 'radio' : 'artist');
     // A kind that stopped being offered while the form was open (the engine went away).
     const kind = offered.some((row) => row.id === chosenKind) ? chosenKind : 'radio';
     const [character, setCharacter] = useState<StationCharacterId>(
@@ -343,14 +366,13 @@ export const MixForm = ({ onSubmit }: MixFormProps) => {
         variety: kind === 'artist' && varietyOffered ? variety : undefined,
     });
 
+    const canSave = connected && !!recipe && !(kind === 'artist' && counted?.blocks);
+    const save = () => {
+        if (canSave && recipe) onSubmit(recipe);
+    };
+
     return (
-        <Stack gap="md">
-            <TextInput
-                autoFocus
-                label="Name"
-                onChange={(event) => setName(event.currentTarget.value)}
-                value={name}
-            />
+        <Stack gap="md" maw={640}>
             <Stack gap={4}>
                 <Text size="sm">How it is built</Text>
                 <SegmentedControl
@@ -393,18 +415,27 @@ export const MixForm = ({ onSubmit }: MixFormProps) => {
                         </Group>
                     )}
                     {pickedArtists.length < CUSTOM_RADIO_MAX_ARTISTS ? (
-                        <ArtistPicker
-                            key={pickerRound}
-                            onPick={(artist) => {
-                                if (!artist) return;
-                                setPickedArtists((now) =>
-                                    now.some((a) => a.id === artist.id) ? now : [...now, artist],
-                                );
-                                setPickerRound((n) => n + 1);
+                        <div
+                            ref={(el) => {
+                                searchRef.current = el?.querySelector('input') ?? null;
                             }}
-                            picked={null}
-                            serverId={serverId}
-                        />
+                        >
+                            <ArtistPicker
+                                autoFocus={pickerRound > 0}
+                                key={pickerRound}
+                                onPick={(artist) => {
+                                    if (!artist) return;
+                                    setPickedArtists((now) =>
+                                        now.some((a) => a.id === artist.id)
+                                            ? now
+                                            : [...now, artist],
+                                    );
+                                    setPickerRound((n) => n + 1);
+                                }}
+                                picked={null}
+                                serverId={serverId}
+                            />
+                        </div>
                     ) : (
                         <Text isMuted size="xs">
                             {`${CUSTOM_RADIO_MAX_ARTISTS} is the most`}
@@ -445,20 +476,22 @@ export const MixForm = ({ onSubmit }: MixFormProps) => {
                     {counted.line}
                 </Text>
             )}
-            <Group justify="flex-end">
-                <Button onClick={() => closeAllModals()} variant="subtle">
-                    Cancel
-                </Button>
-                <Button
-                    disabled={!recipe || Boolean(kind === 'artist' && counted?.blocks)}
-                    onClick={() => {
-                        if (!recipe) return;
-                        onSubmit(recipe);
-                        closeAllModals();
+            {/* Last, beside Save: it follows what was chosen above until it is typed in. */}
+            <Group align="flex-end" gap="xs">
+                <TextInput
+                    label="Name"
+                    onChange={(event) => setName(event.currentTarget.value)}
+                    onKeyDown={(event) => {
+                        if (event.key === 'Enter' && !event.nativeEvent.isComposing) save();
                     }}
-                    variant="filled"
-                >
+                    style={{ flex: '1 1 12rem' }}
+                    value={name}
+                />
+                <Button data-save-mix="" disabled={!canSave} onClick={save} variant="filled">
                     Save mix
+                </Button>
+                <Button onClick={onCancel} variant="subtle">
+                    Cancel
                 </Button>
             </Group>
         </Stack>

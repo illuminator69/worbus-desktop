@@ -358,13 +358,11 @@ const NOT_CHIPS: Record<string, string> = {
     'src/renderer/features/home/components/continue-listening-row.module.css .main': 'in a chip',
     // Text, not a control surface: an underlined link and a folding section heading.
     'src/renderer/features/lbbot/components/gap-box.module.css .link': 'underlined link',
-    // Inside a row whose own `.row:hover` lightens it (Mixes, Saved queues).
+    // Inside a row whose own `.row:hover` lightens it (Your mix; the mixes and saved queues).
     'src/renderer/features/mixes/routes/mixes-route.module.css .row-main': 'row hover',
     // The side queue's Autoplay switch: upstream's Switch has no hover either.
     'src/renderer/features/now-playing/components/queue-panel-header.module.css .switch-track':
         'a switch',
-    'src/renderer/features/saved-queues/routes/saved-queues-route.module.css .row-main':
-        'row hover',
     'src/renderer/features/search/components/quick-panel.module.css .footer': 'one highlight',
     // The quick panel has ONE highlight: the pointer moving over an option sets the highlighted key (the
     // same state the arrow keys move) and `[data-highlighted='true']` paints it, so a CSS `:hover` would
@@ -373,6 +371,7 @@ const NOT_CHIPS: Record<string, string> = {
     // The detail pages' hero buttons (Play's row): buttons, not chips; B-461 waits for the owner.
     'src/renderer/features/shared/components/hero-actions.module.css .button': 'hero buttons',
     'src/renderer/features/shared/components/hero-actions.module.css .play': 'hero buttons',
+    'src/renderer/features/shared/components/unfolding-row.module.css .main': 'row hover',
     // The collapsed queue rail's 32 px next-song cover: upstream's small covers (the player bar's)
     // show no shade either. Reported for the owner, not changed.
     'src/renderer/layouts/default-layout/queue-rail.module.css .cover': 'rail thumbnail',

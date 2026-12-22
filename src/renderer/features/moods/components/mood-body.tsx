@@ -1,17 +1,20 @@
-import { useMemo } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './mood-body.module.css';
 
 import { SavedQueueCards } from '/@/renderer/features/home/components/continue-listening-row';
+import { MoodMixPreview } from '/@/renderer/features/moods/components/mood-mix-preview';
 import { MoodTile } from '/@/renderer/features/moods/components/mood-tile';
 import { queuesFromMood } from '/@/renderer/features/moods/mood-mix';
 import { useArrival } from '/@/renderer/features/motion/use-arrival';
+import { openerOf, PageBox, useCloseWithPage } from '/@/renderer/features/page-box/page-box';
+import { pageBoxes, pageBoxKey } from '/@/renderer/features/page-box/page-boxes';
 import { useContinueListening, useCurrentServerId, useHubSavedQueueId } from '/@/renderer/store';
 import { Button } from '/@/shared/components/button/button';
 import { TextTitle } from '/@/shared/components/text-title/text-title';
 import { Text } from '/@/shared/components/text/text';
-import { MoodEntry } from '/@/shared/types/mood-types';
+import { MoodEntry, MoodVariant } from '/@/shared/types/mood-types';
 
 /**
  * A selected mood: its heading, its four tiles, and the saved queues its tiles made. While the
@@ -38,6 +41,13 @@ export const MoodBody = ({
             ),
         [mood.variants, queues],
     );
+    // One box for the four tiles, with the tile last pressed; folding away, it keeps what it had.
+    const boxKey = pageBoxKey('moodMix', mood.id);
+    useCloseWithPage(boxKey);
+    const asked = useSyncExternalStore(pageBoxes.subscribe, () => pageBoxes.viewOf(boxKey));
+    const [shown, setShown] = useState<MoodVariant | null>(null);
+    const wanted = mood.variants.find((variant) => variant.id === asked);
+    if (wanted && wanted !== shown) setShown(wanted);
     const { propsFor } = useArrival(mood.variants.length > 0 && !unavailable, undefined, {
         once: false,
     });
@@ -71,15 +81,34 @@ export const MoodBody = ({
                     {t('naviConnect.moods.empty')}
                 </Text>
             ) : (
-                <div className={styles.tiles}>
-                    {mood.variants.map((variant, index) => (
-                        <MoodTile
-                            arrival={arrivals[index]}
-                            key={`${mood.id}/${variant.id}`}
-                            mood={mood}
-                            variant={variant}
-                        />
-                    ))}
+                <div>
+                    <div className={styles.tiles}>
+                        {mood.variants.map((variant, index) => (
+                            <MoodTile
+                                arrival={arrivals[index]}
+                                key={`${mood.id}/${variant.id}`}
+                                mood={mood}
+                                onOpen={(tile) =>
+                                    asked === variant.id
+                                        ? pageBoxes.close(boxKey)
+                                        : pageBoxes.open(boxKey, openerOf(tile), variant.id)
+                                }
+                                open={asked === variant.id}
+                                variant={variant}
+                            />
+                        ))}
+                    </div>
+                    <PageBox boxKey={boxKey} stage={shown?.id} title={shown?.title ?? ''}>
+                        {shown && (
+                            <MoodMixPreview
+                                key={shown.id}
+                                mood={mood}
+                                onClose={() => pageBoxes.close(boxKey)}
+                                serverId={serverId}
+                                variant={shown}
+                            />
+                        )}
+                    </PageBox>
                 </div>
             )}
             {saved.length > 0 && (
@@ -87,7 +116,11 @@ export const MoodBody = ({
                     <TextTitle className={styles.savedTitle} order={3}>
                         {t('naviConnect.moods.savedFrom')}
                     </TextTitle>
-                    <SavedQueueCards activeId={activeId} entries={saved} />
+                    <SavedQueueCards
+                        activeId={activeId}
+                        entries={saved}
+                        scope={`mood-${mood.id}`}
+                    />
                 </div>
             )}
         </section>

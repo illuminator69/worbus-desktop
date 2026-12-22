@@ -5,7 +5,13 @@
  * Pure (no imports), so `page-boxes.harness.ts` runs it.
  */
 
-export type PageBoxKind = 'albumMatch' | 'artistMatch' | 'getArtist';
+export type PageBoxKind =
+    | 'albumMatch'
+    | 'artistMatch'
+    | 'getArtist'
+    | 'moodMix'
+    | 'newMix'
+    | 'savedQueue';
 
 export const pageBoxKey = (kind: PageBoxKind, id: string): string => `${kind}:${id}`;
 

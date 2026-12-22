@@ -1,0 +1,11 @@
+.line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.field {
+    flex: 1 1 12rem;
+    max-width: 28rem;
+}

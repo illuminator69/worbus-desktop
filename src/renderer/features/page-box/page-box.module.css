@@ -9,6 +9,11 @@
         0 8px;
 }
 
+.above {
+    min-width: 0;
+    padding-bottom: 14px;
+}
+
 .section:focus {
     outline: none;
 }

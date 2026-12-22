@@ -1,0 +1,22 @@
+.list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    align-items: stretch;
+    min-width: 0;
+}
+
+.more {
+    align-self: flex-start;
+}
+
+/* A new build is on its way: what is shown is on its way out. */
+.list[data-stale='true'] {
+    opacity: 0.45;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .list {
+        transition: opacity 220ms var(--fold-ease);
+    }
+}

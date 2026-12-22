@@ -5,14 +5,11 @@ import { useTranslation } from 'react-i18next';
 import styles from './mood-tile.module.css';
 
 import cardStyles from '/@/renderer/components/item-card/item-card.module.css';
-import { lbModalSettings } from '/@/renderer/features/lbbot/components/lb-modal-layout';
-import { MoodMixPreview } from '/@/renderer/features/moods/components/mood-mix-preview';
 import { MOOD_MIX_SIZE, tileColors, tilePlayResult } from '/@/renderer/features/moods/mood-mix';
 import { drawMoodMix, usePlayDrawn } from '/@/renderer/features/moods/use-mood-mix';
 import { ArrivalProps } from '/@/renderer/features/motion/use-arrival';
 import { useCurrentServerId } from '/@/renderer/store';
 import { Icon } from '/@/shared/components/icon/icon';
-import { openModal } from '/@/shared/components/modal/modal';
 import { toast } from '/@/shared/components/toast/toast';
 import { MoodEntry, MoodVariant } from '/@/shared/types/mood-types';
 
@@ -22,15 +19,20 @@ const hsl = ({ h, l, s }: { h: number; l: number; s: number }, alpha = 1) =>
 /**
  * One of a mood's prompts as a tile: generated art from its two hues (darkened where white text
  * would fall under 4.5:1), the title, "About 50 songs", and a play button. The tile opens the
- * mix's preview; the play button draws one mix and plays it, ignoring taps while it runs.
+ * mix in the box under the tiles; the play button draws one mix and plays it, ignoring taps while it runs.
  */
 export const MoodTile = ({
     arrival,
     mood,
+    onOpen,
+    open,
     variant,
 }: {
     arrival?: ArrivalProps;
     mood: MoodEntry;
+    /** Shows the tile's mix in the box under the tiles, or folds it away again. */
+    onOpen: (tile: HTMLElement) => void;
+    open: boolean;
     variant: MoodVariant;
 }) => {
     const { t } = useTranslation();
@@ -50,15 +52,6 @@ export const MoodTile = ({
         '--tile-stripe': hsl({ h: to.h, l: 70, s: 80 }, 0.14),
         '--tile-to': hsl(to),
     } as CSSProperties;
-
-    const openPreview = () =>
-        openModal(
-            lbModalSettings(
-                variant.title,
-                <MoodMixPreview mood={mood} serverId={serverId} variant={variant} />,
-                'lg',
-            ),
-        );
 
     const play = async () => {
         if (busy || !serverId) return;
@@ -106,7 +99,12 @@ export const MoodTile = ({
                 container and its shade), the text and the play button above the shade as
                 upstream's play controls are above a shaded cover. */}
             <div className={clsx(cardStyles.imageContainer, styles.face)}>
-                <button className={styles.open} onClick={openPreview} type="button">
+                <button
+                    aria-expanded={open}
+                    className={styles.open}
+                    onClick={(event) => onOpen(event.currentTarget)}
+                    type="button"
+                >
                     <span className={styles.title}>{variant.title}</span>
                     <span className={styles.line}>
                         {t('naviConnect.moods.aboutSongs', { count: MOOD_MIX_SIZE })}

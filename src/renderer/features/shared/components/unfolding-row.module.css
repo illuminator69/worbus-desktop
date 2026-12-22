@@ -1,0 +1,83 @@
+/* One row of a list whose contents open in it (saved queues, mixes): the row, and under it, inside
+   the same edge, what the arrow unfolds. */
+.item {
+    border: 1px solid alpha(var(--theme-colors-border), 0.4);
+    border-radius: var(--theme-radius-md);
+}
+
+.row {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    padding: 0.5rem;
+    border-radius: var(--theme-radius-md);
+}
+
+.row:hover {
+    background: alpha(var(--theme-colors-foreground), 0.05);
+}
+
+.main {
+    display: flex;
+    flex: 1 1 auto;
+    gap: 0.75rem;
+    align-items: center;
+    min-width: 0;
+    padding: 0;
+    text-align: left;
+    cursor: pointer;
+    background: transparent;
+    border: none;
+}
+
+/* Its name is being typed: nothing to press here. */
+.main[data-renaming='true'] {
+    cursor: default;
+}
+
+.art {
+    flex: 0 0 auto;
+    width: 56px;
+    height: 56px;
+    overflow: hidden;
+    border-radius: var(--theme-radius-sm);
+}
+
+.meta {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+}
+
+.arrow svg {
+    transform: rotate(0deg);
+}
+
+.arrow[data-open='true'] svg {
+    transform: rotate(180deg);
+}
+
+/* The songs start where the row's words do; on a narrow page they take the whole width. */
+.panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding: 4px 12px 12px;
+
+    @container (width >= 720px) {
+        padding-left: calc(56px + 0.75rem);
+    }
+}
+
+.panel:focus {
+    outline: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .arrow svg {
+        transition: transform var(--fold-ms) var(--fold-ease);
+    }
+}

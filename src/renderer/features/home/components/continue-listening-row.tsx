@@ -1,112 +1,72 @@
-import { closeAllModals, openModal } from '@mantine/modals';
 import clsx from 'clsx';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './continue-listening-row.module.css';
 
-import { api } from '/@/renderer/api';
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
-import { sendHubAct } from '/@/renderer/features/hub/utils/remote-queue';
 import { type ArrivalProps, useArrival } from '/@/renderer/features/motion/use-arrival';
+import { openerOf } from '/@/renderer/features/page-box/page-box';
+import { pageBoxes, pageBoxKey } from '/@/renderer/features/page-box/page-boxes';
 import { useRestoreSavedQueue } from '/@/renderer/features/player/hooks/use-saved-queues';
-import { restartQueueSession } from '/@/renderer/features/player/utils/saved-queue-source';
-import { SaveAsPlaylistForm } from '/@/renderer/features/playlists/components/save-as-playlist-form';
-import { savedQueuePreviewModalProps } from '/@/renderer/features/saved-queues/components/saved-queue-preview-modal';
+import { SavedQueueBox } from '/@/renderer/features/saved-queues/components/saved-queue-box';
+import { type QueueAsk } from '/@/renderer/features/saved-queues/components/saved-queue-view';
+import { queueBoxView } from '/@/renderer/features/saved-queues/utils/queue-box-view';
+import { removeSavedQueues } from '/@/renderer/features/saved-queues/utils/remove-saved-queues';
 import {
     savedQueueTitle as queueTitle,
     savedQueueCoverSongId,
     savedQueueSubtitle,
 } from '/@/renderer/features/saved-queues/utils/saved-queue-format';
+import { type RowMenuItem, RowMenus } from '/@/renderer/features/shared/components/unfolding-row';
 import {
     SavedQueue,
     useContinueListening,
     useCurrentServerId,
     useHubSavedQueueId,
-    useHubStore,
-    useSavedQueuesActions,
 } from '/@/renderer/store';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import chipStyles from '/@/shared/components/chip/chip.module.css';
-import { ContextMenu } from '/@/shared/components/context-menu/context-menu';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { Icon } from '/@/shared/components/icon/icon';
-import { toast } from '/@/shared/components/toast/toast';
 import { LibraryItem } from '/@/shared/types/domain-types';
 
 interface CardProps {
     arrival?: ArrivalProps;
     entry: SavedQueue;
     isActive: boolean;
-    serverId: string;
+    /** Its songs, or a playlist of it: in the box under the cards, which gives focus back to `opener`. */
+    onAsk: (ask: QueueAsk, opener: HTMLElement | null) => void;
 }
 
-const ContinueListeningCard = ({ arrival, entry, isActive, serverId }: CardProps) => {
+const ContinueListeningCard = ({ arrival, entry, isActive, onAsk }: CardProps) => {
     const { t } = useTranslation();
     const { isRestoring, restore } = useRestoreSavedQueue();
-    const { remove } = useSavedQueuesActions();
+    const more = useRef<HTMLButtonElement>(null);
 
-    const openPreview = () => {
-        openModal(savedQueuePreviewModalProps(entry, isRestoring, () => void restore(entry)));
-    };
-
-    // Local first (instant, and covers rows the hub hasn't been told about yet), then
-    // the hub act so the deletion propagates to every client and is tombstoned there.
-    const doRemove = () => {
-        const wasLive = useHubStore.getState().savedQueueId === entry.id;
-        remove(entry.id);
-        sendHubAct('deleteSavedQueue', { id: entry.id });
-        // Deleting the record the live queue publishes into leaves it homeless — start a
-        // new session so it reappears under a fresh card.
-        if (wasLive) restartQueueSession();
-    };
-
-    const saveAsPlaylist = () => {
-        openModal({
-            children: (
-                <SaveAsPlaylistForm
-                    body={{ name: queueTitle(entry) }}
-                    onCancel={closeAllModals}
-                    onSuccess={async (data) => {
-                        try {
-                            await api.controller.addToPlaylist({
-                                apiClientProps: { serverId },
-                                body: { songId: entry.songs.map((song) => song.id) },
-                                query: { id: data?.id || '' },
-                            });
-                            toast.success({
-                                message: t('page.savedQueues.savedTracks', {
-                                    count: entry.songs.length,
-                                }),
-                            });
-                        } catch (err) {
-                            toast.error({
-                                message: (err as Error).message,
-                                title: t('page.savedQueues.couldNotAddTracks'),
-                            });
-                        }
-                    }}
-                    serverId={serverId}
-                />
-            ),
-            title: t('page.savedQueues.saveQueueAsPlaylist'),
-        });
-    };
-
-    // One list for both menus: the "..." on the cover and a right-click, as on the
-    // app's cards.
-    const menu: { label: string; onSelect: () => void }[] = [
+    const menu: RowMenuItem[] = [
         { label: t('page.savedQueues.resume'), onSelect: () => void restore(entry) },
-        { label: t('page.savedQueues.previewQueue'), onSelect: openPreview },
-        { label: t('page.savedQueues.saveAsPlaylist'), onSelect: saveAsPlaylist },
-        { label: t('page.savedQueues.removeFromHistory'), onSelect: doRemove },
+        {
+            label: t('page.savedQueues.previewQueue'),
+            onSelect: () => onAsk({ saving: false, songs: true }, more.current),
+            takesFocus: true,
+        },
+        {
+            label: t('page.savedQueues.saveAsPlaylist'),
+            onSelect: () => onAsk({ saving: true, songs: false }, more.current),
+            takesFocus: true,
+        },
+        {
+            label: t('page.savedQueues.removeFromHistory'),
+            onSelect: () => removeSavedQueues([entry.id]),
+        },
     ];
 
     // The card is the button (a click resumes); the ellipsis beside it opens the menu, and a
     // right-click opens the same menu.
     return (
-        <ContextMenu>
-            <ContextMenu.Target>
+        <RowMenus items={menu}>
+            {(dropdown) => (
                 <div
                     // M1: the card answers the pointer as a surface Button does (lighter 5%).
                     className={clsx(chipStyles.chip, styles.card, arrival?.className)}
@@ -145,44 +105,36 @@ const ContinueListeningCard = ({ arrival, entry, isActive, serverId }: CardProps
                                 aria-label={t('page.savedQueues.queueActions')}
                                 className={styles.more}
                                 icon="ellipsisHorizontal"
+                                ref={more}
                                 size={28}
                                 variant="subtle"
                             />
                         </DropdownMenu.Target>
-                        <DropdownMenu.Dropdown>
-                            {menu.map((item) => (
-                                <DropdownMenu.Item key={item.label} onClick={item.onSelect}>
-                                    {item.label}
-                                </DropdownMenu.Item>
-                            ))}
-                        </DropdownMenu.Dropdown>
+                        {dropdown}
                     </DropdownMenu>
                 </div>
-            </ContextMenu.Target>
-            <ContextMenu.Content>
-                {menu.map((item) => (
-                    <ContextMenu.Item key={item.label} onSelect={item.onSelect}>
-                        {item.label}
-                    </ContextMenu.Item>
-                ))}
-            </ContextMenu.Content>
-        </ContextMenu>
+            )}
+        </RowMenus>
     );
 };
 
 /**
  * Saved queues as a grid of cards: one column, two from a page width of 520 px, three from
  * 960 px (CSS container queries on the page); the cards past the visible count are not shown,
- * so they are not in the tab order either. The first three arrive.
+ * so they are not in the tab order either. The first three arrive. A card is too small to unfold, so
+ * what a queue holds opens in one box under them; `scope` tells this grid's box from another's.
  */
 export const SavedQueueCards = ({
     activeId,
     entries,
+    scope,
 }: {
     activeId?: null | string;
     entries: SavedQueue[];
+    scope: string;
 }) => {
     const serverId = useCurrentServerId();
+    const boxKey = pageBoxKey('savedQueue', scope);
     const { propsFor } = useArrival(entries.length > 0);
     const arrivals = useMemo(
         () => entries.slice(0, 3).map((_, index) => propsFor(index)),
@@ -194,16 +146,21 @@ export const SavedQueueCards = ({
     }
 
     return (
-        <div className={styles.grid}>
-            {entries.map((entry, index) => (
-                <ContinueListeningCard
-                    arrival={arrivals[index]}
-                    entry={entry}
-                    isActive={entry.id === activeId}
-                    key={entry.id}
-                    serverId={serverId}
-                />
-            ))}
+        <div>
+            <div className={styles.grid}>
+                {entries.map((entry, index) => (
+                    <ContinueListeningCard
+                        arrival={arrivals[index]}
+                        entry={entry}
+                        isActive={entry.id === activeId}
+                        key={entry.id}
+                        onAsk={(ask, opener) =>
+                            pageBoxes.open(boxKey, openerOf(opener), queueBoxView(entry.id, ask))
+                        }
+                    />
+                ))}
+            </div>
+            <SavedQueueBox boxKey={boxKey} entries={entries} serverId={serverId} />
         </div>
     );
 };
@@ -224,5 +181,5 @@ export const ContinueListeningRow = () => {
         [activeId, raw],
     );
 
-    return <SavedQueueCards activeId={activeId} entries={entries} />;
+    return <SavedQueueCards activeId={activeId} entries={entries} scope="home" />;
 };

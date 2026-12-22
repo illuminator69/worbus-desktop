@@ -3,14 +3,15 @@ import { useTranslation } from 'react-i18next';
 
 import styles from './mixes-route.module.css';
 
-import i18n from '/@/i18n/i18n';
 import { allows } from '/@/renderer/features/hub/utils/hub-roles';
-import { lbModalSettings } from '/@/renderer/features/lbbot/components/lb-modal-layout';
+import { BuiltSongs } from '/@/renderer/features/mixes/components/built-songs';
 import { GeneratedArtwork, MixArtwork } from '/@/renderer/features/mixes/components/mix-artwork';
-import { MixForm } from '/@/renderer/features/mixes/components/mix-form';
-import { MixPreview } from '/@/renderer/features/mixes/components/mix-preview';
+import { NewMixBox } from '/@/renderer/features/mixes/components/new-mix-box';
+import { useMixSample } from '/@/renderer/features/mixes/hooks/use-mix-sample';
 import { useMixActions, usePlayMix } from '/@/renderer/features/mixes/hooks/use-mixes';
 import { isPrimaryOnlyMix, mixLine, yourMixLine } from '/@/renderer/features/mixes/mix-recipe';
+import { openerOf, useCloseWithPage, usePageBoxOpen } from '/@/renderer/features/page-box/page-box';
+import { pageBoxes, pageBoxKey } from '/@/renderer/features/page-box/page-boxes';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { playYourMix } from '/@/renderer/features/player/station/station-client';
 import { characterLabel } from '/@/renderer/features/player/station/station-logic';
@@ -21,6 +22,10 @@ import {
 import { ForkListPage } from '/@/renderer/features/shared/components/fork-list-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import {
+    type RowMenuItem,
+    UnfoldingRow,
+} from '/@/renderer/features/shared/components/unfolding-row';
+import {
     isKnownMixKind,
     Mix,
     useCurrentServerId,
@@ -29,15 +34,9 @@ import {
 } from '/@/renderer/store';
 import { useHubRoles } from '/@/renderer/store/hub.store';
 import { useStationSettings } from '/@/renderer/store/settings.store';
-import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Button } from '/@/shared/components/button/button';
-import { ContextMenu } from '/@/shared/components/context-menu/context-menu';
-import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
-import { Group } from '/@/shared/components/group/group';
-import { closeAllModals, openModal } from '/@/shared/components/modal/modal';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Stack } from '/@/shared/components/stack/stack';
-import { TextInput } from '/@/shared/components/text-input/text-input';
 import { Text } from '/@/shared/components/text/text';
 import { toast } from '/@/shared/components/toast/toast';
 import { StationCharacterId } from '/@/shared/types/station-types';
@@ -63,145 +62,115 @@ import { StationCharacterId } from '/@/shared/types/station-types';
 const kindLine = (mix: Mix, words: (id: StationCharacterId) => string): string =>
     mixLine(mix, words) ?? `Unknown kind · ${mix.kind}`;
 
-const RenameMixForm = ({ mix, onSubmit }: { mix: Mix; onSubmit: (name: string) => void }) => {
-    const [value, setValue] = useState(mix.name);
-    return (
-        <Stack gap="md">
-            <TextInput
-                autoFocus
-                onChange={(event) => setValue(event.currentTarget.value)}
-                onKeyDown={(event) => {
-                    if (event.key !== 'Enter') return;
-                    onSubmit(value);
-                    closeAllModals();
-                }}
-                value={value}
-            />
-            <Group justify="flex-end">
-                <Button onClick={() => closeAllModals()} variant="subtle">
-                    Cancel
-                </Button>
-                <Button
-                    onClick={() => {
-                        onSubmit(value);
-                        closeAllModals();
-                    }}
-                    variant="filled"
-                >
-                    Save
-                </Button>
-            </Group>
-        </Stack>
-    );
-};
-
 const MixRow = ({ mix }: { mix: Mix }) => {
     const { t } = useTranslation();
     const catalog = useStationCatalog();
     const words = (id: StationCharacterId) => characterLabel(catalog, id);
     const { deleteMix, renameMix } = useMixActions();
     const { play, playingId } = usePlayMix();
-    const busy = playingId === mix.id;
+    const sample = useMixSample(mix);
+    const [open, setOpen] = useState(false);
+    const [renaming, setRenaming] = useState(false);
     const playable = isKnownMixKind(mix.kind);
+    const busy = playingId === mix.id || (open && sample.building);
+    const shown = open && sample.run && sample.run.songs.length > 0 ? sample.run : null;
 
-    // One list for both menus: the "..." button and a right-click, as on the app's cards.
-    const menu: { disabled?: boolean; label: string; onSelect: () => void }[] = [
-        { disabled: !playable, label: 'Play', onSelect: () => void play(mix) },
-        // Run the recipe and show the result without touching playback. Until this
-        // existed the only way to find out what a mix contained was to let it
-        // replace what you were listening to.
-        {
-            disabled: !playable,
-            label: 'Preview',
-            onSelect: () =>
-                openModal(
-                    lbModalSettings(
-                        i18n.t('naviConnect.mixPreview.title', { name: mix.name }),
-                        <MixPreview mix={mix} />,
-                        'lg',
-                    ),
-                ),
-        },
-        {
-            label: 'Rename',
-            onSelect: () =>
-                openModal({
-                    children: (
-                        <RenameMixForm mix={mix} onSubmit={(name) => renameMix(mix.id, name)} />
-                    ),
-                    title: 'Rename mix',
-                }),
-        },
-        { label: 'Delete', onSelect: () => deleteMix(mix.id) },
+    const fold = () => {
+        setOpen(false);
+        // A build still on its way is not waited for. What is there folds with the row.
+        if (sample.building) sample.forget();
+    };
+    const unfold = () => {
+        sample.forget();
+        setOpen(true);
+        void sample.build();
+    };
+    // While its songs are shown the row plays those; otherwise a new set, as always.
+    const press = () => {
+        if (!shown) {
+            void play(mix);
+            return;
+        }
+        fold();
+        sample.playGenerated(mix, shown);
+    };
+
+    const menu: RowMenuItem[] = [
+        { disabled: !playable, label: t('naviConnect.mixes.play'), onSelect: press },
+        { label: t('common.rename'), onSelect: () => setRenaming(true), takesFocus: true },
+        { label: t('naviConnect.mixes.delete'), onSelect: () => deleteMix(mix.id) },
     ];
 
     return (
-        <ContextMenu>
-            <ContextMenu.Target>
-                <div className={styles.row}>
-                    <button
-                        className={styles.rowMain}
-                        disabled={busy || !playable}
-                        onClick={() => void play(mix)}
-                        type="button"
-                    >
-                        {/* The same renderer the Discover tile uses, so the two cannot
-                        come to disagree about what a mix with no cover looks like. */}
-                        <MixArtwork className={styles.art} mix={mix} />
-                        <div className={styles.meta}>
-                            <Text lineClamp={1} size="md" weight={600}>
-                                {mix.name}
-                            </Text>
-                            <Text isMuted lineClamp={1} size="sm">
-                                {kindLine(mix, words)} · {mix.count} tracks
-                            </Text>
-                            {/* Said plainly on every row, because it is the property
-                            that distinguishes this page from Saved Queues and it is
-                            not otherwise visible until the second play. */}
-                            <Text isMuted lineClamp={1} size="xs">
-                                {!playable
-                                    ? 'Made with a newer version of navi-connect - this build cannot build it'
-                                    : busy
-                                      ? 'Building…'
-                                      : 'Rebuilt fresh each time you play it'}
-                            </Text>
-                        </div>
-                    </button>
-                    <DropdownMenu>
-                        <DropdownMenu.Target>
-                            <ActionIcon
-                                aria-label={t('action.moreOptions')}
-                                icon="ellipsisHorizontal"
-                                size="sm"
-                                variant="subtle"
-                            />
-                        </DropdownMenu.Target>
-                        <DropdownMenu.Dropdown>
-                            {menu.map((item) => (
-                                <DropdownMenu.Item
-                                    disabled={item.disabled}
-                                    key={item.label}
-                                    onClick={item.onSelect}
-                                >
-                                    {item.label}
-                                </DropdownMenu.Item>
-                            ))}
-                        </DropdownMenu.Dropdown>
-                    </DropdownMenu>
-                </div>
-            </ContextMenu.Target>
-            <ContextMenu.Content>
-                {menu.map((item) => (
-                    <ContextMenu.Item
-                        disabled={item.disabled}
-                        key={item.label}
-                        onSelect={item.onSelect}
-                    >
-                        {item.label}
-                    </ContextMenu.Item>
-                ))}
-            </ContextMenu.Content>
-        </ContextMenu>
+        <UnfoldingRow
+            // The same renderer the Discover tile uses, so the two cannot come to disagree about
+            // what a mix with no cover looks like.
+            art={(className) => <MixArtwork className={className} mix={mix} />}
+            disabled={busy || !playable}
+            lines={[
+                `${kindLine(mix, words)} · ${mix.count} tracks`,
+                // Said plainly on every row, because it is the property that distinguishes this
+                // page from Saved Queues and it is not otherwise visible until the second play.
+                !playable
+                    ? 'Made with a newer version of navi-connect - this build cannot build it'
+                    : busy
+                      ? 'Building…'
+                      : shown
+                        ? t('naviConnect.mixPreview.playsShown')
+                        : t('naviConnect.mixPreview.rebuiltEachTime'),
+            ]}
+            menu={menu}
+            onFold={fold}
+            onPress={press}
+            onUnfold={unfold}
+            open={open}
+            rename={
+                renaming
+                    ? {
+                          initial: mix.name,
+                          label: t('naviConnect.mixes.renameMix'),
+                          onCancel: () => setRenaming(false),
+                          onSubmit: (name) => {
+                              // Not connected: said in a toast, and the typed name stays.
+                              if (name === mix.name || renameMix(mix.id, name)) setRenaming(false);
+                          },
+                      }
+                    : null
+            }
+            songs={{
+                canOpen: playable,
+                label: t('page.savedQueues.showSongs', { name: mix.name }),
+                open,
+            }}
+            title={mix.name}
+        >
+            <BuiltSongs
+                building={sample.building}
+                note={t(
+                    sample.building
+                        ? 'naviConnect.mixPreview.building'
+                        : 'naviConnect.mixPreview.sampleNote',
+                    { name: mix.name },
+                )}
+                onAgain={() => void sample.build()}
+                onPlay={press}
+                problem={
+                    !sample.building &&
+                    (sample.failed || sample.run?.songs.length === 0) && (
+                        <Text isMuted role="alert" size="sm">
+                            {t(
+                                sample.failed
+                                    ? 'naviConnect.mixPreview.failed'
+                                    : 'naviConnect.mixPreview.empty',
+                                { name: mix.name },
+                            )}
+                        </Text>
+                    )
+                }
+                round={sample.round}
+                songs={sample.run?.songs ?? null}
+            />
+        </UnfoldingRow>
     );
 };
 
@@ -259,6 +228,8 @@ const YourMixRow = () => {
     );
 };
 
+const NEW_MIX = pageBoxKey('newMix', 'page');
+
 const MixesRoute = () => {
     // Worbus P2: Your mix and the fingerprint read the primary user's listening, so for anyone
     // else they are neither offered nor listed.
@@ -269,35 +240,52 @@ const MixesRoute = () => {
     const { saveMix } = useMixActions();
     const { t } = useTranslation();
 
-    const openCreate = () =>
-        openModal({
-            children: <MixForm onSubmit={saveMix} />,
-            title: i18n.t('naviConnect.mixes.new'),
-        });
+    const creating = usePageBoxOpen(NEW_MIX);
+    useCloseWithPage(NEW_MIX);
 
     return (
         <ForkListPage
             actions={
-                <Button disabled={!connected} onClick={openCreate} variant="filled">
+                <Button
+                    aria-expanded={creating}
+                    data-new-mix=""
+                    disabled={!connected && !creating}
+                    onClick={(event) =>
+                        creating
+                            ? pageBoxes.close(NEW_MIX)
+                            : pageBoxes.open(NEW_MIX, openerOf(event.currentTarget))
+                    }
+                    variant="filled"
+                >
                     {t('naviConnect.mixes.new')}
                 </Button>
             }
             count={connected ? mixes.length : undefined}
             title={t('naviConnect.mixes.title')}
         >
-            <Stack gap="sm">
-                {stations && yourMixAllowed && <YourMixRow />}
-                {/* Not an error, and not a retry: the recipes live on the
-                    hub, so with no hub there is nothing to show and
-                    nothing this page could do about it. */}
-                {!connected ? (
-                    <Text isMuted>{t('naviConnect.mixes.noHub')}</Text>
-                ) : mixes.length === 0 ? (
-                    <Text isMuted>{t('naviConnect.mixes.empty')}</Text>
-                ) : (
-                    mixes.map((mix) => <MixRow key={mix.id} mix={mix} />)
-                )}
-            </Stack>
+            <div>
+                <NewMixBox
+                    boxKey={NEW_MIX}
+                    connected={connected}
+                    onSave={(mix) => {
+                        // Not saved: said in a toast, and what was chosen stays.
+                        if (saveMix(mix)) pageBoxes.close(NEW_MIX);
+                    }}
+                />
+                <Stack gap="sm">
+                    {stations && yourMixAllowed && <YourMixRow />}
+                    {/* Not an error, and not a retry: the recipes live on the
+                        hub, so with no hub there is nothing to show and
+                        nothing this page could do about it. */}
+                    {!connected ? (
+                        <Text isMuted>{t('naviConnect.mixes.noHub')}</Text>
+                    ) : mixes.length === 0 ? (
+                        <Text isMuted>{t('naviConnect.mixes.empty')}</Text>
+                    ) : (
+                        mixes.map((mix) => <MixRow key={mix.id} mix={mix} />)
+                    )}
+                </Stack>
+            </div>
         </ForkListPage>
     );
 };

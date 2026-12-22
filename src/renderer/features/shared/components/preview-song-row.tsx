@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import styles from './preview-song-row.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
+import { Skeleton } from '/@/shared/components/skeleton/skeleton';
 import { Stack } from '/@/shared/components/stack/stack';
 import { Text } from '/@/shared/components/text/text';
 import { LibraryItem } from '/@/shared/types/domain-types';
@@ -68,5 +69,17 @@ export const PreviewSongRow = ({
         ) : (
             <span />
         )}
+    </div>
+);
+
+/** A row whose song is not known yet, in the row's own height. */
+export const PreviewSongRowSkeleton = () => (
+    <div className={styles.row}>
+        <Skeleton className={styles.thumb} height={40} />
+        <Stack className={styles.text} gap={6}>
+            <Skeleton height={12} width="38%" />
+            <Skeleton height={10} width="56%" />
+        </Stack>
+        <span />
     </div>
 );

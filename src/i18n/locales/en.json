@@ -510,16 +510,18 @@
     },
     "page": {
         "savedQueues": {
-            "couldNotAddTracks": "Could not add tracks to the playlist",
+            "couldNotMake": "The playlist could not be made: {{message}}",
+            "madeWithoutTracks": "The playlist was made, but its songs could not be added: {{message}}. Save adds them again.",
+            "playlistName": "Playlist name",
             "previewQueue": "Preview queue",
             "queueActions": "Queue actions",
             "removeFromHistory": "Remove from history",
             "renameQueue": "Rename queue",
             "resume": "Resume",
             "saveAsPlaylist": "Save as playlist",
-            "saveQueueAsPlaylist": "Save queue as playlist",
-            "savedTracks_one": "Saved {{count}} track",
-            "savedTracks_other": "Saved {{count}} tracks"
+            "savedTracks_one": "Saved {{count}} track to \"{{name}}\"",
+            "savedTracks_other": "Saved {{count}} tracks to \"{{name}}\"",
+            "showSongs": "Songs of {{name}}"
         },
         "albumArtistDetail": {
             "appearsOn": "Appears on",
@@ -2188,12 +2190,14 @@
             "edition": "Edition"
         },
         "mixPreview": {
-            "building": "Building a sample of \"{{name}}\"...",
+            "building": "Building \"{{name}}\"...",
             "empty": "\"{{name}}\" produced nothing this time - its source may be empty or still indexing.",
             "failed": "\"{{name}}\" could not be built just now.",
             "playThese": "Play these",
-            "sampleNote": "One run of this recipe - a sample of what it builds, not its tracklist. Playing it again gives a different set.",
-            "title": "Preview \"{{name}}\""
+            "sampleNote": "One build of this mix. Build again gives a different set.",
+            "again": "Build again",
+            "playsShown": "Plays the songs below",
+            "rebuiltEachTime": "Rebuilt fresh each time you play it"
         },
         "mixes": {
             "audioMuseTooOld": "This server's AudioMuse is too old for your listening mix - it needs {{need}} or later.",
@@ -2203,7 +2207,10 @@
             "noHub": "Mixes are stored on your navi-connect hub, so they are unavailable while this device is not connected to it.",
             "title": "Mixed for You",
             "yourMix": "Your mix",
-            "yourMix_failed": "Your mix could not be started just now."
+            "yourMix_failed": "Your mix could not be started just now.",
+            "delete": "Delete",
+            "play": "Play",
+            "renameMix": "Rename mix"
         },
         "moods": {
             "aboutSongs": "About {{count}} songs",
@@ -2273,14 +2280,12 @@
             "stepPlacing": "Placing in your library",
             "stepQueued": "Queued"
         },
-        "savedQueuePreview": {
-            "resume": "Resume",
-            "resumesHere": "{{name}} (resumes here)"
-        },
         "savedQueues": {
             "clearAll": "Clear all",
             "empty": "No saved queues yet. Queues you play are captured here automatically.",
-            "title": "Saved Queues"
+            "title": "Saved Queues",
+            "clearAllAsk_one": "Clear {{count}} saved queue?",
+            "clearAllAsk_other": "Clear all {{count}}?"
         },
         "sourceCard": {
             "coverageAll": "All {{total}} tracks",
@@ -2452,6 +2457,12 @@
             "sourceLabel": "Chart source",
             "discoverEmpty": "Nothing to suggest yet.",
             "discoverPreviewLine": "Music you don’t have yet"
+        },
+        "songPeek": {
+            "earlier_one": "Show {{count}} earlier song",
+            "earlier_other": "Show {{count}} earlier songs",
+            "more": "Show {{count}} more",
+            "resumesHere": "{{name}} (resumes here)"
         }
     }
 }
