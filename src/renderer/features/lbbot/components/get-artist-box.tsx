@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './get-artist-box.module.css';
@@ -27,7 +27,7 @@ import {
     openerOf,
     PageBox,
     TuckedFold,
-    useFocusStaysInBox,
+    useDrawnWhileFolding,
     usePageBoxOpen,
 } from '/@/renderer/features/page-box/page-box';
 import { pageBoxes, pageBoxKey } from '/@/renderer/features/page-box/page-boxes';
@@ -133,9 +133,9 @@ const GetArtistBody = ({
         run === null ? getArtistRuns.busyLabel() : null,
     );
     const running = run !== null && run.result === null;
-
-    const root = useRef<HTMLDivElement>(null);
-    useFocusStaysInBox(root, run === null ? 'offer' : running ? 'running' : 'ended');
+    const listOpen = choosing && run === null;
+    // Drawn when asked for: hundreds of boxes behind a closed fold made the box slow to open.
+    const listDrawn = useDrawnWhileFolding(listOpen);
 
     const add = async () => {
         const chosen = items.filter((item) => checked.has(item.key));
@@ -173,7 +173,7 @@ const GetArtistBody = ({
         : (run?.result ?? offerLine());
 
     return (
-        <Stack gap="sm" ref={root}>
+        <Stack gap="sm">
             <p className={styles.line}>
                 {/* One line for the offer, the progress and the result, so a screen reader hears
                     each as it is written. */}
@@ -216,45 +216,47 @@ const GetArtistBody = ({
                     </Button>
                 </Group>
             )}
-            <TuckedFold
-                gap="var(--theme-spacing-sm)"
-                name="get-artist-list"
-                open={choosing && run === null}
-            >
-                <Text isMuted size="sm">
-                    {t('naviConnect.getArtist.chosen', {
-                        count: checked.size,
-                        max: GET_ARTIST_MAX,
-                    })}
-                </Text>
-                <div className={styles.list}>
-                    {items.map((item, index) => {
-                        const on = checked.has(item.key);
-                        const heading =
-                            index === firstOther
-                                ? t('naviConnect.getArtist.other')
-                                : index === 0
-                                  ? t('naviConnect.discography.kind.album')
-                                  : '';
-                        return [
-                            heading && (
-                                <p className={styles.label} key={`${item.key}-heading`}>
-                                    {heading}
-                                </p>
-                            ),
-                            <Checkbox
-                                checked={on}
-                                data-get-artist-item={item.rgid}
-                                description={item.year ? String(item.year) : undefined}
-                                // At most twenty: a box left unchecked waits for a place.
-                                disabled={!on && checked.size >= GET_ARTIST_MAX}
-                                key={item.key}
-                                label={item.title}
-                                onChange={() => setChecked((prev) => toggleChoice(prev, item.key))}
-                            />,
-                        ];
-                    })}
-                </div>
+            <TuckedFold gap="var(--theme-spacing-sm)" name="get-artist-list" open={listOpen}>
+                {listDrawn && (
+                    <>
+                        <Text isMuted size="sm">
+                            {t('naviConnect.getArtist.chosen', {
+                                count: checked.size,
+                                max: GET_ARTIST_MAX,
+                            })}
+                        </Text>
+                        <div className={styles.list}>
+                            {items.map((item, index) => {
+                                const on = checked.has(item.key);
+                                const heading =
+                                    index === firstOther
+                                        ? t('naviConnect.getArtist.other')
+                                        : index === 0
+                                          ? t('naviConnect.discography.kind.album')
+                                          : '';
+                                return [
+                                    heading && (
+                                        <p className={styles.label} key={`${item.key}-heading`}>
+                                            {heading}
+                                        </p>
+                                    ),
+                                    <Checkbox
+                                        checked={on}
+                                        data-get-artist-item={item.rgid}
+                                        description={item.year ? String(item.year) : undefined}
+                                        // At most twenty: a box left unchecked waits for a place.
+                                        disabled={!on && checked.size >= GET_ARTIST_MAX}
+                                        key={item.key}
+                                        label={item.title}
+                                        onChange={() =>
+                                            setChecked((prev) => toggleChoice(prev, item.key))
+                                        }
+                                    />,
+                                ];
+                            })}
+                        </div>
+                    </>
+                )}
             </TuckedFold>
         </Stack>
     );
