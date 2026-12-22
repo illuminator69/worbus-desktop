@@ -1,7 +1,7 @@
 import type { BrowserWindow } from 'electron';
 
 import { app, ipcMain, net } from 'electron';
-import { autoUpdater } from 'electron-updater';
+import { autoUpdater, CancellationToken } from 'electron-updater';
 import { existsSync, promises as fsp } from 'fs';
 import { homedir } from 'os';
 import { dirname, join } from 'path';
@@ -19,12 +19,14 @@ import {
 import {
     cachedUpdateMatches,
     checkAnswerOf,
+    DOWNLOAD_STALL_MS,
     dueForCheck,
     expectedSha512Of,
     FORK_OWNER,
     FORK_REPO,
     installKindOf,
     LATEST_URL,
+    stallWatch,
     updaterPendingDirOf,
 } from '/@/shared/utils/update-rules';
 
@@ -52,6 +54,7 @@ let lastOffer: null | UpdateOffer = null;
 let laterVersion: null | string = null;
 let progress: UpdateProgress = { kind: 'idle' };
 let updaterReady = false;
+let watch: null | ReturnType<typeof stallWatch> = null;
 
 // The offer a new page should pop up: not one the user put off with Later, unless its download is
 // under way or ready (then the page should say so).
@@ -97,6 +100,16 @@ export async function downloadUpdate(): Promise<void> {
     if (progress.kind === 'downloading' || progress.kind === 'ready') return;
     prepareUpdater();
     setProgress({ kind: 'downloading', percent: 0, version: offer.version });
+    const token = new CancellationToken();
+    watch?.stop();
+    watch = stallWatch(DOWNLOAD_STALL_MS, () => {
+        log.warn('Update download stalled', {
+            seconds: DOWNLOAD_STALL_MS / 1000,
+            version: offer.version,
+        });
+        token.cancel();
+        setProgress({ kind: 'failed', reason: DOWNLOAD_FAILED, version: offer.version });
+    });
     try {
         const result = await autoUpdater.checkForUpdates();
         if (!result || result.updateInfo.version !== offer.version) {
@@ -107,10 +120,13 @@ export async function downloadUpdate(): Promise<void> {
             setProgress({ kind: 'failed', reason: DOWNLOAD_FAILED, version: offer.version });
             return;
         }
-        await autoUpdater.downloadUpdate();
+        if (token.cancelled) return;
+        await autoUpdater.downloadUpdate(token);
     } catch (error) {
         log.error('Update download failed', { message: (error as Error)?.message });
         setProgress({ kind: 'failed', reason: DOWNLOAD_FAILED, version: offer.version });
+    } finally {
+        watch?.stop();
     }
 }
 
@@ -196,6 +212,7 @@ function prepareUpdater(): void {
     );
     autoUpdater.on('download-progress', (info) => {
         if (progress.kind !== 'downloading') return;
+        watch?.poke();
         const percent = Math.floor(info.percent);
         if (percent !== progress.percent) {
             setProgress({ kind: 'downloading', percent, version: progress.version });

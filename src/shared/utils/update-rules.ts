@@ -170,3 +170,35 @@ export function updaterPendingDirOf(
               : env.XDG_CACHE_HOME || `${homedir}/.cache`;
     return `${base}/${name}/pending`;
 }
+
+/** How long a download may go without progress before it counts as stalled and is cancelled. */
+export const DOWNLOAD_STALL_MS = 60_000;
+
+/**
+ * Calls onStall once when poke() has not been called for `ms`. stop() ends the watch for good.
+ * electron-updater's own stall timer never starts under Electron's net.request (D5 walk).
+ */
+export function stallWatch(
+    ms: number,
+    onStall: () => void,
+): { poke: () => void; stop: () => void } {
+    let stopped = false;
+    let timer: null | ReturnType<typeof setTimeout> = null;
+    const arm = () => {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => {
+            stopped = true;
+            onStall();
+        }, ms);
+    };
+    arm();
+    return {
+        poke: () => {
+            if (!stopped) arm();
+        },
+        stop: () => {
+            stopped = true;
+            if (timer) clearTimeout(timer);
+        },
+    };
+}

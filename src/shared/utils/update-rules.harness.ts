@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { mock } from 'node:test';
 
 import type { UpdateCheckAnswer, UpdateProgress } from '../types/updates.ts';
 
@@ -13,6 +13,7 @@ import {
     isNewer,
     parseVersion,
     settingsStatusLine,
+    stallWatch,
     updaterPendingDirOf,
 } from './update-rules.ts';
 
@@ -238,4 +239,43 @@ test('expected_sha512_is_this_copys_file', () => {
     assert.equal(expectedSha512Of(files, 'linux', 'x64'), 'APP');
     assert.equal(expectedSha512Of([], 'linux', 'x64'), null);
     assert.equal(expectedSha512Of(files, 'darwin', 'arm64'), null);
+});
+
+// D5 walk: a body that stops arriving left the popup on "Downloading..." for good (5 minutes seen),
+// because electron-updater's own 60 s timer hangs on a `socket` event Electron's net.request never
+// emits. The main process cancels a download that has made no progress for this long.
+test('stall_watch_fires_once_after_silence_and_is_reset_by_progress', () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+        let stalls = 0;
+        const watch = stallWatch(60_000, () => stalls++);
+        mock.timers.tick(59_000);
+        watch.poke();
+        mock.timers.tick(59_000);
+        assert.equal(stalls, 0, 'progress inside the window keeps the download alive');
+        mock.timers.tick(1_000);
+        assert.equal(stalls, 1, '60 s with no progress is a stall');
+        mock.timers.tick(120_000);
+        assert.equal(stalls, 1, 'a stall is reported once');
+    } finally {
+        mock.timers.reset();
+    }
+});
+
+test('stall_watch_stopped_never_fires', () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+        let stalls = 0;
+        const watch = stallWatch(60_000, () => stalls++);
+        watch.stop();
+        watch.poke();
+        mock.timers.tick(600_000);
+        assert.equal(
+            stalls,
+            0,
+            'a finished or failed download is not watched, and poke does not restart it',
+        );
+    } finally {
+        mock.timers.reset();
+    }
 });
