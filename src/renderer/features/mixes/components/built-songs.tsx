@@ -53,9 +53,11 @@ export const BuiltSongs = ({
                     </Button>
                 )}
                 <Button
+                    // Not `disabled`: a press on it keeps focus here for the next one.
+                    aria-disabled={building}
                     data-built-again=""
-                    disabled={building}
-                    onClick={onAgain}
+                    data-disabled={building || undefined}
+                    onClick={building ? undefined : onAgain}
                     size="compact-sm"
                     variant="default"
                 >

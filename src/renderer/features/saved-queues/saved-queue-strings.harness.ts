@@ -37,6 +37,7 @@ test('the_strings_exist_in_english', () => {
     for (const key of [
         'couldNotMake',
         'madeWithoutTracks',
+        'madeWithoutTracksLater',
         'playlistName',
         'previewQueue',
         'queueActions',

@@ -10,10 +10,7 @@ import { useHubStore, useSavedQueuesStore } from '/@/renderer/store';
  */
 export const removeSavedQueues = (ids: readonly string[]) => {
     const live = useHubStore.getState().savedQueueId;
-    const { remove } = useSavedQueuesStore.getState().actions;
-    for (const id of ids) {
-        remove(id);
-        sendHubAct('deleteSavedQueue', { id });
-    }
+    useSavedQueuesStore.getState().actions.remove(ids);
+    for (const id of ids) sendHubAct('deleteSavedQueue', { id });
     if (live && ids.includes(live)) restartQueueSession();
 };

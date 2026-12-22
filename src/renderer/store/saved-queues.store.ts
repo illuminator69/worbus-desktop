@@ -63,7 +63,8 @@ interface SavedQueuesSlice extends SavedQueuesState {
         clearAll: () => void;
         followCursor: (id: string, cursor: Omit<SavedQueueProgress, 'positionSeconds'>) => void;
         mergeFromHub: (incoming: SavedQueue[]) => void;
-        remove: (id: string) => void;
+        /** All in one write: each stores the whole history again. */
+        remove: (ids: readonly string[]) => void;
         rename: (id: string, name: string) => void;
         /** B-329: the account this cache is filled under (at each welcome naming a user). */
         setOwner: (owner: null | string) => void;
@@ -148,9 +149,9 @@ export const useSavedQueuesStore = createWithEqualityFn<SavedQueuesSlice>()(
                             state.queues = next;
                         });
                     },
-                    remove: (id) => {
+                    remove: (ids) => {
                         set((state) => {
-                            state.queues = state.queues.filter((q) => q.id !== id);
+                            state.queues = state.queues.filter((q) => !ids.includes(q.id));
                         });
                     },
                     rename: (id, name) => {

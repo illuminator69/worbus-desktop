@@ -6,13 +6,13 @@ import { Mix } from '/@/renderer/store';
 
 interface Sample {
     building: boolean;
-    /** The last build was refused or failed (already said in a toast). */
-    failed: boolean;
+    /** Why the last build failed. */
+    failed: null | string;
     round: number;
     run: MixRun | null;
 }
 
-const EMPTY: Sample = { building: false, failed: false, round: 0, run: null };
+const EMPTY: Sample = { building: false, failed: null, round: 0, run: null };
 
 /**
  * One build of a mix to look at, while its row is unfolded. A mix has no fixed contents, so "what is
@@ -30,14 +30,15 @@ export const useMixSample = (mix: Mix) => {
 
     const build = useCallback(async () => {
         const mine = ++asked.current;
-        setSample((now) => ({ ...now, building: true, failed: false }));
-        const run = await generate(mix);
+        setSample((now) => ({ ...now, building: true, failed: null }));
+        let failed = '';
+        const run = await generate(mix, (message) => (failed = message));
         if (mine !== asked.current) return;
         setSample((now) => ({
             building: false,
-            failed: run === null,
-            round: now.round + 1,
+            failed: run === null ? failed : null,
             // Refused the second time: the set that is there stays, and can still be played.
+            round: run ? now.round + 1 : now.round,
             run: run ?? now.run,
         }));
     }, [generate, mix]);

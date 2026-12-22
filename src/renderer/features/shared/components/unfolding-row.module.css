@@ -65,7 +65,7 @@
     flex-direction: column;
     gap: 10px;
     min-width: 0;
-    padding: 4px 12px 12px;
+    padding: 8px 12px 12px;
 
     @container (width >= 720px) {
         padding-left: calc(56px + 0.75rem);

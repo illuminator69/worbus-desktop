@@ -156,13 +156,13 @@ const MixRow = ({ mix }: { mix: Mix }) => {
                 onPlay={press}
                 problem={
                     !sample.building &&
-                    (sample.failed || sample.run?.songs.length === 0) && (
+                    (sample.failed !== null || sample.run?.songs.length === 0) && (
                         <Text isMuted role="alert" size="sm">
                             {t(
-                                sample.failed
+                                sample.failed !== null
                                     ? 'naviConnect.mixPreview.failed'
                                     : 'naviConnect.mixPreview.empty',
-                                { name: mix.name },
+                                { message: sample.failed, name: mix.name },
                             )}
                         </Text>
                     )
@@ -277,13 +277,16 @@ const MixesRoute = () => {
                     {/* Not an error, and not a retry: the recipes live on the
                         hub, so with no hub there is nothing to show and
                         nothing this page could do about it. */}
-                    {!connected ? (
+                    {!connected && mixes.length === 0 && (
                         <Text isMuted>{t('naviConnect.mixes.noHub')}</Text>
-                    ) : mixes.length === 0 ? (
-                        <Text isMuted>{t('naviConnect.mixes.empty')}</Text>
-                    ) : (
-                        mixes.map((mix) => <MixRow key={mix.id} mix={mix} />)
                     )}
+                    {connected && mixes.length === 0 && (
+                        <Text isMuted>{t('naviConnect.mixes.empty')}</Text>
+                    )}
+                    {/* Kept through a dropped connection: what is unfolded or half typed stays. */}
+                    {mixes.map((mix) => (
+                        <MixRow key={mix.id} mix={mix} />
+                    ))}
                 </Stack>
             </div>
         </ForkListPage>

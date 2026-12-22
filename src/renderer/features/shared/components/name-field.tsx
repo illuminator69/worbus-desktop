@@ -52,6 +52,8 @@ export const NameField = ({
             onCancel();
         } else if (event.key === 'Enter' && event.target === input.current) {
             event.stopPropagation();
+            // Focus may move to the row's button at once, and the same key press would press it too.
+            event.preventDefault();
             if (!event.nativeEvent.isComposing) submit();
         }
     };

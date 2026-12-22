@@ -33,7 +33,10 @@ export const SavedQueueBox = ({
     if (live && (kept?.entry !== live || kept.view !== view)) setKept({ entry: live, view });
     const gone = view !== '' && !live;
     useEffect(() => {
-        if (gone) pageBoxes.close(boxKey, false);
+        if (!gone) return;
+        // Focus that was in the box goes back to the card; anywhere else it stays.
+        const inside = document.activeElement?.closest<HTMLElement>('[data-page-box]');
+        pageBoxes.close(boxKey, inside?.dataset.pageBox === boxKey);
     }, [boxKey, gone]);
 
     return (

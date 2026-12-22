@@ -77,11 +77,11 @@ const RowContextItems = ({ items }: { items: readonly RowMenuItem[] }) => {
     );
 };
 
-const RowPanel = ({ children }: { children: ReactNode }) => {
+const RowPanel = ({ children, label }: { children: ReactNode; label: string }) => {
     const ref = useRef<HTMLDivElement>(null);
     useFocusStaysInside(ref);
     return (
-        <div className={styles.panel} ref={ref} tabIndex={-1}>
+        <div aria-label={label} className={styles.panel} ref={ref} role="group" tabIndex={-1}>
             {children}
         </div>
     );
@@ -138,6 +138,7 @@ export const UnfoldingRow = ({
     const panel = useRef<HTMLDivElement>(null);
     const main = useRef<HTMLButtonElement>(null);
     const arrow = useRef<HTMLButtonElement>(null);
+    const more = useRef<HTMLButtonElement>(null);
     const drawn = useDrawnWhileFolding(open);
     useReveal(item, open ? 'open' : '');
 
@@ -152,7 +153,8 @@ export const UnfoldingRow = ({
             (arrow.current ?? main.current)?.focus({ preventScroll: true });
         }
         if (before.renaming && !renaming && document.activeElement === document.body) {
-            main.current?.focus({ preventScroll: true });
+            const back = [main, arrow, more].find((ref) => ref.current && !ref.current.disabled);
+            back?.current?.focus({ preventScroll: true });
         }
     }, [open, renaming]);
 
@@ -227,6 +229,7 @@ export const UnfoldingRow = ({
                                 <ActionIcon
                                     aria-label={t('action.moreOptions')}
                                     icon="ellipsisHorizontal"
+                                    ref={more}
                                     size="sm"
                                     variant="subtle"
                                 />
@@ -240,7 +243,7 @@ export const UnfoldingRow = ({
                 <Fold name="row-songs" open={open}>
                     {drawn && (
                         <GrowBox name="row-songs">
-                            <RowPanel>{children}</RowPanel>
+                            <RowPanel label={title}>{children}</RowPanel>
                         </GrowBox>
                     )}
                 </Fold>

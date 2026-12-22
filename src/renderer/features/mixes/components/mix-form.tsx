@@ -97,7 +97,9 @@ const TypeToPick = ({
     typed: string;
     value: null | string;
 }) => {
-    const [listOpen, setListOpen] = useState(false);
+    // Mantine calls the list open on focus alone, while there is nothing in it to show.
+    const [opened, setOpened] = useState(false);
+    const listOpen = opened && (options.length > 0 || !!nothingFound);
     return (
         <div
             onKeyDown={(event: KeyboardEvent) => {
@@ -112,8 +114,8 @@ const TypeToPick = ({
                 label={label}
                 nothingFoundMessage={nothingFound}
                 onChange={(next, option) => onPick(next, option?.label ?? '')}
-                onDropdownClose={() => setListOpen(false)}
-                onDropdownOpen={() => setListOpen(true)}
+                onDropdownClose={() => setOpened(false)}
+                onDropdownOpen={() => setOpened(true)}
                 onSearchChange={onTyped}
                 placeholder={placeholder}
                 searchable
@@ -482,7 +484,10 @@ export const MixForm = ({ connected, onCancel, onSubmit, searchRef }: MixFormPro
                     label="Name"
                     onChange={(event) => setName(event.currentTarget.value)}
                     onKeyDown={(event) => {
-                        if (event.key === 'Enter' && !event.nativeEvent.isComposing) save();
+                        if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+                        // Saving gives focus to New mix; the same key press would press it.
+                        event.preventDefault();
+                        save();
                     }}
                     style={{ flex: '1 1 12rem' }}
                     value={name}

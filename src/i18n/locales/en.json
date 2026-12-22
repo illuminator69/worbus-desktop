@@ -512,6 +512,7 @@
         "savedQueues": {
             "couldNotMake": "The playlist could not be made: {{message}}",
             "madeWithoutTracks": "The playlist was made, but its songs could not be added: {{message}}. Save adds them again.",
+            "madeWithoutTracksLater": "The playlist was made, but its songs could not be added: {{message}}. Save as playlist on the same queue adds them.",
             "playlistName": "Playlist name",
             "previewQueue": "Preview queue",
             "queueActions": "Queue actions",
@@ -2192,7 +2193,7 @@
         "mixPreview": {
             "building": "Building \"{{name}}\"...",
             "empty": "\"{{name}}\" produced nothing this time - its source may be empty or still indexing.",
-            "failed": "\"{{name}}\" could not be built just now.",
+            "failed": "\"{{name}}\" could not be built just now: {{message}}",
             "playThese": "Play these",
             "sampleNote": "One build of this mix. Build again gives a different set.",
             "again": "Build again",
@@ -2221,7 +2222,6 @@
             "ownedOnly": "Owned music only. Songs are chosen when a mix opens.",
             "play": "Play {{title}}",
             "playFailed": "Could not play {{title}}",
-            "playThese": "Play these",
             "previewHeader": "{{mood}} mix, {{count}} songs, {{length}}, from your library",
             "retry": "Retry",
             "savedFrom": "Saved from these mixes",

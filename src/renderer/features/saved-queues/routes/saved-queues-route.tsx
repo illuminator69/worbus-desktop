@@ -52,7 +52,8 @@ const SavedQueueRow = ({ entry, isActive, serverId }: RowProps) => {
     const { t } = useTranslation();
     const { isRestoring, restore } = useRestoreSavedQueue();
     const { rename } = useSavedQueuesActions();
-    const [renaming, setRenaming] = useState(false);
+    // The title the field was opened with: the song it resumes on can change meanwhile.
+    const [renaming, setRenaming] = useState<null | string>(null);
     // `ask` stays while the row folds away, so it folds with what it had in it.
     const [open, setOpen] = useState(false);
     const [ask, setAsk] = useState(NOTHING);
@@ -69,16 +70,20 @@ const SavedQueueRow = ({ entry, isActive, serverId }: RowProps) => {
     // a record it doesn't have yet — an offline-captured row it hasn't been sent — so
     // hub-only would drop the edit. The local write is also what makes the UI instant.
     const doRename = (name: string) => {
-        setRenaming(false);
+        setRenaming(null);
         // Saved as it was offered: the title goes on following the song it resumes on.
-        if (!entry.name && name === savedQueueTitle(entry)) return;
+        if (!entry.name && name === renaming) return;
         rename(entry.id, name);
         sendHubAct('renameSavedQueue', { id: entry.id, name });
     };
 
     const menu: RowMenuItem[] = [
         { label: t('page.savedQueues.resume'), onSelect: () => void restore(entry) },
-        { label: t('common.rename'), onSelect: () => setRenaming(true), takesFocus: true },
+        {
+            label: t('common.rename'),
+            onSelect: () => setRenaming(savedQueueTitle(entry)),
+            takesFocus: true,
+        },
         {
             label: t('page.savedQueues.saveAsPlaylist'),
             onSelect: () => unfold({ saving: true }),
@@ -114,12 +119,12 @@ const SavedQueueRow = ({ entry, isActive, serverId }: RowProps) => {
             onUnfold={() => unfold({ songs: true })}
             open={open}
             rename={
-                renaming
+                renaming !== null
                     ? {
                           allowEmpty: true,
-                          initial: savedQueueTitle(entry),
+                          initial: renaming,
                           label: t('page.savedQueues.renameQueue'),
-                          onCancel: () => setRenaming(false),
+                          onCancel: () => setRenaming(null),
                           onSubmit: doRename,
                       }
                     : null
@@ -174,9 +179,10 @@ const ClearAll = ({ count, onClear }: { count: number; onClear: () => void }) =>
                 event.stopPropagation();
                 setAsking(false);
             }}
+            style={{ flexShrink: 0 }}
             wrap="nowrap"
         >
-            <Text role="status" size="sm">
+            <Text role="status" size="sm" style={{ whiteSpace: 'nowrap' }}>
                 {t('naviConnect.savedQueues.clearAllAsk', { count })}
             </Text>
             <Button
@@ -184,11 +190,17 @@ const ClearAll = ({ count, onClear }: { count: number; onClear: () => void }) =>
                     setAsking(false);
                     onClear();
                 }}
+                style={{ flexShrink: 0 }}
                 variant="state-error"
             >
                 {t('common.clear')}
             </Button>
-            <Button onClick={() => setAsking(false)} ref={cancel} variant="subtle">
+            <Button
+                onClick={() => setAsking(false)}
+                ref={cancel}
+                style={{ flexShrink: 0 }}
+                variant="subtle"
+            >
                 {t('common.cancel')}
             </Button>
         </Group>

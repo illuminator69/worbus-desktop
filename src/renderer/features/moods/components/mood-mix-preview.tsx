@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 
 import { BuiltSongs } from '/@/renderer/features/mixes/components/built-songs';
 import { drawMoodMix, usePlayDrawn } from '/@/renderer/features/moods/use-mood-mix';
-import { Button } from '/@/shared/components/button/button';
 import { Stack } from '/@/shared/components/stack/stack';
 import { Text } from '/@/shared/components/text/text';
 import { Song } from '/@/shared/types/domain-types';
@@ -36,6 +35,7 @@ export const MoodMixPreview = ({
     const playDrawn = usePlayDrawn();
     const [draw, setDraw] = useState<Draw | null>(null);
     const [building, setBuilding] = useState(true);
+    const [failed, setFailed] = useState(false);
     const [round, setRound] = useState(0);
     const controller = useRef<AbortController | null>(null);
 
@@ -45,8 +45,14 @@ export const MoodMixPreview = ({
         controller.current = abort;
         // What is shown stays until the next set is there.
         setBuilding(true);
+        setFailed(false);
         const land = (result: Draw) => {
             setBuilding(false);
+            // Not answered: what was there stays, and can still be played.
+            if (result.state === 'unavailable') {
+                setFailed(true);
+                return;
+            }
             setDraw(result);
             setRound((now) => now + 1);
         };
@@ -76,25 +82,13 @@ export const MoodMixPreview = ({
         return () => controller.current?.abort();
     }, [run]);
 
-    if (draw && (draw.state === 'unavailable' || draw.state === 'empty')) {
-        return (
-            <Stack align="flex-start" data-mood-preview={draw.state} gap="xs">
-                <Text fw={draw.state === 'unavailable' ? 600 : undefined} role="alert" size="sm">
-                    {draw.state === 'unavailable'
-                        ? t('naviConnect.moods.unavailable')
-                        : t('naviConnect.moods.empty')}
-                </Text>
-                {draw.state === 'unavailable' && (
-                    <Text isMuted size="sm">
-                        {t('naviConnect.moods.unavailableBody')}
-                    </Text>
-                )}
-                <Button onClick={run} size="compact-sm" variant="default">
-                    {t('naviConnect.moods.retry')}
-                </Button>
-            </Stack>
-        );
-    }
+    const problem = building
+        ? null
+        : failed
+          ? 'unavailable'
+          : draw?.state === 'empty'
+            ? 'empty'
+            : null;
 
     return (
         <BuiltSongs
@@ -117,6 +111,20 @@ export const MoodMixPreview = ({
                 onClose();
                 playDrawn(draw.songs, variant.title);
             }}
+            problem={
+                problem && (
+                    <Stack data-mood-preview={problem} gap={2} role="alert">
+                        <Text fw={problem === 'unavailable' ? 600 : undefined} size="sm">
+                            {t(`naviConnect.moods.${problem}`)}
+                        </Text>
+                        {problem === 'unavailable' && (
+                            <Text isMuted size="sm">
+                                {t('naviConnect.moods.unavailableBody')}
+                            </Text>
+                        )}
+                    </Stack>
+                )
+            }
             round={round}
             songs={draw?.songs ?? null}
         />

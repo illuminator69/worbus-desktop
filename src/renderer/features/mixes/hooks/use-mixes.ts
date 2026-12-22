@@ -115,12 +115,13 @@ export const useMixRunner = () => {
 
     /**
      * Run the recipe and answer with tracks. Null means it was refused or it
-     * failed - both already reported - and an empty array means the recipe ran
+     * failed - both already reported, to `onProblem` instead of a toast where the
+     * caller shows it itself - and an empty array means the recipe ran
      * and produced nothing, which is a different thing the caller words
      * differently.
      */
     const generate = useCallback(
-        async (mix: Mix): Promise<MixRun | null> => {
+        async (mix: Mix, onProblem?: (message: string) => void): Promise<MixRun | null> => {
             if (!serverId) return null;
             // A recipe this build cannot run. Refused with a reason rather than
             // approximated: regenerating the wrong kind plays something
@@ -137,10 +138,9 @@ export const useMixRunner = () => {
                 const deps: MixEngineDeps = { audioMuse, queryClient, server, serverId };
                 return await regenerateMix(mix, deps);
             } catch (error) {
-                toast.error({
-                    message: (error as Error).message,
-                    title: `Could not build "${mix.name}"`,
-                });
+                const { message } = error as Error;
+                if (onProblem) onProblem(message);
+                else toast.error({ message, title: `Could not build "${mix.name}"` });
                 return null;
             } finally {
                 setBusyId('');
