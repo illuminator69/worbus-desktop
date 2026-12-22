@@ -190,11 +190,7 @@ export const ArtistMatchPanel = ({
                                     <Text className={styles.name} fw={600} size="sm">
                                         {candidate.name}
                                     </Text>
-                                    {current && (
-                                        <Badge size="xs" variant="filled">
-                                            Current
-                                        </Badge>
-                                    )}
+                                    {current && <Badge size="xs">Current</Badge>}
                                 </Group>
                                 <Text isMuted size="xs">
                                     {[candidate.disambiguation, detail]
