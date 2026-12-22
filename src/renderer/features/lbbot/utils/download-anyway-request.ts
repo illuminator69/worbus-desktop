@@ -37,18 +37,25 @@ export const cardAnywayArgs = (fill: ActiveFill): AlbumDownloadArgs => ({
     source: undefined,
 });
 
+/**
+ * The failure card's question, kept while it is about the row as it stands: '' once the row has
+ * changed or downloading is off, so the same failure later is asked about again only when pressed.
+ */
+export const keptAsk = (asked: string, stands: string, downloadsShown: boolean): string =>
+    downloadsShown && asked === stands ? asked : '';
+
 /** What the picker's Download asks for (`AlbumRequest.download`'s options). */
 export interface PickerDownloadOptions {
     allFiles?: boolean;
     allowMp3?: boolean;
-    /** "Download it anyway" this card (C-1's first shape), after the one confirmation. */
+    /** "Download it anyway" this card (C-1's first shape): pressed under the card's own warning. */
     overruleNames?: boolean;
     source?: LbBotGapSource;
 }
 
 /**
  * The chosen card's action and what it asks: a row named as other versions offers only "Download
- * it anyway…" (behind the one confirmation) and asks with `overruleNames`; any other row is the
+ * it anyway…" (the warning stands above the button) and asks with `overruleNames`; any other row is the
  * plain download.
  */
 export const pickedDownload = (

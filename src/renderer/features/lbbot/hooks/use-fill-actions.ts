@@ -19,6 +19,7 @@ import {
     DOWNLOAD_ANYWAY,
     downloadAnywayAnswer,
 } from '/@/renderer/features/lbbot/utils/album-download';
+import { keptAsk } from '/@/renderer/features/lbbot/utils/download-anyway-request';
 import { AppRoute } from '/@/renderer/router/routes';
 import { toast } from '/@/shared/components/toast/toast';
 
@@ -59,7 +60,9 @@ export const useFillActions = (row: LedgerRow) => {
         row.forceable,
         row.reason,
     ]);
-    const asking = downloadsShown && askedOf === stands;
+    const kept = keptAsk(askedOf, stands, downloadsShown);
+    if (kept !== askedOf) setAskedOf(kept);
+    const asking = !!kept;
 
     const call = async (action: () => Promise<boolean>) => {
         setBusy(true);

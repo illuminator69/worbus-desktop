@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import {
@@ -150,6 +151,14 @@ test('a pick follows its folder through a new search, never its place in the lis
     const safe = source({ folder: 'S', id: 0, peer: 's' });
     assert.equal(shownSelection([safe, c], pickedIn([safe, c], b)), 0);
     assert.equal(pickedIn([a, b], null), null);
+});
+
+test('the album page picks by folder, not by the place the pick had (M2)', () => {
+    // The hook cannot run here; without this a flagged folder could sit selected after Search again,
+    // one press from downloading, and every case above would still pass.
+    const hook = readFileSync(new URL('../hooks/use-album-request.ts', import.meta.url), 'utf8');
+    assert.match(hook, /const selectedId = shownSelection\(rows, pickedIn\(rows, chosen\)\);/);
+    assert.doesNotMatch(hook, /chosen\??\.id/);
 });
 
 test('a refusal says the list is stale by its code, else by its status, never by its words', () => {

@@ -8,6 +8,7 @@ import { albumDownloadBody, overruleShape } from '../../../../shared/utils/lbbot
 import {
     type AlbumDownloadArgs,
     cardAnywayArgs,
+    keptAsk,
     pickedDownload,
     pickedRequestArgs,
 } from './download-anyway-request.ts';
@@ -149,4 +150,17 @@ test('the picker request is what the hook always sent: the card, its quality, ed
         quality: 'mp3-320',
         source: { folder: source.folder, peer: 'dave' },
     });
+});
+
+test('a question about a failed download does not come back by itself (M9)', () => {
+    const first = JSON.stringify(['k', 'failed', 'x']);
+    const retried = JSON.stringify(['k', 'queued', '']);
+    let asked = keptAsk(first, first, true);
+    assert.equal(asked, first);
+    // Retried elsewhere, then failed again with the very same words: nobody asked this time.
+    asked = keptAsk(asked, retried, true);
+    asked = keptAsk(asked, first, true);
+    assert.equal(asked, '');
+    // The same for downloading turned off and on again.
+    assert.equal(keptAsk(keptAsk(first, first, false), first, true), '');
 });
