@@ -1992,7 +1992,7 @@
             "goneRemoved": "Removed",
             "hide": "Hide",
             "goneWithdrawn": "Withdrawn",
-            "noteLabel": "A note for whoever asked (optional)",
+            "noteLabel": "A note for whoever asked (optional). They see that it was declined.",
             "onTheList": "On the list",
             "removeConfirm_one": "Remove {{title}}? This also removes {{count}} other person's ask.",
             "removeConfirm_other": "Remove {{title}}? This also removes {{count}} other people's asks.",

@@ -42,6 +42,7 @@ import { followWishlistLine } from '/@/renderer/features/lbbot/utils/follows';
 import { Fold } from '/@/renderer/features/motion/fold';
 import { HoldWhile } from '/@/renderer/features/motion/hold-while';
 import { TuckedFold, useDrawnWhileFolding } from '/@/renderer/features/page-box/page-box';
+import { escapePressed } from '/@/renderer/features/page-box/page-boxes';
 import { useHubStore } from '/@/renderer/store/hub.store';
 import { formatDateRelative } from '/@/renderer/utils/format';
 import { Button } from '/@/shared/components/button/button';
@@ -98,7 +99,7 @@ export const WishlistList = () => {
     const [busy, setBusy] = useState('');
     // The row being declined and the note so far: kept here, so a poll does not clear it.
     const [declining, setDeclining] = useState<null | { note: string; rgid: string }>(null);
-    const sending = useRef(false);
+    const sending = useRef(new Set<string>());
     const root = useRef<HTMLDivElement>(null);
     const [gone, setGone] = useState<Record<string, WishlistGone>>({});
     // B-465: in the URL, so a remount at the narrow breakpoint keeps the fold as it was.
@@ -206,8 +207,8 @@ export const WishlistList = () => {
 
     const sendDecline = async (entry: LbBotWishlistEntry) => {
         // Two presses of Enter in one tick are one decision.
-        if (sending.current || declining?.rgid !== entry.rgid) return;
-        sending.current = true;
+        if (sending.current.has(entry.rgid) || declining?.rgid !== entry.rgid) return;
+        sending.current.add(entry.rgid);
         try {
             await run(entry, async () => {
                 const answer = await decide({
@@ -218,7 +219,12 @@ export const WishlistList = () => {
                 // Refused (its reason is a toast): the field stays, with the note in it.
                 if (!answer) return;
                 setDeclining((current) => (current?.rgid === entry.rgid ? null : current));
-                rowOf(entry.rgid)?.focus({ preventScroll: true });
+                // Unless the user has gone on, to another row's note for one.
+                const row = rowOf(entry.rgid);
+                const { activeElement } = document;
+                if (activeElement === document.body || row?.contains(activeElement)) {
+                    row?.focus({ preventScroll: true });
+                }
                 if (!answer.changed) {
                     toast.info({
                         message: t('naviConnect.asks.decidedAlready', { title: name(entry) }),
@@ -226,7 +232,7 @@ export const WishlistList = () => {
                 }
             });
         } finally {
-            sending.current = false;
+            sending.current.delete(entry.rgid);
         }
     };
 
@@ -531,9 +537,10 @@ const DeclineField = ({
                     <Stack
                         gap="xs"
                         onKeyDown={(event) => {
-                            if (event.key !== 'Escape') return;
+                            if (!escapePressed(event)) return;
                             event.stopPropagation();
-                            onCancel();
+                            // Already sent: closing the field would look like it was stopped.
+                            if (!busy) onCancel();
                         }}
                         pt="xs"
                     >
@@ -559,7 +566,12 @@ const DeclineField = ({
                             >
                                 {t('naviConnect.asks.decline')}
                             </Button>
-                            <Button onClick={onCancel} size="compact-sm" variant="subtle">
+                            <Button
+                                disabled={busy}
+                                onClick={onCancel}
+                                size="compact-sm"
+                                variant="subtle"
+                            >
                                 {t('common.cancel')}
                             </Button>
                         </Group>
