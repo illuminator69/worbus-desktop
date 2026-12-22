@@ -55,7 +55,7 @@ import {
     heldTracks,
     searchProgressLine,
 } from '/@/renderer/features/lbbot/gap-stage';
-import { albumMatchJobs } from '/@/renderer/features/lbbot/hooks/follow-album-job';
+import { albumMatchJobs, openAlbumMatch } from '/@/renderer/features/lbbot/hooks/follow-album-job';
 import { useKeepTopInView } from '/@/renderer/features/lbbot/hooks/use-keep-top-in-view';
 import {
     allowMp3ForAlbum,
@@ -665,10 +665,7 @@ const GapBox = ({
     const wrongEdition = albumControls
         ? () => {
               setView('folded');
-              pageBoxes.open(
-                  pageBoxKey('albumMatch', albumId),
-                  openerOf(root.current?.querySelector('[data-gap-toggle]')),
-              );
+              openAlbumMatch(albumId, openerOf(root.current?.querySelector('[data-gap-toggle]')));
           }
         : null;
 

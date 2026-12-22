@@ -543,10 +543,19 @@ export const slotLabel = (slot: LbBotPreviewSlot, multiDisc: boolean): string =>
     return `${disc}${String(slot.track).padStart(2, '0')}  ${slot.title}`;
 };
 
-export const previewCounts = (summary: PreviewSummary): [string, string, string] => [
+/** What changes, then whatever has no counterpart; those two only when there are any. */
+export const previewCounts = (summary: PreviewSummary): string[] => [
     `${plural(summary.changing, 'file', 'files')} ${summary.changing === 1 ? 'changes' : 'change'}`,
-    `${plural(summary.noSlot, 'file', 'files')} ${summary.noSlot === 1 ? 'has' : 'have'} no place on this release`,
-    `${plural(summary.missing, 'track', 'tracks')} of the release ${summary.missing === 1 ? 'has' : 'have'} no file`,
+    ...(summary.noSlot > 0
+        ? [
+              `${plural(summary.noSlot, 'file', 'files')} ${summary.noSlot === 1 ? 'has' : 'have'} no place on this release`,
+          ]
+        : []),
+    ...(summary.missing > 0
+        ? [
+              `${plural(summary.missing, 'track', 'tracks')} of the release ${summary.missing === 1 ? 'has' : 'have'} no file`,
+          ]
+        : []),
 ];
 
 /**
@@ -714,7 +723,7 @@ const finished = new Set<string>();
 const jobKey = (row: { id: string; setAt: number }, spec: PollSpec): string =>
     `${row.id}@${row.setAt}@${spec.active.join('|')}`;
 
-/** A job that ended at rest (settled or failed) is not followed again in this process. */
+/** A job that ended at rest (settled, failed or gone) is not followed again in this process. */
 export const wasFinished = (row: { id: string; setAt: number }, spec: PollSpec): boolean =>
     finished.has(jobKey(row, spec));
 
@@ -731,6 +740,8 @@ export const runJob = async <TRow extends PollRow>(input: {
     /** The state lb-bot already gave the row: the POST's own, or a resumed row's. */
     seedState?: string;
     spec: PollSpec;
+    /** The row as held before the job, for one that is gone before it was ever read. */
+    startRow?: null | { id: string; setAt: number };
     wait: (ms: number) => Promise<void>;
 }): Promise<PollState<TRow>> => {
     let state = pollStart<TRow>(input.spec, input.now(), input.seedState);
@@ -744,8 +755,9 @@ export const runJob = async <TRow extends PollRow>(input: {
         input.onState(state);
     }
     // A timeout is not at rest: lb-bot may still be working, and a dismissed one may be picked up again.
-    if ((state.phase === 'settled' || state.phase === 'failed') && state.row) {
-        finished.add(jobKey(state.row, input.spec));
+    const row = state.row ?? input.startRow;
+    if (row && state.phase !== 'timeout') {
+        finished.add(jobKey(row, input.spec));
     }
     input.onEnd?.(state);
     return state;

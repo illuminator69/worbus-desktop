@@ -1,9 +1,13 @@
-import { followJob, type MatchJobKind } from '/@/renderer/features/lbbot/album-match-rules';
+import {
+    followJob,
+    type MatchJobKind,
+    openMatch,
+} from '/@/renderer/features/lbbot/album-match-rules';
 import { readAlbumRow } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { type LandingToast, type PollState } from '/@/renderer/features/lbbot/utils/album-override';
 import { leaveAfterAlbumJob } from '/@/renderer/features/lbbot/utils/leave-album';
 import { currentRoutePath } from '/@/renderer/features/lbbot/utils/leave-page';
-import { pageBoxes } from '/@/renderer/features/page-box/page-boxes';
+import { pageBoxes, type PageBoxOpener } from '/@/renderer/features/page-box/page-boxes';
 import { createPageJobs } from '/@/renderer/features/page-box/page-jobs';
 import { queryClient } from '/@/renderer/lib/react-query';
 import { toast } from '/@/shared/components/toast/toast';
@@ -11,6 +15,10 @@ import { LbBotAlbumOverrideRow } from '/@/shared/types/lbbot-types';
 
 /** The album match jobs this app follows, by the album page they belong to. */
 export const albumMatchJobs = createPageJobs<MatchJobKind, PollState>();
+
+/** "Fix album match" and "Wrong edition?": the box in the album page, asked for ({@link openMatch}). */
+export const openAlbumMatch = (albumId: string, opener: null | PageBoxOpener): void =>
+    openMatch(albumId, opener, { boxes: pageBoxes, jobs: albumMatchJobs });
 
 /** A job's end as a toast (the merge's too). */
 export const toastLanding = ({ text, tone }: LandingToast): void => {

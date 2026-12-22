@@ -1,12 +1,9 @@
 import { generatePath, useNavigate } from 'react-router';
 
+import { openAlbumMatch } from '/@/renderer/features/lbbot/hooks/follow-album-job';
 import { useAlbumOverrideControls } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { currentRoutePath } from '/@/renderer/features/lbbot/utils/leave-page';
-import {
-    pageBoxes,
-    pageBoxKey,
-    type PageBoxOpener,
-} from '/@/renderer/features/page-box/page-boxes';
+import { type PageBoxOpener } from '/@/renderer/features/page-box/page-boxes';
 import { AppRoute } from '/@/renderer/router/routes';
 import { ContextMenu } from '/@/shared/components/context-menu/context-menu';
 import { Album } from '/@/shared/types/domain-types';
@@ -39,7 +36,7 @@ export const FixAlbumMatchAction = ({ album, onOpenBox, opener }: FixAlbumMatchA
     const open = () => {
         const page = generatePath(AppRoute.LIBRARY_ALBUMS_DETAIL, { albumId: album.id });
         onOpenBox();
-        pageBoxes.open(pageBoxKey('albumMatch', album.id), opener);
+        openAlbumMatch(album.id, opener);
         if (currentRoutePath() !== page) navigate(page);
     };
 

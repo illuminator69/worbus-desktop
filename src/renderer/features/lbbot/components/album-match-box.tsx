@@ -498,7 +498,11 @@ const AlbumMatchBody = ({ album, boxKey }: { album: Album; boxKey: string }) => 
             )}
             {!preview.isFetching && previewData && summary && (
                 <>
-                    <AlbumMatchPreview key={picked} preview={previewData} />
+                    <AlbumMatchPreview
+                        key={picked}
+                        pasted={picked === ownCard}
+                        preview={previewData}
+                    />
                     {summary.changing === 0 && (
                         <Text isMuted size="sm">
                             No file would change.

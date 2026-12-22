@@ -14,11 +14,18 @@ import {
     followJob,
     jobLanding,
     landingToast,
+    openMatch,
     orderEditions,
     pasteOpen,
     shownEditions,
 } from './album-match-rules.ts';
-import { decideLeaveAfterJob, forgetFinishedJobs } from './utils/album-override.ts';
+import {
+    APPLY_SPEC,
+    decideLeaveAfterJob,
+    forgetFinishedJobs,
+    REMOVE_SPEC,
+    wasFinished,
+} from './utils/album-override.ts';
 
 /**
  * Fix album match in the album page: which editions show and in what order, when the paste field is
@@ -243,7 +250,9 @@ const world = (input: {
     answers: PollAnswer[];
     boxOpen: boolean;
     during?: () => void;
+    kind?: 'apply' | 'remove';
     pathname?: string;
+    startRow?: LbBotAlbumOverrideRow | null;
 }) => {
     forgetFinishedJobs();
     let clock = 0;
@@ -268,9 +277,9 @@ const world = (input: {
                 artistId: 'ar1',
                 deadAlbumId: 'a1',
                 ended,
-                kind: 'apply',
+                kind: input.kind ?? 'apply',
                 pathname,
-                startRow: null,
+                startRow: input.startRow ?? null,
             });
             beforeLeave(decision);
             log.push(
@@ -295,9 +304,10 @@ const world = (input: {
             {
                 album: 'Bloom',
                 albumId: 'a1',
-                kind: 'apply',
+                kind: input.kind ?? 'apply',
                 rowId: 'ov1',
-                seedState: 'applying',
+                seedState: input.kind === 'remove' ? 'removing' : 'applying',
+                startRow: input.startRow ?? null,
             },
             effects,
         );
@@ -373,4 +383,50 @@ test('a_row_already_followed_gets_no_second_runner', async () => {
     await first;
     assert.equal(w.toasts.length, 1);
     assert.equal(w.log.length, 1);
+});
+
+// --- asking for the box ------------------------------------------------------
+
+test('asking again over a finished result shows the editions, never a running job away (I1)', () => {
+    const ask = (ended: boolean) => {
+        const boxes = createPageBoxes();
+        const jobs = createPageJobs<'apply' | 'remove', PollState>();
+        const key = pageBoxKey('albumMatch', 'a1');
+        boxes.open(key);
+        jobs.begin('a1', { ended, kind: 'apply', rowId: 'ov1', state: null });
+        const opener = { focus: () => {}, isConnected: true };
+        openMatch('a1', opener, { boxes, jobs });
+        return { ask: boxes.takeAsk(key), job: jobs.get('a1'), open: boxes.isOpen(key) };
+    };
+    // The box draws a job while the store holds one, so the editions show only once it is gone.
+    assert.deepEqual(ask(true), { ask: 'focus', job: null, open: true });
+    const kept = ask(false);
+    assert.equal(kept.job?.rowId, 'ov1');
+    assert.equal(kept.ask, 'focus');
+});
+
+test('one end is told once, also when the row was gone before it was ever read (M1)', async () => {
+    const held = row({ state: 'removing' });
+    const undo = world({
+        answers: [{ code: 'no_override', ok: false, status: 404 }],
+        boxOpen: false,
+        kind: 'remove',
+        startRow: held,
+    });
+    await undo.start();
+    assert.equal(undo.toasts.length, 1);
+    // The box asks this before it follows the row it was opened with.
+    assert.equal(wasFinished(held, REMOVE_SPEC), true);
+    // Another change of the same album is another job.
+    assert.equal(wasFinished(row({ setAt: 8, state: 'removing' }), REMOVE_SPEC), false);
+
+    const lost = row({ state: 'applying' });
+    const apply = world({
+        answers: [{ code: 'no_override', ok: false, status: 404 }],
+        boxOpen: false,
+        startRow: lost,
+    });
+    await apply.start();
+    assert.match(apply.toasts[0].text, /no longer has this change/);
+    assert.equal(wasFinished(lost, APPLY_SPEC), true);
 });

@@ -1,6 +1,6 @@
 import type { LbBotAlbumOverrideRow } from '/@/shared/types/lbbot-types';
 
-import type { createPageBoxes } from '../page-box/page-boxes.ts';
+import type { createPageBoxes, PageBoxOpener } from '../page-box/page-boxes.ts';
 import type { createPageJobs } from '../page-box/page-jobs.ts';
 import type {
     LandingToast,
@@ -162,12 +162,32 @@ export interface FollowEffects {
 type AlbumJobs = ReturnType<typeof createPageJobs<MatchJobKind, PollState>>;
 
 /**
+ * Ask for the box. A finished result still in it goes, so asking again shows the editions; a job
+ * still running stays, and the box shows its progress.
+ */
+export const openMatch = (
+    albumId: string,
+    opener: null | PageBoxOpener,
+    { boxes, jobs }: { boxes: Pick<ReturnType<typeof createPageBoxes>, 'open'>; jobs: AlbumJobs },
+): void => {
+    if (jobs.get(albumId)?.ended) jobs.clear(albumId);
+    boxes.open(pageBoxKey('albumMatch', albumId), opener);
+};
+
+/**
  * One apply or undo, from lb-bot's 200 to its end, whoever is still on the page by then: the box
  * goes with the album to its new id before the page is left, and an end nobody is looking at is a
  * toast. Its effects are arguments, so the harness runs the order itself.
  */
 export const followJob = async (
-    job: { album: string; albumId: string; kind: MatchJobKind; rowId: string; seedState: string },
+    job: {
+        album: string;
+        albumId: string;
+        kind: MatchJobKind;
+        rowId: string;
+        seedState: string;
+        startRow: LbBotAlbumOverrideRow | null;
+    },
     effects: FollowEffects,
 ): Promise<void> => {
     const { albumId, kind, rowId } = job;
@@ -206,6 +226,7 @@ export const followJob = async (
         read: effects.read,
         seedState: job.seedState,
         spec: kind === 'apply' ? APPLY_SPEC : REMOVE_SPEC,
+        startRow: job.startRow,
         wait: effects.wait,
     });
 };

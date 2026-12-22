@@ -817,11 +817,12 @@ test('Minor 8: counts agree in number', () => {
     );
     assert.deepEqual(
         previewCounts({ changing: 2, matched: 2, missing: 0, noSlot: 0, total: 2, unchanged: 0 }),
-        [
-            '2 files change',
-            '0 files have no place on this release',
-            '0 tracks of the release have no file',
-        ],
+        ['2 files change'],
+    );
+    // Only the first is said when it is nothing: a zero beside it is one more thing to read (M6).
+    assert.deepEqual(
+        previewCounts({ changing: 0, matched: 2, missing: 3, noSlot: 0, total: 2, unchanged: 2 }),
+        ['0 files change', '3 tracks of the release have no file'],
     );
 });
 

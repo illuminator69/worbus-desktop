@@ -31,10 +31,16 @@ export const releaseLine = (release: LbBotPreview['release']): string =>
         .join(' · ');
 
 /**
- * What an apply would do to the album's files. The release, the counts and the files with no place
- * are always on the screen, since they are what Apply is decided on; the file by file list is folded.
+ * What an apply would do to the album's files. The counts and the files with no place are always on the screen, since they are what Apply is decided on; the file by file list is folded.
  */
-export const AlbumMatchPreview = ({ preview }: { preview: LbBotPreview }) => {
+export const AlbumMatchPreview = ({
+    pasted,
+    preview,
+}: {
+    /** Not one of the listed editions, whose cards name them. */
+    pasted: boolean;
+    preview: LbBotPreview;
+}) => {
     const { t } = useTranslation();
     const [open, setOpen] = useState(false);
     const [showAll, setShowAll] = useState(false);
@@ -48,7 +54,7 @@ export const AlbumMatchPreview = ({ preview }: { preview: LbBotPreview }) => {
         : preview.files.filter((file) => file.to === null || file.changed);
     return (
         <Stack gap="xs">
-            <Text size="sm">{releaseLine(preview.release)}</Text>
+            {pasted && <Text size="sm">{releaseLine(preview.release)}</Text>}
             <Group gap="xs">
                 <Text isMuted size="sm">
                     {previewCounts(summary).join(' · ')}
