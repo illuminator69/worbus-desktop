@@ -2195,7 +2195,7 @@
             "empty": "\"{{name}}\" produced nothing this time - its source may be empty or still indexing.",
             "failed": "\"{{name}}\" could not be built just now: {{message}}",
             "playThese": "Play these",
-            "sampleNote": "One build of this mix. Build again gives a different set.",
+            "sampleNote": "One build of this mix, not a fixed list.",
             "again": "Build again",
             "playsShown": "Plays the songs below",
             "rebuiltEachTime": "Rebuilt fresh each time you play it"

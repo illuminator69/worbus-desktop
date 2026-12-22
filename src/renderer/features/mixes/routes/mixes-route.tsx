@@ -236,6 +236,12 @@ const MixesRoute = () => {
     const yourMixAllowed = allows(useHubRoles(), 'yourMix');
     const mixes = useMixes().filter((mix) => yourMixAllowed || !isPrimaryOnlyMix(mix));
     const connected = useHubConnected();
+    // A dropped connection takes the recipes away. The rows wait for it out of sight, so what was
+    // unfolded in one or half typed is there again with them.
+    const [held, setHeld] = useState(mixes);
+    const same = held.length === mixes.length && held.every((mix, i) => mix === mixes[i]);
+    if (connected && !same) setHeld(mixes);
+    const rows = connected ? mixes : held;
     const stations = useStationMode() === 'stations';
     const { saveMix } = useMixActions();
     const { t } = useTranslation();
@@ -277,15 +283,14 @@ const MixesRoute = () => {
                     {/* Not an error, and not a retry: the recipes live on the
                         hub, so with no hub there is nothing to show and
                         nothing this page could do about it. */}
-                    {!connected && mixes.length === 0 && (
-                        <Text isMuted>{t('naviConnect.mixes.noHub')}</Text>
-                    )}
+                    {!connected && <Text isMuted>{t('naviConnect.mixes.noHub')}</Text>}
                     {connected && mixes.length === 0 && (
                         <Text isMuted>{t('naviConnect.mixes.empty')}</Text>
                     )}
-                    {/* Kept through a dropped connection: what is unfolded or half typed stays. */}
-                    {mixes.map((mix) => (
-                        <MixRow key={mix.id} mix={mix} />
+                    {rows.map((mix) => (
+                        <div hidden={!connected} key={mix.id}>
+                            <MixRow mix={mix} />
+                        </div>
                     ))}
                 </Stack>
             </div>
