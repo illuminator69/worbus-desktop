@@ -9,7 +9,8 @@ import test from 'node:test';
  *
  * Ownership is spoken in two phrases on Browse, search, Fresh and Discover: "Not in library" and
  * "In your library". The old "Owned" / "Not owned" keys are not used there, and every surface that
- * draws a feed tile draws the one shared badge.
+ * draws a feed tile draws the one shared badge. Since 2026-12-23 the artist pages, their
+ * discography and the album tiles say the same.
  */
 
 const ROOT = path.resolve(import.meta.dirname, '../../../../..');
@@ -71,4 +72,44 @@ test('no_search_or_browse_string_says_in_library_owned_or_not_owned', () => {
     walk(en.naviConnect.search, 'naviConnect.search');
     walk(en.naviConnect.browse, 'naviConnect.browse');
     assert.deepEqual(bad, []);
+});
+
+test('artists_and_albums_have_one_word_for_ownership', () => {
+    // The values, not the key names: these screens build their keys from a variable
+    // (`pill.${ownership}`), so a search for `.owned` finds nothing and passes.
+    const en = JSON.parse(read('src/i18n/locales/en.json')) as {
+        naviConnect: {
+            albumPage: Record<string, unknown>;
+            artistPage: Record<string, unknown>;
+            discography: Record<string, Record<string, string>>;
+        };
+        page: { library: Record<string, unknown> };
+    };
+    const bad: string[] = [];
+    const walk = (node: unknown, trail: string) => {
+        if (typeof node === 'string') {
+            if (/^(missing|not owned|owned|partly owned)$/i.test(node)) bad.push(trail);
+        } else if (node && typeof node === 'object') {
+            for (const [k, v] of Object.entries(node)) walk(v, `${trail}.${k}`);
+        }
+    };
+    walk(en.naviConnect.discography, 'discography');
+    walk(en.naviConnect.artistPage, 'artistPage');
+    walk(en.page.library, 'library');
+    // A track of an album is missing; an album or an artist is not in the library.
+    const { trackMissing, ...album } = en.naviConnect.albumPage;
+    walk(album, 'albumPage');
+    assert.deepEqual(bad, []);
+    assert.equal(trackMissing, 'Missing');
+    assert.match(
+        read('src/renderer/features/lbbot/components/album-tracklist.tsx'),
+        /naviConnect\.albumPage\.trackMissing/,
+    );
+
+    const { own, pill } = en.naviConnect.discography;
+    assert.equal(own.owned, 'In your library');
+    assert.equal(own.partly, 'Partly in your library');
+    assert.equal(own.missing, 'Not in library');
+    assert.equal(pill.owned, own.owned);
+    assert.equal(pill.missing, own.missing);
 });

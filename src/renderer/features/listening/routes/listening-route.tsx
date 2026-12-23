@@ -1,4 +1,5 @@
 import { Suspense, useCallback, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
 import styles from '../components/listening.module.css';
@@ -94,6 +95,7 @@ const PeriodPicker = ({
 );
 
 const ListeningRoute = () => {
+    const { t } = useTranslation();
     // B-465: the tab and the period are in the URL, so a remount (the layout swaps at the narrow
     // breakpoint) reads them back. Replaced, not pushed: a tab press is not a page.
     const [searchParams, setSearchParams] = useSearchParams();
@@ -214,7 +216,7 @@ const ListeningRoute = () => {
                     </Group>
                 )
             }
-            title="My Listening"
+            title={t('page.sidebar.statistics')}
         >
             <Stack gap="xl">
                 {/* The status, ONCE (L8): a banner when there is something to say

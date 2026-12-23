@@ -60,7 +60,7 @@ export type DiscoverRowId =
  * stations were the placeholder for what became `mixes`, and the word is spent
  * twice over: `Screen.RadioList` and Worbus for desktop's create/edit-station forms are
  * Subsonic internet radio, and `SavedQueueSource.RADIO` is the ephemeral
- * similarity mix. Hence "Mixed for You", and `mix` as the noun in code.
+ * similarity mix. Hence "Mixes", and `mix` as the noun in code.
  */
 export const DISCOVER_ROWS: DiscoverRowDefinition[] = [
     {
@@ -69,7 +69,7 @@ export const DISCOVER_ROWS: DiscoverRowDefinition[] = [
         // when there are no mixes, like every other row.
         capability: { kind: 'library' },
         id: 'mixes',
-        title: 'Mixed for You',
+        title: 'Mixes',
     },
     {
         capability: { kind: 'lbbot', route: 'GET /lb/fresh-releases' },

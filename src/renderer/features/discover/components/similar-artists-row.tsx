@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { useDiscoverSeedArtist } from '../use-discover-seed';
 import { DiscoverRow } from './discover-row';
@@ -35,6 +36,7 @@ import { LibraryItem } from '/@/shared/types/domain-types';
  * reason to drop to a text-only tile.
  */
 export const SimilarArtistsRow = ({ title }: { title: string }) => {
+    const { t } = useTranslation();
     const openMenu = useLibraryContextMenu();
     // B-407: an artist lb-bot did not match is looked up in the library by name (B-313's rule).
     const { isPending: pendingArtist, open: openArtist } = useOpenLbBotArtist();
@@ -104,14 +106,18 @@ export const SimilarArtistsRow = ({ title }: { title: string }) => {
                                 name: artist.name,
                                 owned: artist.owned,
                             }}
-                            subtitle={artist.owned ? 'In your library' : 'Not in your library'}
+                            subtitle={t(
+                                artist.owned
+                                    ? 'naviConnect.browse.inLibrary'
+                                    : 'naviConnect.browse.notInLibrary',
+                            )}
                             title={artist.name}
                         />
                     ),
                     id: artist.mbid || artist.name,
                 };
             }),
-        [artists, openArtist, openMenu, pendingArtist],
+        [artists, openArtist, openMenu, pendingArtist, t],
     );
 
     return (

@@ -283,7 +283,11 @@ export const BrowseRow = ({
                                 name: artist.name,
                                 owned: artist.owned,
                             }}
-                            subtitle={artist.owned ? 'In your library' : 'Not in your library'}
+                            subtitle={t(
+                                artist.owned
+                                    ? 'naviConnect.browse.inLibrary'
+                                    : 'naviConnect.browse.notInLibrary',
+                            )}
                             title={artist.name}
                         />
                     ),
@@ -303,6 +307,7 @@ export const BrowseRow = ({
         pendingArtist,
         preview,
         switching,
+        t,
     ]);
 
     // A genre the feed answered nothing for. The row would normally render

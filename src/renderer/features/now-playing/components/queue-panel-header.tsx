@@ -105,11 +105,9 @@ export const QueuePanelHeader = ({
     const characters = characterChips(chipsFor(words.mode));
 
     const origin = describeQueueSource({
-        autoplay: words.autoplay,
         bound: words.bound,
         characterLabel: words.characterLabel,
         labels: {
-            autoDj: t('setting.autoDJ'),
             viaNavidrome: t('naviConnect.station.viaNavidrome'),
         },
         mode: words.mode,

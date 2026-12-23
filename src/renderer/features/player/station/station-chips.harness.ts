@@ -4,6 +4,7 @@ import test from 'node:test';
 import type { ChipState, QueueEntry } from './station-chips.ts';
 import type { StationBinding } from './station-logic.ts';
 
+import { describeQueueSource } from '../../sonic/audio-muse-palette.ts';
 import {
     autoplayIsOn,
     autoplayToggleChip,
@@ -453,7 +454,7 @@ test('the line is the origin then the status, either alone, or nothing', () => {
         chipLine('Moon Song radio · Balanced', 'Finding the next tracks...'),
         'Moon Song radio · Balanced · Finding the next tracks...',
     );
-    assert.equal(chipLine('Auto DJ', null), 'Auto DJ');
+    assert.equal(chipLine('Moon Song radio', null), 'Moon Song radio');
     assert.equal(
         chipLine(null, 'Autoplay is off. This queue stops at its end.'),
         'Autoplay is off. This queue stops at its end.',
@@ -549,4 +550,15 @@ test('panelLineIsTheBoundStationOnly', () => {
     assert.equal(panelStatusLine(null, true), null);
     assert.equal(panelStatusLine('  ', true), null);
     assert.equal(panelStatusLine('Moon Song radio · Balanced', true), 'Moon Song radio · Balanced');
+});
+
+test('without the engine the line does not repeat the chip: both would say Autoplay', () => {
+    const args = {
+        bound: null,
+        characterLabel: () => 'Balanced',
+        labels: { viaNavidrome: 'via Navidrome' },
+        stationName: () => 'Moon Song radio',
+    };
+    assert.equal(describeQueueSource({ ...args, mode: 'fallback' }), null);
+    assert.equal(describeQueueSource({ ...args, mode: 'stations' }), null);
 });

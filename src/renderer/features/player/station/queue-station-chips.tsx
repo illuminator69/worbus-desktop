@@ -25,7 +25,8 @@ import { Tooltip } from '/@/shared/components/tooltip/tooltip';
  * A tap acts on the queue now (station-chips.ts). With a hub that edits stations itself the tap
  * only signals and the queue changes through the session; otherwise this client edits it.
  *
- * Under the row, one line says what built the queue ("Moon Song radio · Balanced", "Auto DJ")
+ * Under the row, one line says what built the queue ("Moon Song radio · Balanced"; nothing
+ * without the engine, where the chip says it)
  * and what happens next, cut with an ellipsis and whole in its tooltip (B-146: as a badge in the
  * toolbar a long radio name made the side queue scroll sideways). The row scrolls inside
  * itself (`SidewaysRow`, the wheel included: it sits in the queue's fixed head, B-285), and the
@@ -43,11 +44,9 @@ export const QueueStationChips = () => {
     });
 
     const origin = describeQueueSource({
-        autoplay: words.autoplay,
         bound: words.bound,
         characterLabel: words.characterLabel,
         labels: {
-            autoDj: t('setting.autoDJ'),
             viaNavidrome: t('naviConnect.station.viaNavidrome'),
         },
         mode: words.mode,

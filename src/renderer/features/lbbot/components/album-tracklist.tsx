@@ -154,7 +154,7 @@ export const AlbumTracklist = ({
                                 title={track.title}
                             />
                             <ReleasePill tone="missing">
-                                {t('naviConnect.discography.pill.missing')}
+                                {t('naviConnect.albumPage.trackMissing')}
                             </ReleasePill>
                         </div>
                     ))}
