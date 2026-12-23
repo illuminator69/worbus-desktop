@@ -54,7 +54,7 @@ test('panelsAndActions', () => {
     assert.deepEqual(kinds, {
         autoDj: 'panel',
         dlna: 'panel',
-        equaliser: 'action',
+        equaliser: 'panel',
         lyrics: 'action',
         playbackOptions: 'panel',
         playRandom: 'action',

@@ -2,12 +2,12 @@ import clsx from 'clsx';
 import isElectron from 'is-electron';
 import { MouseEvent, ReactNode, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
 
 import styles from './more-control.module.css';
 
 import { AutoDjPanel } from '/@/renderer/features/player/components/auto-dj-panel';
 import { DlnaCastPanel } from '/@/renderer/features/player/components/dlna-cast-panel';
+import { EqualizerPanel } from '/@/renderer/features/player/components/equalizer-panel';
 import { PlaybackOptionsPanel } from '/@/renderer/features/player/components/playback-options-panel';
 import { openShuffleAllModal } from '/@/renderer/features/player/components/shuffle-all-modal';
 import {
@@ -22,13 +22,14 @@ import {
     useIsRadioActive,
     useRadioControls,
 } from '/@/renderer/features/radio/hooks/use-radio-player';
-import { AppRoute } from '/@/renderer/router/routes';
-import { useSettingsStoreActions } from '/@/renderer/store';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { AppIconSelection, Icon } from '/@/shared/components/icon/icon';
 import { Popover } from '/@/shared/components/popover/popover';
 
-type PanelId = Extract<MoreItemId, 'autoDj' | 'dlna' | 'playbackOptions' | 'sleepTimer'>;
+type PanelId = Extract<
+    MoreItemId,
+    'autoDj' | 'dlna' | 'equaliser' | 'playbackOptions' | 'sleepTimer'
+>;
 type View = 'list' | PanelId;
 
 const ICONS: Record<MoreItemId, AppIconSelection> = {
@@ -47,9 +48,11 @@ const ICONS: Record<MoreItemId, AppIconSelection> = {
 const FILLED: ReadonlySet<MoreItemId> = new Set(['playRandom']);
 
 // The panels keep the sizes they had in their own popovers.
-const WIDTHS: Record<View, { maw?: number; miw: number }> = {
+const WIDTHS: Record<View, { maw?: number; miw: number | string }> = {
     autoDj: { maw: 480, miw: 320 },
     dlna: { miw: 340 },
+    // All twelve bands side by side, or the window's width when that is less.
+    equaliser: { maw: 720, miw: 'min(720px, calc(100vw - 16px))' },
     list: { miw: 240 },
     playbackOptions: { maw: 720, miw: 540 },
     sleepTimer: { maw: 480, miw: 320 },
@@ -64,8 +67,6 @@ const stop = (e: MouseEvent) => e.stopPropagation();
  */
 export const MoreControl = () => {
     const { t } = useTranslation();
-    const navigate = useNavigate();
-    const { setSettings } = useSettingsStoreActions();
     const { mediaStop } = usePlayer();
     const isRadioActive = useIsRadioActive();
     const { stop: stopRadio } = useRadioControls();
@@ -103,6 +104,13 @@ export const MoreControl = () => {
         if (!opened) return undefined;
         const onKey = (e: KeyboardEvent) => {
             if (e.key !== 'Escape') return;
+            // An open dropdown in a panel closes first. Asked while the key goes down (capture):
+            // by the time it bubbles back here the dropdown has closed.
+            if (
+                e.target instanceof HTMLInputElement &&
+                e.target.getAttribute('aria-expanded') === 'true'
+            )
+                return;
             if (view === 'list') {
                 setOpened(false);
             } else {
@@ -110,8 +118,8 @@ export const MoreControl = () => {
                 setView('list');
             }
         };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
     }, [opened, setView, view]);
 
     const labels: Record<MoreItemId, string> = {
@@ -127,10 +135,6 @@ export const MoreControl = () => {
 
     const act = (id: MoreItemId) => {
         switch (id) {
-            case 'equaliser':
-                setSettings({ tab: 'playback' });
-                navigate(AppRoute.SETTINGS);
-                break;
             case 'lyrics':
                 toggleLyrics();
                 break;
@@ -153,6 +157,8 @@ export const MoreControl = () => {
                 return <AutoDjPanel />;
             case 'dlna':
                 return <DlnaCastPanel {...dlna} />;
+            case 'equaliser':
+                return <EqualizerPanel />;
             case 'playbackOptions':
                 return <PlaybackOptionsPanel />;
             case 'sleepTimer':
@@ -163,7 +169,13 @@ export const MoreControl = () => {
     return (
         <Popover
             closeOnEscape={false}
-            onChange={(next) => (next ? setOpened(true) : close())}
+            onChange={(next) => {
+                if (next) return setOpened(true);
+                // A click outside: a value being typed is kept, as leaving its field keeps it.
+                if (document.activeElement instanceof HTMLInputElement)
+                    document.activeElement.blur();
+                return close();
+            }}
             opened={opened}
             position="top-end"
             trapFocus

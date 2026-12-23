@@ -143,7 +143,7 @@ export const DeviceControl = () => {
                         ref={iconRef}
                         type="button"
                     >
-                        <Icon icon="radio" size="lg" />
+                        <Icon icon="deviceSpeaker" size="lg" />
                     </button>
                 </Tooltip>
             </div>

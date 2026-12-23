@@ -13,7 +13,9 @@ import {
     SONG_DISPLAY_TYPES,
 } from '/@/renderer/features/shared/components/list-config-menu';
 import { MoreButton } from '/@/renderer/features/shared/components/more-button';
+import { AppRoute } from '/@/renderer/router/routes';
 import { useCurrentServer } from '/@/renderer/store';
+import { openAppPath } from '/@/renderer/utils/open-app-path';
 import { hasFeature } from '/@/shared/api/utils';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { Icon } from '/@/shared/components/icon/icon';
@@ -75,6 +77,7 @@ export type QueueMenuSection =
     | 'clear'
     | 'createPlaylist'
     | 'goToCurrent'
+    | 'savedQueues'
     | 'saveRestore'
     | 'shuffle'
     | 'tableSettings';
@@ -113,6 +116,14 @@ export const QueueActionsMenu = ({ actions, listKey, sections }: QueueActionsMen
                             {t('player.restoreQueueFromServer')}
                         </DropdownMenu.Item>
                     </>
+                )}
+                {has('savedQueues') && (
+                    <DropdownMenu.Item
+                        leftSection={<Icon icon="history" />}
+                        onClick={() => openAppPath(AppRoute.SAVED_QUEUES)}
+                    >
+                        {t('page.sidebar.savedQueues')}
+                    </DropdownMenu.Item>
                 )}
                 {has('shuffle') && (
                     <DropdownMenu.Item

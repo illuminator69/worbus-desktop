@@ -31,6 +31,31 @@ test('playRandomLeftTheTransportForMore', () => {
     assert.match(more, /fill=\{FILLED\.has\(item\.id\) \? 'default' : undefined\}/);
 });
 
+test('theEqualizerOpensInTheMenu', () => {
+    const more = read('more-control.tsx');
+    assert.match(more, /case 'equaliser':\s*return <EqualizerPanel \/>;/);
+    assert.doesNotMatch(more, /AppRoute\.SETTINGS/);
+});
+
+// Radio is a source of music; the waves are its icon alone.
+test('theDevicesButtonIsASpeaker', () => {
+    const device = read('device-control.tsx');
+    assert.match(device, /icon="deviceSpeaker"/);
+    assert.doesNotMatch(device, /icon="radio"/);
+});
+
+test('savedQueuesOpenFromTheQueue', () => {
+    const now = '../../now-playing/components/';
+    assert.match(read(`${now}queue-actions-menu.tsx`), /has\('savedQueues'\)/);
+    // A Worbus Server saves every queue itself: there Save / Restore make way for the page.
+    assert.match(
+        read(`${now}queue-panel-header.tsx`),
+        /\.\.\.\(hubSetUp \? \[\] : \(\['saveRestore'\] as const\)\),\s+'savedQueues',/,
+    );
+    const toolbar = read(`${now}play-queue-list-controls.tsx`);
+    assert.match(toolbar, /'saveRestore'[\s\S]*'savedQueues',\s+\];/);
+});
+
 test('songTextHasAWidthOfItsOwn', () => {
     const css = read('left-controls.module.css');
     // A width in px, not the longest line's (`auto`) nor a share of the column (`%`, which moved

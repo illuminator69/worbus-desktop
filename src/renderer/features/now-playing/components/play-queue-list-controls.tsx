@@ -88,6 +88,8 @@ export const PlayQueueListControls = ({
         ...(supportsQueue && overflowTier >= 1 ? (['saveRestore'] as const) : []),
         ...(overflowTier >= 3 ? (['shuffle', 'clear'] as const) : []),
         ...(overflowTier >= 2 ? (['goToCurrent', 'createPlaylist'] as const) : []),
+        // Only in the menu: no button of its own in the toolbar.
+        'savedQueues',
     ];
 
     return (

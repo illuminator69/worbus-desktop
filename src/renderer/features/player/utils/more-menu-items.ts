@@ -28,7 +28,7 @@ export function moreMenuItems(ctx: { isElectron: boolean; isRadioActive: boolean
     if (!ctx.isRadioActive) items.push({ id: 'playRandom', kind: 'action' });
     items.push(
         { id: 'sleepTimer', kind: 'panel' },
-        { id: 'equaliser', kind: 'action' },
+        { id: 'equaliser', kind: 'panel' },
         { id: 'lyrics', kind: 'action' },
     );
     if (ctx.isElectron) items.push({ id: 'dlna', kind: 'panel' });

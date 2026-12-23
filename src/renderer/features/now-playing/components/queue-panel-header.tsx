@@ -32,6 +32,7 @@ import { useStationWords } from '/@/renderer/features/player/station/use-station
 import { SearchInput } from '/@/renderer/features/shared/components/search-input';
 import { describeQueueSource } from '/@/renderer/features/sonic/audio-muse-palette';
 import { useHubIsRemoteActive, useHubStore, usePlayerStoreBase } from '/@/renderer/store';
+import { useHubSetUp } from '/@/renderer/store/hub-set-up';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Button } from '/@/shared/components/button/button';
 import { SegmentedControl } from '/@/shared/components/segmented-control/segmented-control';
@@ -40,8 +41,10 @@ import { Tooltip } from '/@/shared/components/tooltip/tooltip';
 import { StationCharacterId } from '/@/shared/types/station-types';
 import { ItemListKey } from '/@/shared/types/types';
 
-const MENU_SECTIONS: readonly QueueMenuSection[] = [
-    'saveRestore',
+/** A Worbus Server saves every queue itself, so Save / Restore to Navidrome is for doing without one. */
+const menuSections = (hubSetUp: boolean): readonly QueueMenuSection[] => [
+    ...(hubSetUp ? [] : (['saveRestore'] as const)),
+    'savedQueues',
     'shuffle',
     'goToCurrent',
     'createPlaylist',
@@ -115,6 +118,7 @@ export const QueuePanelHeader = ({
     });
     // No status sentence (B-251): the Autoplay switch beside the title says it.
     const statusLine = panelStatusLine(origin?.label ?? null, Boolean(words.bound));
+    const hubSetUp = useHubSetUp();
     // The rail's open button, mirrored: the same toggle as the player bar's queue icon (B-250).
     const toggleQueue = useToggleQueuePanel();
 
@@ -271,7 +275,7 @@ export const QueuePanelHeader = ({
                         <QueueActionsMenu
                             actions={actions}
                             listKey={listKey}
-                            sections={MENU_SECTIONS}
+                            sections={menuSections(hubSetUp)}
                         />
                         <Button
                             className={styles.clear}

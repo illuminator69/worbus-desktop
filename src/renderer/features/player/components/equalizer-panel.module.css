@@ -1,0 +1,6 @@
+/* As tall as the menu lets it be (80vh, less its padding and the way back), then it scrolls. */
+.panel {
+    max-height: calc(80vh - 4.5rem);
+    padding: var(--theme-spacing-sm);
+    overflow-y: auto;
+}
