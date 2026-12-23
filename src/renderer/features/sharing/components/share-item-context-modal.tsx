@@ -220,7 +220,6 @@ export const ShareItemContextModal = ({
             },
             // The only way to the link when it could not be copied.
             autoClose: copied ? undefined : 15000,
-            id: 'share-item-toast',
             message: t(copied ? 'form.shareItem.copied' : 'form.shareItem.created'),
         });
 

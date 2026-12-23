@@ -12,6 +12,7 @@ import clsx from 'clsx';
 import styles from './toast.module.css';
 
 import { Button } from '/@/shared/components/button/button';
+import { closeAfter } from '/@/shared/components/toast/toast-close';
 
 interface NotificationProps extends Omit<NotificationData, 'message' | 'onClick'> {
     /**
@@ -31,13 +32,10 @@ const getTitle = (type: NotificationProps['type']) => {
     return 'Info';
 };
 
-/** Long enough to read the message and reach its button (Mantine's own four seconds are not). */
-const ACTION_CLOSE_MS = 8000;
-
-const showToast = ({ action, message, onClose, type, ...props }: NotificationProps) => {
+const showToast = ({ action, autoClose, message, onClose, type, ...props }: NotificationProps) => {
     const id: string = notifications.show({
-        ...(action ? { autoClose: ACTION_CLOSE_MS } : {}),
         ...props,
+        ...closeAfter(autoClose, !!action),
         classNames: {
             body: styles.body,
             closeButton: styles.closeButton,

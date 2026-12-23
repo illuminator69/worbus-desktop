@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 
+import { ACTION_CLOSE_MS, closeAfter } from './toast-close.ts';
+
 /**
  * A message's own click is never the way to what it names: the press on × reaches it too, so closing
  * the message also opened its link. A message has a button (`action`) instead.
@@ -48,6 +50,23 @@ test('no_message_is_itself_a_button', () => {
         .filter((file) => /\.tsx?$/.test(file) && !/\.harness\.ts$/.test(file));
     const bad = files.filter((file) => callsWithOnClick(read(file)).length > 0);
     assert.deepEqual(bad, []);
+});
+
+test('a_message_with_a_button_stays_long_enough_to_press_it', () => {
+    assert.deepEqual(closeAfter(undefined, true), { autoClose: ACTION_CLOSE_MS });
+    assert.deepEqual(closeAfter(15000, true), { autoClose: 15000 });
+    assert.deepEqual(closeAfter(false, true), { autoClose: false });
+    // Nothing to say is no key, so Mantine's own default stands.
+    assert.deepEqual(Object.keys(closeAfter(undefined, false)), []);
+    // After the caller's props, or an explicit `autoClose: undefined` would win over it.
+    const source = read('src/shared/components/toast/toast.tsx');
+    assert.match(source, /\.\.\.props,\s+\.\.\.closeAfter\(autoClose, !!action\),/);
+});
+
+test('two_shares_in_a_row_each_keep_their_own_link', () => {
+    // Mantine drops a second message with the id of one still up, and with it the new link.
+    const source = read('src/renderer/features/sharing/components/share-item-context-modal.tsx');
+    assert.doesNotMatch(source, /id: '[\w-]*toast'/);
 });
 
 test('pressing_the_button_hides_its_own_message', () => {
