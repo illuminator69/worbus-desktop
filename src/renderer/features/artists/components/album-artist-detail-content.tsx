@@ -654,6 +654,7 @@ export const AlbumArtistDetailContent = ({
                         artistName={artistName || ''}
                         ndId={routeId}
                         owned={albumsQuery.data?.items ?? NO_ALBUMS}
+                        tagMbid={detailQuery.data?.mbz}
                     />
                 )}
                 <ArtistAbout

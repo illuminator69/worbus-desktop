@@ -10,6 +10,7 @@ import {
     holdOrder,
     kindLines,
     lbBotCanScan,
+    missingCount,
     ownedPlayIds,
     popularReleases,
 } from './artist-shelves.ts';
@@ -296,4 +297,19 @@ test('held_order_appends_new_and_drops_gone', () => {
 test('nothing_held_is_the_computed_order', () => {
     const next = [item({ key: 'b' }), item({ key: 'a' })];
     assert.deepEqual(keys(holdOrder(null, next)), ['b', 'a']);
+});
+
+test('missingCountIsWhatTheFilteredPageListsOpen', () => {
+    const items = [
+        item({ key: 'own' }),
+        item({ key: 'sync', ownership: 'syncing' }),
+        item({ key: 'a1', ownership: 'missing' }),
+        item({ key: 's1', kind: 'single', ownership: 'missing' }),
+        item({ key: 'r1', kind: 'remix', ownership: 'missing' }),
+    ];
+    assert.equal(missingCount(items, new Set()), 3);
+    assert.equal(missingCount(items, new Set<ReleaseKind>(['remix'])), 2);
+    // Only a kind switched off lacks any: still not "nothing is missing".
+    assert.equal(missingCount(items.slice(4), new Set<ReleaseKind>(['remix'])), 1);
+    assert.equal(missingCount(items.slice(0, 2), new Set()), 0);
 });

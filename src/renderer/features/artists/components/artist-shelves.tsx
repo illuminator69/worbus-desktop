@@ -1,5 +1,13 @@
 import clsx from 'clsx';
-import { CSSProperties, type KeyboardEvent, useEffect, useMemo, useState } from 'react';
+import {
+    CSSProperties,
+    type KeyboardEvent,
+    RefObject,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, Link } from 'react-router';
 
@@ -19,27 +27,39 @@ import {
     holdOrder,
     kindLines,
     lbBotCanScan,
+    missingCount,
 } from '/@/renderer/features/discography/artist-shelves';
 import {
     getItemsPerRow,
     TILE_BREAKPOINTS,
 } from '/@/renderer/features/discography/components/discography';
 import { ReleaseTile } from '/@/renderer/features/discography/components/release-tile';
+import { RescanControl } from '/@/renderer/features/discography/components/rescan-control';
+import { ScanBar } from '/@/renderer/features/discography/components/scan-bar';
 import {
     type DiscographyItem,
     kindSettings,
 } from '/@/renderer/features/discography/discography-model';
 import { DEFAULT_VIEW, writeView } from '/@/renderer/features/discography/discography-view';
-import { useArtistScan } from '/@/renderer/features/discography/hooks/use-artist-scan';
+import {
+    type ArtistScan,
+    useArtistScan,
+} from '/@/renderer/features/discography/hooks/use-artist-scan';
 import { useDiscographyItems } from '/@/renderer/features/discography/hooks/use-discography-items';
 import { type ReleaseKind } from '/@/renderer/features/discography/release-kind';
+import { type ArtistPageLine, artistPageScan } from '/@/renderer/features/discography/scan-phase';
+import { ArtistMatchBox } from '/@/renderer/features/lbbot/components/artist-match-box';
+import { Fold } from '/@/renderer/features/motion/fold';
+import { HoldWhile } from '/@/renderer/features/motion/hold-while';
 import { type ArrivalProps, useArrival } from '/@/renderer/features/motion/use-arrival';
+import { useFocusStaysInside } from '/@/renderer/features/page-box/page-box';
+import { pageBoxKey } from '/@/renderer/features/page-box/page-boxes';
 import { useContainerQuery } from '/@/renderer/hooks';
 import { useEntryKey } from '/@/renderer/hooks/use-entry-key';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useArtistReleaseTypeItems } from '/@/renderer/store/settings.store';
+import { Button } from '/@/shared/components/button/button';
 import chipStyles from '/@/shared/components/chip/chip.module.css';
-import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Album, LibraryItem } from '/@/shared/types/domain-types';
 import { ItemListKey } from '/@/shared/types/types';
 
@@ -48,6 +68,8 @@ interface ArtistShelvesProps {
     artistName: string;
     ndId: string;
     owned: Album[];
+    /** Navidrome's own MBID tag, for Fix match. */
+    tagMbid?: null | string;
 }
 
 // The artist page binds Enter to "play the selection" app-wide; a chip keeps its own keys.
@@ -62,7 +84,13 @@ const keepKeys = (event: KeyboardEvent<HTMLElement>) => {
  * the chip switches; then Appears on as its own row. The chip is kept per history entry. The page
  * mounts one row of tiles per row on screen (R2), never the whole discography.
  */
-export const ArtistShelves = ({ artistMbid, artistName, ndId, owned }: ArtistShelvesProps) => {
+export const ArtistShelves = ({
+    artistMbid,
+    artistName,
+    ndId,
+    owned,
+    tagMbid,
+}: ArtistShelvesProps) => {
     const { t } = useTranslation();
     const { albumsById, discography, items, known } = useDiscographyItems({
         artistMbid,
@@ -86,11 +114,12 @@ export const ArtistShelves = ({ artistMbid, artistName, ndId, owned }: ArtistShe
         if (chosen) storeChip(entry, chosen);
     }, [chosen, entry, storeChip]);
 
-    const { appearsOn, chips } = useMemo(() => {
+    const { appearsOn, chips, missing } = useMemo(() => {
         const { disabled, order } = kindSettings(releaseTypeItems);
         return {
             appearsOn: kindLines(items, ['appears-on'], disabled, itemsPerRow)[0],
             chips: discographyChips(items, order, disabled),
+            missing: missingCount(items, disabled),
         };
     }, [items, itemsPerRow, releaseTypeItems]);
     // A chip the artist no longer has (a rescan, a Settings change) falls back to the first.
@@ -130,9 +159,22 @@ export const ArtistShelves = ({ artistMbid, artistName, ndId, owned }: ArtistShe
         selected && selected.kind !== 'popular' && selected.kinds.length === 1
             ? kindPath(selected.kinds[0])
             : discographyPath;
-    // lb-bot's first scan: the row shows what the library has, and the link to the discography
-    // (where the scan's bar and line are) says one is running.
-    const scanning = scan.phase === 'running' && !known;
+    const missingPath = `${discographyPath}?${writeView({ ...DEFAULT_VIEW, own: 'missing' }, new URLSearchParams())}`;
+
+    // lb-bot's rows arrive (`known`) a moment before its record says the scan ended: a first scan
+    // stays a first scan until then, or its line would fold away and open again for the result.
+    const [firstScan, setFirstScan] = useState(false);
+    if (scan.phase === 'running' && !known && !firstScan) setFirstScan(true);
+    const page = artistPageScan({
+        canMatch: scan.canMatch,
+        justScanned: scan.justScanned,
+        known: known && !(firstScan && scan.phase === 'running'),
+        // A failed read is no answer: nothing is said about an artist it says nothing of.
+        phase: lbBotCanScan(discography.data) ? scan.phase : 'unavailable',
+        scannable: scan.scannable,
+        unresolved: scan.unresolved,
+    });
+    const showAllRef = useRef<HTMLAnchorElement>(null);
 
     const chipLabel = (chip: DiscographyChip) =>
         chip.kind === 'popular'
@@ -153,17 +195,25 @@ export const ArtistShelves = ({ artistMbid, artistName, ndId, owned }: ArtistShe
                                 <h2 className={styles.title}>
                                     {t('page.albumArtistDetail.discographyKicker')}
                                 </h2>
-                                <Link
-                                    aria-busy={scanning || undefined}
-                                    className={styles.link}
-                                    data-scanning={scanning ? 'true' : undefined}
-                                    title={scanning ? scan.line : undefined}
-                                    to={showAllPath}
-                                >
-                                    {scanning && <Spinner size={12} />}
+                                <Link className={styles.link} ref={showAllRef} to={showAllPath}>
                                     {t('page.albumArtistDetail.showAll')}
                                 </Link>
                             </div>
+                            <ArtistScanFold
+                                focusNext={showAllRef}
+                                line={page.line}
+                                match={page.fixMatch ? pageBoxKey('artistMatch', ndId) : null}
+                                missing={missing}
+                                missingPath={missingPath}
+                                scan={scan}
+                            />
+                            <ArtistMatchBox
+                                artistMbid={artistMbid}
+                                artistName={artistName}
+                                ndId={ndId}
+                                scan={scan}
+                                tagMbid={tagMbid}
+                            />
                             {line === 'chips' && selected ? (
                                 <>
                                     <SidewaysRow
@@ -200,9 +250,11 @@ export const ArtistShelves = ({ artistMbid, artistName, ndId, owned }: ArtistShe
                                     </Row>
                                 </>
                             ) : (
-                                <p className={styles.empty}>
-                                    {t('page.albumArtistDetail.discographyEmpty')}
-                                </p>
+                                <Fold name="artist-empty" open={page.line === null}>
+                                    <p className={styles.empty}>
+                                        {t('page.albumArtistDetail.discographyEmpty')}
+                                    </p>
+                                </Fold>
                             )}
                         </section>
                     )}
@@ -228,6 +280,96 @@ export const ArtistShelves = ({ artistMbid, artistName, ndId, owned }: ArtistShe
                 </>
             )}
         </div>
+    );
+};
+
+interface ArtistScanLineProps {
+    line: ArtistPageLine;
+    match: null | string;
+    missing: number;
+    missingPath: string;
+    scan: ArtistScan;
+}
+
+/** The scan's line, folding in and out. `focusNext`: where focus goes when a pressed control goes. */
+const ArtistScanFold = ({
+    focusNext,
+    ...props
+}: ArtistScanLineProps & { focusNext: RefObject<HTMLElement | null> }) => {
+    const ref = useRef<HTMLDivElement>(null);
+    useFocusStaysInside(ref, focusNext);
+    return (
+        <div ref={ref}>
+            <Fold name="artist-scan" open={props.line !== null}>
+                <HoldWhile hold={props.line === null}>
+                    <div className={styles.scan} onKeyDown={keepKeys}>
+                        <ArtistScanLine {...props} />
+                    </div>
+                </HoldWhile>
+            </Fold>
+        </div>
+    );
+};
+
+/** The scan, said where its gap shows (`artistPageScan`), in the discography page's own bar. */
+const ArtistScanLine = ({ line, match, missing, missingPath, scan }: ArtistScanLineProps) => {
+    const { t } = useTranslation();
+    if (line === null) return null;
+    if (line === 'notScanned') {
+        return (
+            <ScanBar
+                line={t('naviConnect.discography.artistScan.notScanned')}
+                match={null}
+                scan={scan}
+            />
+        );
+    }
+    if (line === 'needsMatch') {
+        return (
+            <ScanBar
+                control={null}
+                line={t('naviConnect.discography.artistScan.needsMatch')}
+                match={match}
+                scan={scan}
+            />
+        );
+    }
+    if (line === 'scan') {
+        // Retry once it has ended, for an artist that can be scanned.
+        const retry = !scan.busy && scan.scannable;
+        return (
+            <ScanBar
+                control={retry ? <RescanControl scan={scan} /> : null}
+                match={match}
+                scan={scan}
+            />
+        );
+    }
+    // What was found is counted once its rows are here, not from the ones before the scan.
+    const counted = !scan.behind && scan.phase !== 'empty';
+    const found =
+        missing > 0
+            ? t('naviConnect.discography.artistScan.missing', { count: missing })
+            : t('naviConnect.discography.artistScan.nothingMissing');
+    return (
+        <ScanBar
+            control={
+                counted && missing > 0 ? (
+                    <Button
+                        component={Link}
+                        data-show-missing=""
+                        size="compact-sm"
+                        to={missingPath}
+                        variant="default"
+                    >
+                        {t('naviConnect.discography.artistScan.showThem')}
+                    </Button>
+                ) : null
+            }
+            line={counted ? found : scan.line}
+            match={null}
+            scan={scan}
+        />
     );
 };
 

@@ -2028,6 +2028,14 @@
                 "single": "Singles",
                 "soundtrack": "Soundtracks"
             },
+            "artistScan": {
+                "missing_one": "{{count}} album not in your library",
+                "missing_other": "{{count}} albums not in your library",
+                "needsMatch": "To find missing albums, Worbus needs to know who this artist is.",
+                "nothingMissing": "Nothing is missing.",
+                "notScanned": "Showing only what's in your library.",
+                "showThem": "Show them"
+            },
             "nothingMatches": "Nothing matches {{filter}}.",
             "own": {
                 "all": "All",

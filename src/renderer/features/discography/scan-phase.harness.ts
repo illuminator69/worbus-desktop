@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import { isOlderScanRefusal } from '../../../shared/utils/lbbot-failure.ts';
 import {
+    artistPageScan,
     justScanned,
     nextScanVisit,
     SCAN_VISIT_START,
@@ -432,4 +433,55 @@ test('scan_visit_converges', () => {
     };
     const once = nextScanVisit(walk([{ phase: 'running', scannedAtMs: at(40) }]), input);
     assert.deepEqual(nextScanVisit(once, input), once);
+});
+
+// The artist page's own scan line (2026-12-23): said where the gap shows, never twice.
+
+const page = (over: Partial<Parameters<typeof artistPageScan>[0]>) =>
+    artistPageScan({
+        canMatch: true,
+        justScanned: false,
+        known: false,
+        phase: 'never',
+        scannable: true,
+        unresolved: false,
+        ...over,
+    });
+
+test('the artist page says it is unscanned, and what a scan found', () => {
+    assert.deepEqual(page({}), { fixMatch: false, line: 'notScanned' });
+    assert.deepEqual(page({ phase: 'running' }), { fixMatch: false, line: 'scan' });
+    assert.deepEqual(page({ phase: 'failed' }), { fixMatch: false, line: 'scan' });
+    assert.deepEqual(page({ phase: 'unavailable' }), { fixMatch: false, line: null });
+    // Known already: the discography page owns the date, Rescan and a rescan's bar.
+    for (const phase of ['idle', 'empty', 'running', 'failed'] as const) {
+        assert.equal(page({ known: true, phase }).line, null, phase);
+    }
+    assert.equal(page({ justScanned: true, known: true, phase: 'idle' }).line, 'result');
+});
+
+test('an artist MusicBrainz could not find is indexed too, and keeps the line and Fix match', () => {
+    for (const phase of ['unresolved', 'running', 'failed'] as const) {
+        assert.deepEqual(
+            page({ known: true, phase, unresolved: true }),
+            { fixMatch: true, line: 'scan' },
+            phase,
+        );
+    }
+    assert.equal(
+        page({ canMatch: false, known: true, phase: 'unresolved', unresolved: true }).fixMatch,
+        false,
+    );
+    // Its scan ended with no match again: not a result to count.
+    assert.equal(
+        page({ justScanned: true, known: true, phase: 'unresolved', unresolved: true }).line,
+        'scan',
+    );
+});
+
+test('an artist that cannot be scanned gets Fix match or nothing, never a dead sentence', () => {
+    assert.deepEqual(page({ scannable: false }), { fixMatch: true, line: 'needsMatch' });
+    assert.deepEqual(page({ canMatch: false, scannable: false }), { fixMatch: false, line: null });
+    // The server's own worker may scan it all the same: that is said.
+    assert.equal(page({ phase: 'running', scannable: false }).line, 'scan');
 });

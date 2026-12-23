@@ -101,9 +101,13 @@ export const useDrawnWhileFolding = (open: boolean, onGone?: () => void): boolea
 /**
  * A control that had focus inside went, or was switched off, by what it did (Apply turning into
  * progress, "Show all 23", "Save this cover"): focus stays inside, so Escape still closes the box and
- * the next key is not an app shortcut. Not when the user has put it somewhere else.
+ * the next key is not an app shortcut. Not when the user has put it somewhere else. `fallback`: where
+ * it goes instead of `inside` itself, for a place that is not one box.
  */
-export const useFocusStaysInside = (inside: RefObject<HTMLElement | null>) => {
+export const useFocusStaysInside = (
+    inside: RefObject<HTMLElement | null>,
+    fallback: RefObject<HTMLElement | null> = inside,
+) => {
     useEffect(() => {
         const el = inside.current;
         if (!el) return undefined;
@@ -119,7 +123,7 @@ export const useFocusStaysInside = (inside: RefObject<HTMLElement | null>) => {
             wentAway = false;
             // Switched off for as long as lb-bot took to refuse: it gets focus back itself.
             if (active === document.body || (active === back && !usable(back))) {
-                (usable(back) ? back : el).focus({ preventScroll: true });
+                (usable(back) ? back : (fallback.current ?? el)).focus({ preventScroll: true });
             }
         };
         // Noted at once (a control can be off for less than a frame), acted on in the next frame: what
@@ -159,7 +163,7 @@ export const useFocusStaysInside = (inside: RefObject<HTMLElement | null>) => {
             el.removeEventListener('focusin', onFocusIn);
             el.removeEventListener('focusout', onFocusOut);
         };
-    }, [inside]);
+    }, [fallback, inside]);
 };
 
 /** Whether the component is still there when an answer comes back: if not, its refusal is a toast. */

@@ -78,6 +78,35 @@ export const scanPhase = (input: ScanInput): ScanPhase => {
     return input.releaseCount === 0 ? 'empty' : 'idle';
 };
 
+/** What the artist page's own scan line is about; null = no line. */
+export type ArtistPageLine = 'needsMatch' | 'notScanned' | 'result' | 'scan' | null;
+
+/**
+ * The artist page's one line under Discography, only while there is a step to take there: the
+ * artist was never scanned, a first scan runs or failed, MusicBrainz has no match for the name, or a
+ * scan this visit saw run has just ended. For an artist scanned before, the discography page has the
+ * date, Rescan and a rescan's bar, and this page says nothing.
+ *
+ * An artist MusicBrainz could not find is `known` too (lb-bot calls them indexed AND unresolved), so
+ * `unresolved` is asked first: a Retry must not take the line away.
+ */
+export const artistPageScan = (input: {
+    canMatch: boolean;
+    justScanned: boolean;
+    known: boolean;
+    phase: ScanPhase;
+    scannable: boolean;
+    unresolved: boolean;
+}): { fixMatch: boolean; line: ArtistPageLine } => {
+    const { canMatch, known, phase } = input;
+    if (phase === 'unavailable') return { fixMatch: false, line: null };
+    if (input.unresolved) return { fixMatch: canMatch, line: 'scan' };
+    if (known) return { fixMatch: false, line: input.justScanned ? 'result' : null };
+    if (phase === 'running') return { fixMatch: false, line: 'scan' };
+    if (!input.scannable) return { fixMatch: canMatch, line: canMatch ? 'needsMatch' : null };
+    return { fixMatch: false, line: phase === 'failed' ? 'scan' : 'notScanned' };
+};
+
 /** The poll while a scan runs: every 3 s for a P1 peer (its lb-bot sends counts), else 5 s. */
 export const scanPollMs = (phase: ScanPhase, p1Peer = false): null | number =>
     phase === 'running' ? (p1Peer ? 3000 : 5000) : null;

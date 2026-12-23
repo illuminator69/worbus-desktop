@@ -1,3 +1,4 @@
+import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './scan.module.css';
@@ -17,9 +18,15 @@ import { Icon } from '/@/shared/components/icon/icon';
  * two lines), so a scan starting or landing never moves the tiles below.
  */
 export const ScanBar = ({
+    control,
+    line,
     match,
     scan,
 }: {
+    /** In Rescan's place, on the artist page; null for no control. */
+    control?: ReactNode;
+    /** In the scan's own sentence's place, on the artist page. */
+    line?: string;
     /** The artist match box's key; null where a match cannot be set. */
     match: null | string;
     scan: ArtistScan;
@@ -38,11 +45,14 @@ export const ScanBar = ({
                         role={failed ? 'alert' : undefined}
                     >
                         {failed && <Icon icon="warn" />}
-                        {running && scan.counts ? `${scan.counts.text} · ${scan.line}` : scan.line}
+                        {line ??
+                            (running && scan.counts
+                                ? `${scan.counts.text} · ${scan.line}`
+                                : scan.line)}
                     </p>
                 </div>
                 <div className={styles.controls}>
-                    <RescanControl scan={scan} />
+                    {control === undefined ? <RescanControl scan={scan} /> : control}
                     {match && <FixMatch available={scan.available} boxKey={match} />}
                 </div>
             </div>

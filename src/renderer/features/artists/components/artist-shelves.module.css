@@ -68,6 +68,11 @@
     color: var(--theme-colors-foreground-muted);
 }
 
+/* The scan's line folds with the space under it; the match box has its own. */
+.scan {
+    padding-bottom: 8px;
+}
+
 .row {
     display: grid;
     grid-template-columns: repeat(var(--items-per-row), minmax(0, 1fr));

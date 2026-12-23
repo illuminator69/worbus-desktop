@@ -102,6 +102,19 @@ export const ownedPlayIds = (items: DiscographyItem[]): string[] =>
         isOwned(item) && item.albumId !== null ? [item.albumId] : [],
     );
 
+/**
+ * How many releases the library lacks, of the kinds the artist page shows: what the discography
+ * filtered to them lists open. When only kinds switched off in Settings lack any, those are counted,
+ * so "nothing is missing" is never said over a missing release.
+ */
+export const missingCount = (
+    items: DiscographyItem[],
+    disabled: ReadonlySet<ReleaseKind>,
+): number => {
+    const missing = items.filter((item) => item.ownership === 'missing');
+    return missing.filter((item) => !disabled.has(item.kind)).length || missing.length;
+};
+
 export interface DiscographyChip {
     kind: DiscographyChipKind;
     /**

@@ -30,6 +30,8 @@ import { toast } from '/@/shared/components/toast/toast';
 
 export interface ArtistScan {
     available: boolean;
+    /** The index mirror still holds the rows from before the scan: not yet what it found. */
+    behind: boolean;
     busy: boolean;
     /** Whether Fix match (the artist match box) is offered: not where the hub takes no artist
      *  overrides, the account may not set them, or the artist is not the library's. */
@@ -39,10 +41,14 @@ export interface ArtistScan {
     counts: null | { fraction: number; text: string };
     /** The scan's own start and follow, for an override that changes who is scanned. */
     indexArtist: ReturnType<typeof useIndexArtist>['indexArtist'];
+    /** A scan this visit saw run has really finished (`justScanned`). */
+    justScanned: boolean;
     line: string;
     phase: ScanPhase;
     scannable: boolean;
     start: () => void;
+    /** lb-bot looked and found no MusicBrainz artist: it calls that artist indexed as well. */
+    unresolved: boolean;
 }
 
 /**
@@ -127,6 +133,8 @@ export const useArtistScan = (args: {
         setVisit({ ndId, visit: nextVisit });
     }
 
+    const finished = justScanned(nextVisit, { p1Peer, phase, scannedAtMs });
+
     useEffect(() => {
         setPolling(pollMs);
         if (pollMs === null) return undefined;
@@ -149,14 +157,16 @@ export const useArtistScan = (args: {
 
     return {
         available,
+        behind: (data?.scannedAt ?? 0) < (network?.scannedAt ?? 0),
         busy: phase === 'running',
         canMatch: overrides,
         counts,
         indexArtist,
+        justScanned: finished,
         line: scanLine(phase, {
             counted: counts !== null,
             error: scan?.error ?? '',
-            justScanned: justScanned(nextVisit, { p1Peer, phase, scannedAtMs }),
+            justScanned: finished,
             nowMs: now,
             scannable,
             scannedAtMs,
@@ -174,5 +184,6 @@ export const useArtistScan = (args: {
                 setStarting(false);
             });
         },
+        unresolved: network?.unresolved === true,
     };
 };
