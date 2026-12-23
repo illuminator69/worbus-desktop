@@ -145,6 +145,8 @@ export interface ActiveFill {
  *  not to the modal that started it. */
 export interface ActiveGap {
     album?: string;
+    /** The library album the gap is in (Navidrome's id): what Open album opens. */
+    albumId?: string;
     artist?: string;
     cancellable?: boolean;
     done?: number;
@@ -557,6 +559,8 @@ export const usePreferredQuality = (): string =>
  *  same shape, since the view renders them side by side and only the retry differs. */
 export interface LedgerRow {
     album: string;
+    /** See `ActiveGap.albumId`; '' when not known, and for an album fill. */
+    albumId: string;
     /** B-084: see `ActiveFill.allFiles`; false for a gap. */
     allFiles: boolean;
     artist: string;
@@ -621,6 +625,7 @@ export interface LedgerRow {
 
 const toRow = (entry: ActiveFill | ActiveGap, isGap: boolean): LedgerRow => ({
     album: entry.album ?? '',
+    albumId: isGap ? ((entry as ActiveGap).albumId ?? '') : '',
     allFiles: isGap ? false : ((entry as ActiveFill).allFiles ?? false),
     artist: entry.artist ?? '',
     attempts: isGap ? 0 : ((entry as ActiveFill).attempts ?? 0),

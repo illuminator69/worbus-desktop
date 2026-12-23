@@ -319,6 +319,7 @@ export const dismissalsStillListed = (
  */
 export const serverLedgerRow = (e: NeedYouServerEntry): LedgerRow => ({
     album: e.album,
+    albumId: e.albumId,
     allFiles: false,
     artist: e.artist,
     attempts: 0,
@@ -370,6 +371,7 @@ export const drawnRow = (item: NeedYouItem<LedgerRow>): LedgerRow | null => {
     const e = item.server;
     return {
         ...item.ledger,
+        albumId: item.ledger.albumId || e.albumId,
         attempts: 0,
         cancellable: false,
         failureKind: e.failureKind as LedgerRow['failureKind'],

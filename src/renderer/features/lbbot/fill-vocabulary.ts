@@ -121,6 +121,8 @@ export const describeFill = (
     downloadsShown = true,
 ): FillPresentation => {
     const buttons: FillButton[] = [];
+    // A gap row knows its library album, an album fill its release group.
+    const opens = !!row.albumId || !!row.rgid;
     const sublines: string[] = [];
     let headline = '';
     let explain = '';
@@ -180,7 +182,7 @@ export const describeFill = (
     switch (row.outcome) {
         case 'cancelled':
             headline = 'Cancelled';
-            if (row.rgid) buttons.push('openAlbum');
+            if (opens) buttons.push('openAlbum');
             break;
         case 'done':
             headline = row.verifyGaveUp
@@ -188,19 +190,19 @@ export const describeFill = (
                 : 'In your library';
             if (leftOutText(row.leftOut)) sublines.push(leftOutText(row.leftOut));
             if (row.overruleNames) sublines.push(FILED_OWN_TITLES);
-            if (row.rgid) buttons.push('openAlbum');
+            if (opens) buttons.push('openAlbum');
             break;
         case 'gaveUp':
             headline = 'Stopped tracking this one';
             if (row.reason) sublines.push(row.reason);
-            if (row.rgid) buttons.push('openAlbum');
+            if (opens) buttons.push('openAlbum');
             break;
         case 'needsPick':
-            // The picker is the gaps box on the album page; there is no rgid to
-            // route to from a gap row, so the row says where to go rather than
-            // offering a button that could not.
+            // The picker is the gaps box on the album page. A row that does not know its album says
+            // where to go instead.
             headline = 'Waiting for you to pick a source';
-            explain = 'Open the album to pick a source.';
+            if (opens) buttons.push('openAlbum');
+            else explain = 'Open the album to pick a source.';
             break;
         default:
             // B-011 / ruling R10: a gap's own `stalledPlacement` — files

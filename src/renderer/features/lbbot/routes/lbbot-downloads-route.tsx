@@ -15,7 +15,7 @@ import { ResolveLinkBox } from '/@/renderer/features/lbbot/components/resolve-li
 import { activityPageCopy } from '/@/renderer/features/lbbot/components/wishlist-copy';
 import { WishlistList } from '/@/renderer/features/lbbot/components/wishlist-list';
 import { describeFill } from '/@/renderer/features/lbbot/fill-vocabulary';
-import { useFillActions } from '/@/renderer/features/lbbot/hooks/use-fill-actions';
+import { openAlbumState, useFillActions } from '/@/renderer/features/lbbot/hooks/use-fill-actions';
 import {
     caaCoverUrl,
     useLbBotActivity,
@@ -200,7 +200,12 @@ const ServerRow = ({ now, req }: { now: number; req: NeedYouServerEntry }) => {
             </Stack>
             <Group gap="xs">
                 {to && (
-                    <Button component={Link} to={to} variant="subtle">
+                    <Button
+                        component={Link}
+                        state={openAlbumState(row.outcome)}
+                        to={to}
+                        variant="subtle"
+                    >
                         Open album
                     </Button>
                 )}

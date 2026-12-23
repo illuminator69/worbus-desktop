@@ -4,6 +4,7 @@ import { generatePath, useNavigate } from 'react-router';
 import styles from './lbbot-fresh-route.module.css';
 
 import { DiscoverTile } from '/@/renderer/features/discover/components/discover-tile';
+import { FreshAcquire } from '/@/renderer/features/discover/components/fresh-acquire';
 import { SizedLabel } from '/@/renderer/features/lbbot/components/follow-control';
 import {
     useFollowsSupported,
@@ -118,14 +119,15 @@ const FreshTile = ({ release }: { release: LbBotFreshRelease }) => {
               ? externalAlbumPath(release)
               : undefined;
 
-    // The app's card, as on Discover's Fresh row: "In library" and the date travel on it,
+    // The app's card, as on Discover's Fresh row: "In your library" and the date travel on it,
     // the artist line links to the artist, an absent release is dashed and faded.
     return (
         <DiscoverTile
+            action={<FreshAcquire release={release} />}
             badge={
                 release.releaseOwned ? (
                     <Badge className={styles.badge} size="xs">
-                        In library
+                        In your library
                     </Badge>
                 ) : undefined
             }

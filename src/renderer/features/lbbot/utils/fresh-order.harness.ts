@@ -303,8 +303,14 @@ test('aTileWithNoReleaseGroupOpensNothing', () => {
     const page = read('../routes/lbbot-fresh-route.tsx');
     assert.match(shelf, /freshTileTarget\(/);
     assert.match(page, /freshTileTarget\(/);
-    // The shelf's acquire control and its click both wait for a target (grep-only).
-    assert.match(shelf, /target\?\.kind === 'external' && !release\.releaseOwned \?/);
+    // Get, the shelf's and the page's one control, and the shelf's click wait for a target (grep-only).
+    assert.match(
+        read('../../discover/components/fresh-acquire.tsx'),
+        /target\?\.kind !== 'external' \|\| release\.releaseOwned\) return null/,
+    );
+    for (const file of [shelf, page]) {
+        assert.match(file, /action=\{<FreshAcquire release=\{release\} \/>\}/);
+    }
     assert.match(shelf, /onClick=\{\s*target\s*\? \(\) =>/);
 });
 

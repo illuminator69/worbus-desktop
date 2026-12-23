@@ -43,6 +43,7 @@ const ms = (seconds: number) => seconds * 1000;
 const ledgerRow = (patch: Partial<LedgerRow>): LedgerRow =>
     ({
         album: 'Album',
+        albumId: '',
         allFiles: false,
         artist: 'Artist',
         attempts: 0,
@@ -615,4 +616,18 @@ test("F12: lb-bot's newer row without a refusal clears ours, and its forceable w
     const row = drawnRow(listed[0])!;
     assert.equal(row.refusal, '');
     assert.equal(row.forceable, false);
+});
+
+test('a row opens the album this device knows, else the one lb-bot names', () => {
+    const mine = (albumId: string) => [
+        ledgerRow({ albumId, groupId: 'g-1', isGap: true, key: 'g-1', releaseMbid: '', rgid: '' }),
+    ];
+    const listed = (albumId: string) =>
+        items({
+            attention: [attention({ albumId: 'theirs', updatedAt: T0 + 90 })],
+            ledger: mine(albumId),
+        })[0];
+    assert.equal(drawnRow(listed('ours'))!.albumId, 'ours');
+    assert.equal(drawnRow(listed(''))!.albumId, 'theirs', 'a row from before the field');
+    assert.equal(serverLedgerRow(listed('').server!).albumId, 'theirs');
 });

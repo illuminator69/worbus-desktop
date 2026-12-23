@@ -138,6 +138,7 @@ export const useFillAnnouncements = () => {
                 const stalledPlacement =
                     'stalledPlacement' in row ? row.stalledPlacement === true : false;
                 const settled: AnnounceRow = {
+                    albumId: 'albumId' in row ? row.albumId : undefined,
                     groupId: row.groupId,
                     isGap: row.isGap,
                     outcome,

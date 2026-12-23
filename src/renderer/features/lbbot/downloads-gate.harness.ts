@@ -40,7 +40,13 @@ const CHILD: [string, string, string][] = [
         'lbbot/components/acquire-button.tsx',
         'AcquireButton',
     ],
-    ['discover/components/fresh-row.tsx', 'lbbot/components/acquire-button.tsx', 'AcquireButton'],
+    [
+        'discover/components/fresh-acquire.tsx',
+        'lbbot/components/acquire-button.tsx',
+        'AcquireButton',
+    ],
+    ['discover/components/fresh-row.tsx', 'discover/components/fresh-acquire.tsx', 'FreshAcquire'],
+    ['lbbot/routes/lbbot-fresh-route.tsx', 'discover/components/fresh-acquire.tsx', 'FreshAcquire'],
     ['discover/components/browse-row.tsx', 'lbbot/components/acquire-button.tsx', 'AcquireButton'],
     [
         'listening/components/listening-sections.tsx',

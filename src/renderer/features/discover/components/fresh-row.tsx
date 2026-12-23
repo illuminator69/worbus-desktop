@@ -4,11 +4,10 @@ import { generatePath, useNavigate } from 'react-router';
 
 import { PREVIEW_TILES } from './browse-row';
 import { DiscoverRow } from './discover-row';
-import styles from './discover-row.module.css';
 import { DiscoverTile } from './discover-tile';
+import { FreshAcquire } from './fresh-acquire';
 
 import { OwnershipBadge } from '/@/renderer/features/browse/components/ownership-badge';
-import { AcquireButton } from '/@/renderer/features/lbbot/components/acquire-button';
 import {
     useLbBotAvailable,
     useLbBotFollows,
@@ -93,26 +92,13 @@ export const FreshRow = ({
     const cards = useMemo(
         () =>
             (preview ? releases.slice(0, PREVIEW_TILES) : releases).map((release) => {
-                // The page's rule: a row with no album and no release group opens nothing and
-                // offers nothing to fetch (the "All" scope brings such rows onto the shelf).
+                // The page's rule: a row with no album and no release group opens nothing (the "All"
+                // scope brings such rows onto the shelf).
                 const target = freshTileTarget(release);
                 return {
                     content: (
                         <DiscoverTile
-                            // One tap to fetch it, but never blind: the control
-                            // reviews lb-bot's ranked sources first and opens the
-                            // picker whenever there is anything left to decide.
-                            action={
-                                target?.kind === 'external' && !release.releaseOwned ? (
-                                    <AcquireButton
-                                        artist={release.artist}
-                                        className={styles.action}
-                                        onReview={() => navigate(externalAlbumPath(release))}
-                                        rgid={target.rgid}
-                                        title={release.releaseName}
-                                    />
-                                ) : undefined
-                            }
+                            action={<FreshAcquire release={release} />}
                             badge={
                                 release.releaseOwned ? undefined : <OwnershipBadge owned={false} />
                             }

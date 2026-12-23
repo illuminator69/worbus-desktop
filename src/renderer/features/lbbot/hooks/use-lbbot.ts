@@ -2247,8 +2247,12 @@ export const applyGapSummary = (
     actions.noteCheck(groupId, '');
     const busy = gapIsBusy(gap);
     if (watch.settled) {
-        if (busy) actions.startGap(groupId, { album: gap.album, artist: gap.artist });
-        else return;
+        if (!busy) return;
+        actions.startGap(groupId, {
+            album: gap.album,
+            albumId: gap.albumId || watch.albumId,
+            artist: gap.artist,
+        });
     }
     const progress = gapProgress(gap);
     const moved =
@@ -2257,6 +2261,7 @@ export const applyGapSummary = (
         progress.failed !== (watch.failedFiles ?? 0);
     actions.describe(groupId, {
         album: gap.album,
+        albumId: gap.albumId,
         artist: gap.artist,
         cancellable:
             gap.status === 'downloading' ||
@@ -3032,7 +3037,7 @@ export const fetchGapSource = (groupId: string, sourceId: number): Promise<LbBot
  */
 export const startGapWatch = (
     groupId: string,
-    meta: { album?: string; artist?: string },
+    meta: { album?: string; albumId?: string; artist?: string },
     answer?: Pick<LbBotGapAction, 'gap' | 'taskId'>,
 ): void => {
     useActiveFillsStore

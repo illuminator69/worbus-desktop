@@ -11,6 +11,7 @@ import { describeFill, FAILURE_HEADLINE, offeredButtons } from './fill-vocabular
 const row = (over: Record<string, unknown>) =>
     ({
         album: 'A',
+        albumId: '',
         allFiles: false,
         artist: 'B',
         attempts: 1,
@@ -211,5 +212,31 @@ test('C-8: "Filed under their own titles." is never said on a failed row', () =>
         const view = describeFill(failedRow);
         const said = [view.headline, view.explain ?? '', ...view.sublines].join(' | ');
         assert.equal(said.includes('Filed under their own titles.'), false, said);
+    }
+});
+
+// 2026-12-23: a gap row knows the library album it belongs to, so it can open it.
+const gap = (over: Record<string, unknown>) =>
+    row({ groupId: 'g', isGap: true, key: 'g', rgid: '', settled: true, ...over });
+
+test('a gap waiting on a pick opens its album, and says where to go only when it cannot', () => {
+    const known = describeFill(gap({ albumId: 'al', outcome: 'needsPick', state: 'picking' }));
+    assert.deepEqual(known.buttons, ['openAlbum', 'dismiss']);
+    assert.equal(known.headline, 'Waiting for you to pick a source');
+    assert.equal(known.explain, '');
+    const unknown = describeFill(gap({ outcome: 'needsPick', state: 'picking' }));
+    assert.deepEqual(unknown.buttons, ['dismiss']);
+    assert.equal(unknown.headline, 'Waiting for you to pick a source');
+    assert.equal(unknown.explain, 'Open the album to pick a source.');
+});
+
+test('a gap that ended opens its album when it is known', () => {
+    for (const outcome of ['done', 'cancelled', 'gaveUp']) {
+        assert.deepEqual(
+            describeFill(gap({ albumId: 'al', outcome })).buttons,
+            ['openAlbum', 'dismiss'],
+            outcome,
+        );
+        assert.deepEqual(describeFill(gap({ outcome })).buttons, ['dismiss'], outcome);
     }
 });

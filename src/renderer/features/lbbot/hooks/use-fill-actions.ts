@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { generatePath, useNavigate } from 'react-router';
 
+import { type GapBoxLocationState } from '/@/renderer/features/lbbot/components/gap-box';
 import { FillButton, offeredButtons } from '/@/renderer/features/lbbot/fill-vocabulary';
 import {
     allowMp3AndRetry,
@@ -12,6 +13,7 @@ import {
     useWishlistActions,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import {
+    type FillOutcome,
     LedgerRow,
     useActiveFillsActions,
 } from '/@/renderer/features/lbbot/stores/active-fills.store';
@@ -20,6 +22,7 @@ import {
     downloadAnywayAnswer,
 } from '/@/renderer/features/lbbot/utils/album-download';
 import { keptAsk } from '/@/renderer/features/lbbot/utils/download-anyway-request';
+import { libraryAlbumPath } from '/@/renderer/features/lbbot/utils/external-paths';
 import { AppRoute } from '/@/renderer/router/routes';
 import { toast } from '/@/shared/components/toast/toast';
 
@@ -34,6 +37,10 @@ export const FILL_BUTTON_LABEL: Record<FillButton, string> = {
     tryAnother: 'Try another source',
     wishlist: 'Add to wishlist',
 };
+
+/** A download waiting on a pick opens its album with the gaps box on the sources. */
+export const openAlbumState = (outcome: FillOutcome): GapBoxLocationState | undefined =>
+    outcome === 'needsPick' ? { lbGapView: 'sources' } : undefined;
 
 /**
  * What each of `describeFill`'s buttons does for one ledger row (F7 Task 7): one set of actions for
@@ -110,8 +117,10 @@ export const useFillActions = (row: LedgerRow) => {
         // B-650 (C-8): the one question, then C-1's second shape.
         downloadAnyway: () => setAskedOf(stands),
         openAlbum: () => {
-            if (row.rgid)
-                navigate(generatePath(AppRoute.EXTERNAL_ALBUM_DETAIL, { rgid: row.rgid }));
+            const path = row.albumId
+                ? libraryAlbumPath(row.albumId)
+                : row.rgid && generatePath(AppRoute.EXTERNAL_ALBUM_DETAIL, { rgid: row.rgid });
+            if (path) navigate(path, { state: openAlbumState(row.outcome) });
         },
         retry: () => void call(() => retryFill({ isGap: row.isGap, key: row.key })),
         tryAnother: () => void call(() => retryFill(row, { anotherSource: true })),

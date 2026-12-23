@@ -557,7 +557,8 @@ const GapBox = ({
             });
             // A search makes the ledger row too, as Worbus for Android's does: waiting for a pick is worth
             // listing, and a search that ends with nothing is worth announcing.
-            if (ok) startGapWatch(groupId, { album: gap?.album, artist: gap?.artist }, answer);
+            if (ok)
+                startGapWatch(groupId, { album: gap?.album, albumId, artist: gap?.artist }, answer);
             await refetch();
         } finally {
             setSearchAsked(false);
@@ -596,7 +597,7 @@ const GapBox = ({
                 });
                 return;
             }
-            startGapWatch(groupId, { album: gap?.album, artist: gap?.artist }, result);
+            startGapWatch(groupId, { album: gap?.album, albumId, artist: gap?.artist }, result);
             setCommitted(true);
             // Fix round 7: lb-bot may have walked on; name the source that took the request.
             setFetched(gapQueuedSource(gap?.sources ?? [], source, result.queuedSourceId));
@@ -614,7 +615,7 @@ const GapBox = ({
                 return answer;
             },
             () => {
-                startGapWatch(groupId, { album: gap?.album, artist: gap?.artist }, answer);
+                startGapWatch(groupId, { album: gap?.album, albumId, artist: gap?.artist }, answer);
                 setCommitted(true);
                 setFetched(null);
                 setView('tracks');
