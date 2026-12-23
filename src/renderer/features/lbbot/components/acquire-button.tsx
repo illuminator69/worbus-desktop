@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 
 import {
     AcquireOutcome,
@@ -26,7 +27,8 @@ import { isLbRefusal } from '/@/shared/utils/lbbot-failure';
  * The spinner is not decoration. `/lb/album/sources` is a live slskd fan-out
  * taking 30-90s, and until the download is actually posted the fill ledger has
  * nothing to show — so without this the tile looks inert for a minute and gets
- * tapped again.
+ * tapped again. A minute is also long enough to go elsewhere: once this button is gone, the answer is
+ * a message with a way to the album, and never takes the person away from where they went.
  */
 
 /** Why the picker opened instead, in the user's terms. */
@@ -42,22 +44,56 @@ const REVIEW_MESSAGE: Record<Extract<AcquireOutcome, { kind: 'review' }>['reason
 };
 
 interface AcquireButtonProps {
+    /** The album's page, opened whenever one tap is not enough to answer honestly. */
+    albumPath: null | string;
     artist?: string;
     className?: string;
-    /** Opened whenever one tap is not enough to answer honestly. */
-    onReview: () => void;
     rgid: string;
     title?: string;
 }
 
-export const AcquireButton = ({ artist, className, onReview, rgid, title }: AcquireButtonProps) => {
+export const AcquireButton = ({
+    albumPath,
+    artist,
+    className,
+    rgid,
+    title,
+}: AcquireButtonProps) => {
     const { t } = useTranslation();
+    const navigate = useNavigate();
     const acquire = useAcquireAlbum();
     const [busy, setBusy] = useState(false);
     // Worbus P1: with downloading off there is nothing to get; the tile keeps its pill.
     const downloadsShown = useLbBotDownloadsShown();
 
+    const here = useRef(true);
+    useEffect(() => {
+        here.current = true;
+        return () => {
+            here.current = false;
+        };
+    }, []);
+
     if (!downloadsShown) return null;
+
+    const review = (message: string, type?: 'error') => {
+        if (here.current) {
+            toast.show({ message, type });
+            if (albumPath) navigate(albumPath);
+            return;
+        }
+        toast.show({
+            action: albumPath
+                ? {
+                      label: t('naviConnect.messages.openAlbum'),
+                      onClick: () => openAppPath(albumPath),
+                  }
+                : undefined,
+            // Said on another page, it names the album it is about.
+            message: title ? `${title}: ${message}` : message,
+            type,
+        });
+    };
 
     return (
         <ActionIcon
@@ -80,18 +116,14 @@ export const AcquireButton = ({ artist, className, onReview, rgid, title }: Acqu
                     return;
                 }
                 if (outcome.kind === 'review') {
-                    toast.show({ message: REVIEW_MESSAGE[outcome.reason] });
-                    onReview();
+                    review(REVIEW_MESSAGE[outcome.reason]);
                     return;
                 }
                 if (!outcome.result.ok) {
                     // Worbus P2: a refusal (admin_only, lbbot_too_old) hides the button through
                     // its gate; it is not an error to toast.
                     if (isLbRefusal(outcome.result.code)) return;
-                    toast.error({
-                        message: outcome.result.error || 'Your Worbus Server refused that.',
-                    });
-                    onReview();
+                    review(outcome.result.error || 'Your Worbus Server refused that.', 'error');
                     return;
                 }
                 // Name the format. Quality is a *ranking* term upstream, not a

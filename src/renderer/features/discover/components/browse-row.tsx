@@ -196,17 +196,13 @@ export const BrowseRow = ({
                         // release-group, so there is nothing to fetch by.
                         album.releaseOwned || !album.rgid ? undefined : (
                             <AcquireButton
+                                albumPath={externalAlbumPathFor({
+                                    artist: album.artist,
+                                    rgid: album.rgid,
+                                    title: album.title,
+                                })}
                                 artist={album.artist}
                                 className={styles.action}
-                                onReview={() =>
-                                    navigate(
-                                        externalAlbumPathFor({
-                                            artist: album.artist,
-                                            rgid: album.rgid,
-                                            title: album.title,
-                                        }),
-                                    )
-                                }
                                 rgid={album.rgid}
                                 title={album.title}
                             />
@@ -299,7 +295,6 @@ export const BrowseRow = ({
     }, [
         data,
         feed,
-        navigate,
         openAlbum,
         openArtist,
         openMenu,

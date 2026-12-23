@@ -80,9 +80,9 @@ export const MissingAlbumTile = ({
             action={
                 !albumId && ownership === 'missing' && (!fill || fill.settled) ? (
                     <AcquireButton
+                        albumPath={albumPage}
                         artist={artistName}
                         className={discoverStyles.action}
-                        onReview={() => navigate(albumPage)}
                         rgid={rgid}
                         title={title}
                     />

@@ -64,16 +64,12 @@ export const FeedGrid = <T extends FeedAlbum>({
                     action={
                         album.releaseOwned || !album.rgid ? undefined : (
                             <AcquireButton
+                                albumPath={externalAlbumPathFor({
+                                    artist: album.artist,
+                                    rgid: album.rgid,
+                                    title: album.title,
+                                })}
                                 artist={album.artist}
-                                onReview={() =>
-                                    navigate(
-                                        externalAlbumPathFor({
-                                            artist: album.artist,
-                                            rgid: album.rgid,
-                                            title: album.title,
-                                        }),
-                                    )
-                                }
                                 rgid={album.rgid}
                                 title={album.title}
                             />

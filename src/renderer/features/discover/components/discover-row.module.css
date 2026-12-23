@@ -183,8 +183,10 @@
 }
 
 /* Revealed on hover like every other card control, and always available to the
-   keyboard, which has no hover to offer. */
+   keyboard, which has no hover to offer. A control at work stays (Get searches for a
+   minute): its spinner is the only sign that the press was taken. */
 .wrapper:hover .action,
+.action[data-loading],
 .action:focus-visible {
     opacity: 1;
 }

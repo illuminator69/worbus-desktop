@@ -117,3 +117,13 @@ test('downloads_gate_every_surface', () => {
         );
     }
 });
+
+test('a source search that ends after its button is gone moves nobody', () => {
+    // It takes up to 90 s: the page may be another one by then.
+    const source = read('lbbot/components/acquire-button.tsx');
+    assert.equal(source.match(/\bnavigate\(/g)?.length, 1);
+    assert.match(
+        source,
+        /if \(here\.current\) \{\s+toast\.show\([^\n]+\s+if \(albumPath\) navigate\(albumPath\);\s+return;/,
+    );
+});

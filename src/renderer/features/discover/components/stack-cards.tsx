@@ -177,16 +177,12 @@ export const StackCards = ({
                             {e.action === 'get' ? (
                                 rgid ? (
                                     <AcquireButton
+                                        albumPath={externalAlbumPathFor({
+                                            artist: e.subtitle,
+                                            rgid,
+                                            title: e.title,
+                                        })}
                                         artist={e.subtitle}
-                                        onReview={() =>
-                                            navigate(
-                                                externalAlbumPathFor({
-                                                    artist: e.subtitle,
-                                                    rgid,
-                                                    title: e.title,
-                                                }),
-                                            )
-                                        }
                                         rgid={rgid}
                                         title={e.title}
                                     />

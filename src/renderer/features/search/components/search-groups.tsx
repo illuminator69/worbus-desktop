@@ -202,8 +202,8 @@ export const SearchRows = ({
                     <BadgePill row={row} />
                     {unownedAlbum && (
                         <AcquireButton
+                            albumPath={path}
                             artist={row.subtitle}
-                            onReview={() => path && navigate(path)}
                             rgid={row.rgid as string}
                             title={row.title}
                         />
@@ -301,8 +301,8 @@ const SearchCards = ({
                 action={
                     unownedAlbum ? (
                         <AcquireButton
+                            albumPath={path}
                             artist={row.subtitle}
-                            onReview={() => path && navigate(path)}
                             rgid={row.rgid as string}
                             title={row.title}
                         />

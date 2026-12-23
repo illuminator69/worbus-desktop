@@ -1,5 +1,3 @@
-import { useNavigate } from 'react-router';
-
 import styles from './discover-row.module.css';
 
 import { AcquireButton } from '/@/renderer/features/lbbot/components/acquire-button';
@@ -14,14 +12,13 @@ import { LbBotFreshRelease } from '/@/shared/types/lbbot-types';
  * neither does a release the library holds.
  */
 export const FreshAcquire = ({ release }: { release: LbBotFreshRelease }) => {
-    const navigate = useNavigate();
     const target = freshTileTarget(release);
     if (target?.kind !== 'external' || release.releaseOwned) return null;
     return (
         <AcquireButton
+            albumPath={externalAlbumPath(release)}
             artist={release.artist}
             className={styles.action}
-            onReview={() => navigate(externalAlbumPath(release))}
             rgid={target.rgid}
             title={release.releaseName}
         />

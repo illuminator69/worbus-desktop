@@ -100,23 +100,20 @@ export const WeeklyPlaylistsRow = ({ title }: { title: string }) => {
                     };
                 }
                 const { album } = item;
-                const open = () =>
-                    navigate(
-                        externalAlbumPathFor({
-                            artist: album.artist,
-                            rgid: album.rgid,
-                            title: album.album,
-                        }),
-                    );
+                const path = externalAlbumPathFor({
+                    artist: album.artist,
+                    rgid: album.rgid,
+                    title: album.album,
+                });
                 return {
                     content: (
                         <DiscoverTile
                             action={
                                 album.rgid ? (
                                     <AcquireButton
+                                        albumPath={path}
                                         artist={album.artist}
                                         className={styles.action}
-                                        onReview={open}
                                         rgid={album.rgid}
                                         title={album.album}
                                     />
@@ -127,7 +124,7 @@ export const WeeklyPlaylistsRow = ({ title }: { title: string }) => {
                             imageUrl={album.coverUrl}
                             isUnowned
                             itemType={LibraryItem.ALBUM}
-                            onClick={album.rgid ? open : undefined}
+                            onClick={album.rgid ? () => navigate(path) : undefined}
                             subtitle={album.artist}
                             title={album.album}
                         />
