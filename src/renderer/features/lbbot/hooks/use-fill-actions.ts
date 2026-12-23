@@ -3,6 +3,7 @@ import { generatePath, useNavigate } from 'react-router';
 
 import { type GapBoxLocationState } from '/@/renderer/features/lbbot/components/gap-box';
 import { FillButton, offeredButtons } from '/@/renderer/features/lbbot/fill-vocabulary';
+import { serverPagePath } from '/@/renderer/features/lbbot/hooks/fill-announce-logic';
 import {
     allowMp3AndRetry,
     cancelFill,
@@ -12,6 +13,7 @@ import {
     useLbBotDownloadsShown,
     useWishlistActions,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { useServerPage } from '/@/renderer/features/lbbot/hooks/use-server-page';
 import {
     type FillOutcome,
     LedgerRow,
@@ -33,6 +35,7 @@ export const FILL_BUTTON_LABEL: Record<FillButton, string> = {
     dismiss: 'Dismiss',
     downloadAnyway: DOWNLOAD_ANYWAY.action,
     openAlbum: 'Open album',
+    openServerPage: 'Sort it out',
     retry: 'Retry',
     tryAnother: 'Try another source',
     wishlist: 'Add to wishlist',
@@ -55,6 +58,7 @@ export const useFillActions = (row: LedgerRow) => {
     // Worbus P1: while downloading is off a ledger row is read-only history - no Retry, Cancel or
     // MP3 opt-in (Open album, Add to wishlist and Dismiss stay).
     const downloadsShown = useLbBotDownloadsShown();
+    const serverPage = useServerPage()(serverPagePath(row));
 
     // B-650 (C-8): "Download it anyway…" asks where it was pressed. The question is about the row as
     // it stood then: a row that has changed since, or downloading turned off, drops it.
@@ -122,6 +126,9 @@ export const useFillActions = (row: LedgerRow) => {
                 : row.rgid && generatePath(AppRoute.EXTERNAL_ALBUM_DETAIL, { rgid: row.rgid });
             if (path) navigate(path, { state: openAlbumState(row.outcome) });
         },
+        openServerPage: () => {
+            if (serverPage) window.open(serverPage, '_blank');
+        },
         retry: () => void call(() => retryFill({ isGap: row.isGap, key: row.key })),
         tryAnother: () => void call(() => retryFill(row, { anotherSource: true })),
         // Dismissed once it is on the list: the wishlist is where it lives from here.
@@ -151,7 +158,10 @@ export const useFillActions = (row: LedgerRow) => {
         busy,
         label: (button: FillButton) => FILL_BUTTON_LABEL[button],
         run: (button: FillButton) => actions[button](),
-        /** `describeFill`'s buttons as offered now (the fetching ones dropped while off). */
-        shown: (buttons: FillButton[]): FillButton[] => offeredButtons(buttons, downloadsShown),
+        /** Whether the server's page of this row can be opened from here (`describeFill`). */
+        serverPage: !!serverPage,
+        /** `describeFill`'s buttons as offered now (`offeredButtons`). */
+        shown: (buttons: FillButton[]): FillButton[] =>
+            offeredButtons(buttons, downloadsShown, !!serverPage),
     };
 };

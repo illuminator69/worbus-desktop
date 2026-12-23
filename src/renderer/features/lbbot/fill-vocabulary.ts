@@ -21,6 +21,7 @@ export type FillButton =
     | 'dismiss'
     | 'downloadAnyway'
     | 'openAlbum'
+    | 'openServerPage'
     | 'retry'
     | 'tryAnother'
     | 'wishlist';
@@ -63,9 +64,18 @@ const FETCHING_BUTTONS = new Set<FillButton>([
     'tryAnother',
 ]);
 
-/** `describeFill`'s buttons as offered now: the fetching ones dropped while downloads are not shown. */
-export const offeredButtons = (buttons: FillButton[], downloadsShown: boolean): FillButton[] =>
-    downloadsShown ? buttons : buttons.filter((button) => !FETCHING_BUTTONS.has(button));
+/** `describeFill`'s buttons as offered now: the fetching ones dropped while downloads are not shown,
+ *  the server page's while it cannot be reached from here. */
+export const offeredButtons = (
+    buttons: FillButton[],
+    downloadsShown: boolean,
+    serverPage: boolean,
+): FillButton[] =>
+    buttons.filter(
+        (button) =>
+            (downloadsShown || !FETCHING_BUTTONS.has(button)) &&
+            (serverPage || button !== 'openServerPage'),
+    );
 
 /** Headline for a fill that is still running, by lb-bot state. */
 export const RUNNING_HEADLINE: Partial<Record<LbBotFillState, string>> = {
@@ -90,6 +100,9 @@ export const SHORT_STATE: Partial<Record<LbBotFillState, string>> = {
     verified: 'In your library',
 };
 
+/** Under a row whose server page cannot be opened from here. */
+export const EXPLAIN_SERVER_PAGE_AWAY = 'Open the server page on your home network to sort it out.';
+
 export const EXPLAIN_NO_ACTION =
     'Asking again would hit the same problem — this one needs fixing in lb-bot.';
 
@@ -112,13 +125,15 @@ const seconds = (ms: number): number => Math.max(0, Math.round(ms / 1000));
  * Everything a row needs to render itself. Pure: the same row and the same
  * clock give the same answer, which is what makes the table checkable against
  * PROTOCOL §15.2 by reading rather than by driving the UI. Worbus P1: `downloadsShown` false
- * (downloading is off) changes only the wishlist sentence; the buttons are dropped by
+ * (downloading is off) changes only the wishlist sentence, and `serverPage` false (the server's page
+ * cannot be reached from here) only the sentence that says so; the buttons are dropped by
  * `useFillActions`.
  */
 export const describeFill = (
     row: LedgerRow,
     now: number = Date.now(),
     downloadsShown = true,
+    serverPage = true,
 ): FillPresentation => {
     const buttons: FillButton[] = [];
     // A gap row knows its library album, an album fill its release group.
@@ -216,6 +231,8 @@ export const describeFill = (
             if (row.state === 'needs_match' || (row.isGap && row.stalledPlacement)) {
                 headline = 'Downloaded, but needs sorting out in lb-bot';
                 if (row.reason) sublines.push(row.reason);
+                buttons.push('openServerPage');
+                if (!serverPage) explain = EXPLAIN_SERVER_PAGE_AWAY;
                 break;
             }
             headline =

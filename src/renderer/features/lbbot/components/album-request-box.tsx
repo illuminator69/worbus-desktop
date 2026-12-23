@@ -144,8 +144,8 @@ const RequestBody = ({
     const navigate = useNavigate();
     const row = ledgerRowOf(fill);
     const now = useNow(!row.settled || row.retryAt > 0);
-    const view = describeFill(row, now);
     const actions = useFillActions(row);
+    const view = describeFill(row, now, true, actions.serverPage);
     const waysRef = useRef<HTMLDivElement>(null);
     useAnywayFocus(waysRef, !!actions.anywayAsk);
     const failed = stage === 'failed';
@@ -256,10 +256,12 @@ const RequestBody = ({
                                     // "Open album" on this page would open this page: shown only once there is a library album.
                                     .filter((button) => button !== 'openAlbum')
                                     // B-650: "Download it anyway…" for an admin only (lb-bot strips
-                                    // `forceable` for anyone else too).
+                                    // `forceable` for anyone else too); the server's page only
+                                    // where it opens.
                                     .filter(
                                         (button) =>
-                                            button !== 'downloadAnyway' ||
+                                            (button !== 'downloadAnyway' &&
+                                                button !== 'openServerPage') ||
                                             actions.shown([button]).length > 0,
                                     )
                                     .map((button) => (

@@ -164,10 +164,10 @@ test('C-8: a running fill never offers it, whatever it was refused for before', 
 
 test('admin only: with downloading not offered (a non-admin) the button goes', () => {
     const { buttons } = describeFill(refused({ forceable: true }));
-    assert.equal(offeredButtons(buttons, true).includes('downloadAnyway'), true);
-    assert.equal(offeredButtons(buttons, false).includes('downloadAnyway'), false);
-    assert.equal(offeredButtons(buttons, false).includes('retry'), false);
-    assert.equal(offeredButtons(buttons, false).includes('dismiss'), true);
+    assert.equal(offeredButtons(buttons, true, true).includes('downloadAnyway'), true);
+    assert.equal(offeredButtons(buttons, false, true).includes('downloadAnyway'), false);
+    assert.equal(offeredButtons(buttons, false, true).includes('retry'), false);
+    assert.equal(offeredButtons(buttons, false, true).includes('dismiss'), true);
 });
 
 test('C-8: overruleNames says "Filed under their own titles." where leftOut is said', () => {
@@ -238,5 +238,26 @@ test('a gap that ended opens its album when it is known', () => {
             outcome,
         );
         assert.deepEqual(describeFill(gap({ outcome })).buttons, ['dismiss'], outcome);
+    }
+});
+
+test('a download that needs sorting out opens the server page, when it can be reached', () => {
+    const settled = { outcome: 'failed', reason: 'why', settled: true };
+    for (const sorting of [
+        row({ ...settled, state: 'needs_match' }),
+        gap({ ...settled, stalledPlacement: true, state: 'failed' }),
+    ]) {
+        const near = describeFill(sorting);
+        assert.deepEqual(near.buttons, ['openServerPage', 'dismiss']);
+        assert.equal(near.explain, '');
+        const away = describeFill(sorting, 0, true, false);
+        assert.deepEqual(offeredButtons(away.buttons, true, false), ['dismiss']);
+        assert.equal(
+            away.explain,
+            'Open the server page on your home network to sort it out.',
+            'why there is no button',
+        );
+        // Reading is all it does: downloading off does not take it.
+        assert.ok(offeredButtons(near.buttons, false, true).includes('openServerPage'));
     }
 });

@@ -10,6 +10,7 @@ import {
     attentionImports,
     importsRow,
     lbPageLink,
+    lbPageUrl,
     libraryToFixCount,
     serverVersionOf,
     toFixCount,
@@ -188,4 +189,23 @@ test('the_to_fix_section_has_a_line_for_the_asks_that_opens_the_wishlist', () =>
     };
     assert.equal(en.naviConnect.toFix.asks_one, '{{count}} album asked for');
     assert.equal(en.naviConnect.toFix.asksTitle, 'Albums asked for');
+});
+
+test('any_page_of_it_opens_by_the_same_rule', () => {
+    const gap = '/#/gaps/g%201';
+    assert.equal(
+        lbPageUrl('https://lb.example.org/', 'wss://hub.example.org', isPrivateAddress, gap),
+        'https://lb.example.org/#/gaps/g%201',
+        'the address the server sent',
+    );
+    assert.equal(
+        lbPageUrl('', 'ws://192.168.1.20:4790', isPrivateAddress, '/#/downloads'),
+        'http://192.168.1.20:8899/#/downloads',
+        'at home',
+    );
+    assert.equal(lbPageUrl('', 'wss://hub.example.org', isPrivateAddress, gap), null, 'away');
+    // The gaps box read the sent address alone, so its link was missing at home.
+    const box = read('src/renderer/features/lbbot/components/gap-box.tsx');
+    assert.doesNotMatch(box, /webUrl/);
+    assert.match(box, /useServerPage\(\)/);
 });

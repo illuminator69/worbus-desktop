@@ -23,9 +23,17 @@ export const lbPageLink = (
     webUrl: null | string | undefined,
     activeAddress: null | string | undefined,
     isPrivate: (address: string) => boolean,
+): null | string => lbPageUrl(webUrl, activeAddress, isPrivate, IMPORTS_PATH);
+
+/** One of lb-bot's pages (`path` starts `/#/`), by `lbPageLink`'s rule; null: nowhere to open. */
+export const lbPageUrl = (
+    webUrl: null | string | undefined,
+    activeAddress: null | string | undefined,
+    isPrivate: (address: string) => boolean,
+    path: string,
 ): null | string => {
     const base = lbPageBase(webUrl, activeAddress, isPrivate);
-    return base ? `${base}${IMPORTS_PATH}` : null;
+    return base ? `${base}${path}` : null;
 };
 
 /** lb-bot's page, by `lbPageLink`'s rule, with no path; null: nowhere to open. */
@@ -49,8 +57,9 @@ export const lbPlaceLink = (
     isPrivate: (address: string) => boolean,
     id: string,
 ): null | string => {
-    const base = lbPageBase(webUrl, activeAddress, isPrivate);
-    return base && id ? `${base}/#/place/${encodeURIComponent(id)}` : null;
+    return id
+        ? lbPageUrl(webUrl, activeAddress, isPrivate, `/#/place/${encodeURIComponent(id)}`)
+        : null;
 };
 
 /**

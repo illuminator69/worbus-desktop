@@ -15,7 +15,12 @@ import { ResolveLinkBox } from '/@/renderer/features/lbbot/components/resolve-li
 import { activityPageCopy } from '/@/renderer/features/lbbot/components/wishlist-copy';
 import { WishlistList } from '/@/renderer/features/lbbot/components/wishlist-list';
 import { describeFill } from '/@/renderer/features/lbbot/fill-vocabulary';
-import { openAlbumState, useFillActions } from '/@/renderer/features/lbbot/hooks/use-fill-actions';
+import { serverPagePath } from '/@/renderer/features/lbbot/hooks/fill-announce-logic';
+import {
+    FILL_BUTTON_LABEL,
+    openAlbumState,
+    useFillActions,
+} from '/@/renderer/features/lbbot/hooks/use-fill-actions';
 import {
     caaCoverUrl,
     useLbBotActivity,
@@ -24,6 +29,7 @@ import {
     useLbBotWishlist,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { useNeedYou } from '/@/renderer/features/lbbot/hooks/use-need-you';
+import { useServerPage } from '/@/renderer/features/lbbot/hooks/use-server-page';
 import { libraryToFixCount } from '/@/renderer/features/lbbot/lb-page-link';
 import { LedgerRow, useFillLedger } from '/@/renderer/features/lbbot/stores/active-fills.store';
 import {
@@ -82,11 +88,11 @@ const useNow = (): number => {
 
 const FillRow = ({ now, row }: { now: number; row: LedgerRow }) => {
     // F7: the same actions as the album page's request box, so one row offers the same buttons.
-    const { anywayAsk, busy, label, run, shown } = useFillActions(row);
+    const { anywayAsk, busy, label, run, serverPage, shown } = useFillActions(row);
     const rowRef = useRef<HTMLDivElement>(null);
     useAnywayFocus(rowRef, !!anywayAsk);
     const downloadsShown = useLbBotDownloadsShown();
-    const view = describeFill(row, now, downloadsShown);
+    const view = describeFill(row, now, downloadsShown, serverPage);
     const failed = row.settled && row.outcome !== 'done';
 
     return (
@@ -158,13 +164,15 @@ const FillRow = ({ now, row }: { now: number; row: LedgerRow }) => {
 
 /**
  * A request lb-bot lists that this device holds no row of: drawn with the ledger's own words
- * (`describeFill`) from lb-bot's state, with Open album alone - no Retry, Cancel or Dismiss, as
- * PROTOCOL §15.6 says of a row only lb-bot knows. lb-bot's rows carry no device, so the row does
+ * (`describeFill`) from lb-bot's state, with the ways to open it alone (its album, or
+ * the server page that sorts it out) - no Retry, Cancel or Dismiss, as PROTOCOL §15.6 says of a row
+ * only lb-bot knows. lb-bot's rows carry no device, so the row does
  * not say whose it is (review M1): a failed request is "Requested elsewhere", a gap is lb-bot's.
  */
 const ServerRow = ({ now, req }: { now: number; req: NeedYouServerEntry }) => {
     const row = serverLedgerRow(req);
-    const view = describeFill(row, now, true);
+    const serverPage = useServerPage()(serverPagePath(row));
+    const view = describeFill(row, now, true, !!serverPage);
     const to = req.albumId
         ? generatePath(AppRoute.LIBRARY_ALBUMS_DETAIL, { albumId: req.albumId })
         : req.rgid
@@ -192,6 +200,11 @@ const ServerRow = ({ now, req }: { now: number; req: NeedYouServerEntry }) => {
                         {line}
                     </Text>
                 ))}
+                {!serverPage && view.buttons.includes('openServerPage') && (
+                    <Text isMuted size="sm">
+                        {view.explain}
+                    </Text>
+                )}
                 <Text isMuted size="sm">
                     {req.source === 'attention' && req.gap
                         ? "From lb-bot's gaps."
@@ -207,6 +220,17 @@ const ServerRow = ({ now, req }: { now: number; req: NeedYouServerEntry }) => {
                         variant="subtle"
                     >
                         Open album
+                    </Button>
+                )}
+                {serverPage && view.buttons.includes('openServerPage') && (
+                    <Button
+                        component="a"
+                        href={serverPage}
+                        rel="noreferrer"
+                        target="_blank"
+                        variant="subtle"
+                    >
+                        {FILL_BUTTON_LABEL.openServerPage}
                     </Button>
                 )}
             </Group>

@@ -77,6 +77,21 @@ export const announcementKindFor = (row: AnnounceRow): AnnounceKind | null => {
     return 'couldntGet';
 };
 
+/** lb-bot's placement queue. */
+const PLACEMENT_PATH = '/#/downloads';
+
+/**
+ * Where a download that needs sorting out is sorted out: lb-bot's page. A gap's `groupId`
+ * IS the review group its Fill-gaps workspace is keyed on, so it gets the specific page. An album fill's `groupId` at
+ * `needs_match` is an import-recovery record id, not a review group: there is no
+ * album-specific page for it in lb-bot's SPA (`Lb-bot-missing/web/src/App.jsx`
+ * has no route keyed on that id), so it goes to the placement queue
+ * (`#/downloads`, `TAB_ROUTES['Downloads'] === 'downloads'`) instead, which is
+ * never row-specific but is always the right screen.
+ */
+export const serverPagePath = (row: { groupId?: string; isGap: boolean }): string =>
+    row.isGap && row.groupId ? `/#/gaps/${encodeURIComponent(row.groupId)}` : PLACEMENT_PATH;
+
 /** What a message's button opens: a page of the app, or (`server`) of lb-bot's own web page. */
 export type AnnounceTarget =
     | { albumId: string; kind: 'libraryAlbum' }
@@ -90,13 +105,7 @@ export type AnnounceTarget =
  * A finished album: the library's own page of it, else the album page by release group (as the
  * Downloads row does). A failure: Downloads, where its reason and its buttons are.
  *
- * Needs sorting out: lb-bot's page. A gap's `groupId` IS the review group its Fill-gaps
- * workspace is keyed on, so it gets the specific page. An album fill's `groupId` at
- * `needs_match` is an import-recovery record id, not a review group: there is no
- * album-specific page for it in lb-bot's SPA (`Lb-bot-missing/web/src/App.jsx`
- * has no route keyed on that id), so it goes to the placement queue
- * (`#/downloads`, `TAB_ROUTES['Downloads'] === 'downloads'`) instead, which is
- * never row-specific but is always the right screen.
+ * Needs sorting out: `serverPagePath`.
  */
 export const announcementTargetFor = (row: AnnounceRow): AnnounceTarget | null => {
     switch (announcementKindFor(row)) {
@@ -106,10 +115,7 @@ export const announcementTargetFor = (row: AnnounceRow): AnnounceTarget | null =
             if (row.albumId) return { albumId: row.albumId, kind: 'libraryAlbum' };
             return row.rgid ? { kind: 'albumPage', rgid: row.rgid } : null;
         case 'needsSorting':
-            if (!row.isGap) return { kind: 'server', path: '/#/downloads' };
-            return row.groupId
-                ? { kind: 'server', path: `/#/gaps/${encodeURIComponent(row.groupId)}` }
-                : null;
+            return row.isGap && !row.groupId ? null : { kind: 'server', path: serverPagePath(row) };
         default:
             return null;
     }

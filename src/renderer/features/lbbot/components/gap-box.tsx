@@ -55,6 +55,7 @@ import {
     heldTracks,
     searchProgressLine,
 } from '/@/renderer/features/lbbot/gap-stage';
+import { serverPagePath } from '/@/renderer/features/lbbot/hooks/fill-announce-logic';
 import { albumMatchJobs, openAlbumMatch } from '/@/renderer/features/lbbot/hooks/follow-album-job';
 import { useKeepTopInView } from '/@/renderer/features/lbbot/hooks/use-keep-top-in-view';
 import {
@@ -75,10 +76,10 @@ import {
     useLbBotDownloadsShown,
     useLbBotGap,
     useLbBotTracklist,
-    useLbBotWebUrl,
     useLbBotWishlist,
     useWishlistWho,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { useServerPage } from '/@/renderer/features/lbbot/hooks/use-server-page';
 import { gapBoxShrinks } from '/@/renderer/features/lbbot/keep-top';
 import { gapSearchForce } from '/@/renderer/features/lbbot/search-again';
 import {
@@ -340,7 +341,7 @@ const GapBox = ({
     );
     const readGaveUp = gapReadGaveUp(failingSince, readAt);
     const sourceFiles = useGapSourceFiles(groupId, gap?.sourcesFoundAt ?? 0);
-    const webUrl = useLbBotWebUrl();
+    const serverPage = useServerPage()(serverPagePath({ groupId, isGap: true }));
     const albumControls = useAlbumOverrideControls();
     const busy = gapIsBusy(gap);
 
@@ -658,9 +659,7 @@ const GapBox = ({
         setView('folded');
     };
 
-    const openInLbBot = webUrl
-        ? () => window.open(`${webUrl}/#/gaps/${encodeURIComponent(groupId)}`, '_blank')
-        : null;
+    const openInLbBot = serverPage ? () => window.open(serverPage, '_blank') : null;
     // Fix match is the box above this one: this folds, that opens. Under the page's album id,
     // not the gap record's (one release can stand for several album ids).
     const wrongEdition = albumControls

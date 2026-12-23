@@ -8,7 +8,7 @@ import {
     type AnnounceRow,
     type AnnounceTarget,
 } from '/@/renderer/features/lbbot/hooks/fill-announce-logic';
-import { useLbBotWebUrl } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { useServerPage } from '/@/renderer/features/lbbot/hooks/use-server-page';
 import {
     FillOutcome,
     useActiveFillsStore,
@@ -27,7 +27,7 @@ const lbBot = isElectron() ? window.api.lbBot : null;
 const openerFor = (
     target: AnnounceTarget | null,
     row: { album?: string; artist?: string },
-    webUrl: string,
+    serverPage: (path: string) => null | string,
 ): undefined | { label: string; onClick: () => void } => {
     switch (target?.kind) {
         case 'albumPage':
@@ -52,13 +52,15 @@ const openerFor = (
                 label: i18n.t('naviConnect.messages.openAlbum'),
                 onClick: () => openAppPath(libraryAlbumPath(target.albumId)),
             };
-        case 'server':
-            return webUrl
+        case 'server': {
+            const url = serverPage(target.path);
+            return url
                 ? {
                       label: i18n.t('naviConnect.messages.sortItOut'),
-                      onClick: () => window.open(`${webUrl}${target.path}`, '_blank'),
+                      onClick: () => window.open(url, '_blank'),
                   }
                 : undefined;
+        }
         default:
             return undefined;
     }
@@ -84,9 +86,9 @@ export const useFillAnnouncements = () => {
     // lb-bot's own web UI, for the "needs sorting out" link — read through a ref
     // so the effect below (mounted once, `[]` deps) always sees the latest value
     // rather than whatever it was at mount.
-    const webUrl = useLbBotWebUrl();
-    const webUrlRef = useRef(webUrl);
-    webUrlRef.current = webUrl;
+    const serverPage = useServerPage();
+    const serverPageRef = useRef(serverPage);
+    serverPageRef.current = serverPage;
 
     useEffect(() => {
         const snapshot = (): Map<string, FillOutcome> => {
@@ -148,7 +150,11 @@ export const useFillAnnouncements = () => {
                 };
                 const kind = announcementKindFor(settled);
                 if (!kind) continue;
-                const action = openerFor(announcementTargetFor(settled), row, webUrlRef.current);
+                const action = openerFor(
+                    announcementTargetFor(settled),
+                    row,
+                    serverPageRef.current,
+                );
 
                 if (kind === 'done') {
                     const message = i18n.t('naviConnect.messages.done', { name });
