@@ -18,8 +18,8 @@ import type { LbBotGap } from '/@/shared/types/lbbot-types';
  * it" — the second sends the user looking for a retry that would only refetch
  * files already on disk.
  *
- * Final-review fix: this module also owns the "needs sorting out" toast's link
- * target now (`announcementLinkPathFor`), because getting it wrong here is the
+ * Final-review fix: this module also owns what the message's button opens
+ * (`announcementTargetFor`), because getting it wrong here is the
  * same mistake as getting the wording wrong — `ActiveFill.groupId` looks exactly
  * like `ActiveGap.groupId` at the call site (same field name, same "a status poll
  * learned this" story) but is NOT a review-group id at `needs_match`: lb-bot
@@ -46,9 +46,11 @@ export type AnnounceKind = 'couldntGet' | 'done' | 'needsSorting';
  *  decide what to say and where to link. `state` is the row's raw state string,
  *  not the outcome — it is how a `needs_match` album fill is told apart from any
  *  other failure, since `outcomeFor` has already folded both into `'failed'` by
- *  the time the row reaches the ledger. `isGap` and `groupId` are read by
- *  `announcementLinkPathFor` only; `announcementKindFor` ignores them. */
+ *  the time the row reaches the ledger. `albumId`, `groupId`, `isGap` and `rgid`
+ *  are read by `announcementTargetFor` only; `announcementKindFor` ignores them. */
 export interface AnnounceRow {
+    /** The library album's id (Navidrome's), '' or absent when the row has none. */
+    albumId?: string;
     /** The id off the row, whatever it currently means for this row's kind —
      *  see the module doc comment. Never assume it is a review-group id. */
     groupId?: string;
@@ -57,6 +59,7 @@ export interface AnnounceRow {
      *  being falsy: an *unstalled* gap has no stalledPlacement either. */
     isGap: boolean;
     outcome: FillOutcome;
+    rgid?: string;
     stalledPlacement?: boolean;
     state?: string;
 }
@@ -74,23 +77,42 @@ export const announcementKindFor = (row: AnnounceRow): AnnounceKind | null => {
     return 'couldntGet';
 };
 
+/** What a message's button opens: a page of the app, or (`server`) of lb-bot's own web page. */
+export type AnnounceTarget =
+    | { albumId: string; kind: 'libraryAlbum' }
+    | { kind: 'albumPage'; rgid: string }
+    | { kind: 'downloads' }
+    | { kind: 'server'; path: string };
+
 /**
- * The path (relative to lb-bot's `webUrl`) the "needs sorting out" toast should
- * link to, or `''` when no link is possible. Only meaningful when
- * `announcementKindFor` returned `'needsSorting'` — callers should not call this
- * for any other kind.
+ * What the message about a settled row opens; null when there is nothing it could open.
  *
- * A gap's `groupId` IS the review group lb-bot's Fill-gaps workspace is keyed
- * on, so it gets the specific page. An album fill's `groupId` at `needs_match`
- * is an import-recovery record id, not a review group — there is no
+ * A finished album: the library's own page of it, else the album page by release group (as the
+ * Downloads row does). A failure: Downloads, where its reason and its buttons are.
+ *
+ * Needs sorting out: lb-bot's page. A gap's `groupId` IS the review group its Fill-gaps
+ * workspace is keyed on, so it gets the specific page. An album fill's `groupId` at
+ * `needs_match` is an import-recovery record id, not a review group: there is no
  * album-specific page for it in lb-bot's SPA (`Lb-bot-missing/web/src/App.jsx`
  * has no route keyed on that id), so it goes to the placement queue
  * (`#/downloads`, `TAB_ROUTES['Downloads'] === 'downloads'`) instead, which is
  * never row-specific but is always the right screen.
  */
-export const announcementLinkPathFor = (row: Pick<AnnounceRow, 'groupId' | 'isGap'>): string => {
-    if (row.isGap) return row.groupId ? `#/gaps/${encodeURIComponent(row.groupId)}` : '';
-    return '#/downloads';
+export const announcementTargetFor = (row: AnnounceRow): AnnounceTarget | null => {
+    switch (announcementKindFor(row)) {
+        case 'couldntGet':
+            return { kind: 'downloads' };
+        case 'done':
+            if (row.albumId) return { albumId: row.albumId, kind: 'libraryAlbum' };
+            return row.rgid ? { kind: 'albumPage', rgid: row.rgid } : null;
+        case 'needsSorting':
+            if (!row.isGap) return { kind: 'server', path: '/#/downloads' };
+            return row.groupId
+                ? { kind: 'server', path: `/#/gaps/${encodeURIComponent(row.groupId)}` }
+                : null;
+        default:
+            return null;
+    }
 };
 
 /**

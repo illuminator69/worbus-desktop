@@ -67,6 +67,10 @@ export const externalAlbumPath = (release: LbBotFreshRelease): string =>
         year: (release.releaseDate || '').slice(0, 4),
     });
 
+/** A library album's own page, by its Navidrome id. */
+export const libraryAlbumPath = (albumId: string): string =>
+    generatePath(AppRoute.LIBRARY_ALBUMS_DETAIL, { albumId });
+
 /**
  * Where an artist name should link, given whatever handles are to hand.
  *

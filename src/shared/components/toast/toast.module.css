@@ -42,6 +42,11 @@
     font-size: var(--theme-font-size-md);
 }
 
+.action {
+    display: block;
+    margin-top: var(--theme-spacing-sm);
+}
+
 .close-button {
     background-color: var(--theme-colors-surface);
 }

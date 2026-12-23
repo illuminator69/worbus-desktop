@@ -54,6 +54,7 @@ const LABEL_KEYS: Record<string, string> = {
     app: 'page.sidebar.app',
     Artists: 'page.sidebar.albumArtists',
     'Artists-all': 'page.sidebar.artists',
+    downloads: 'page.sidebar.downloads',
     Favorites: 'page.sidebar.favorites',
     Folders: 'page.sidebar.folders',
     Genres: 'page.sidebar.genres',
@@ -127,7 +128,7 @@ export const useSidebarModel = (options?: {
             ...(entry.badge && BADGE_KEYS[entry.id]
                 ? { badgeLabel: t(BADGE_KEYS[entry.id], { count: entry.badge }) }
                 : {}),
-            label: label(entry.id, entry.label) as string,
+            label: label(entry.named ?? entry.id, entry.label) as string,
         });
         const model = sidebarGroups({
             admin: allows(roles, 'needsAttention'),
@@ -195,7 +196,7 @@ const EntryRow = ({ entry }: { entry: SidebarEntry }) => {
             <span className={styles.rowInner}>
                 <SidebarIcon
                     active={active}
-                    name={ICON_NAMES[entry.id]}
+                    name={ICON_NAMES[entry.named ?? entry.id]}
                     route={entry.route}
                     size="20"
                 />
@@ -262,7 +263,7 @@ export const SidebarMore = ({ entries }: { entries: SidebarEntry[] }) => {
                         leftSection={
                             <SidebarIcon
                                 active={isSelected(entry)}
-                                name={ICON_NAMES[entry.id]}
+                                name={ICON_NAMES[entry.named ?? entry.id]}
                                 route={entry.route}
                                 size="18"
                             />

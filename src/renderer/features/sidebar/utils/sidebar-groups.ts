@@ -44,6 +44,8 @@ export interface SidebarEntry {
     badgeLabel?: string;
     id: string;
     label: string;
+    /** The id whose name and glyph it has, when not its own: Activity is Downloads while on. */
+    named?: string;
     route: string;
     /** What marks the entry selected when it differs from `route`; `''` means never. */
     selectedRoute?: string;
@@ -114,7 +116,10 @@ export const sidebarGroups = (
     if (lb && (ctx.downloadsShown || attention)) {
         you.push({
             id: 'activity',
-            label: 'Activity',
+            // Called what its page is called (`activityPageCopy`): the messages name the page.
+            ...(ctx.downloadsShown
+                ? { label: 'Downloads', named: 'downloads' }
+                : { label: 'Activity' }),
             route: routes.activity,
             ...(attention ? { badge: ctx.attentionCount } : {}),
         });

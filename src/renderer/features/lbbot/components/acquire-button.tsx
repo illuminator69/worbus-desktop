@@ -6,6 +6,8 @@ import {
     useAcquireAlbum,
     useLbBotDownloadsShown,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { AppRoute } from '/@/renderer/router/routes';
+import { openAppPath } from '/@/renderer/utils/open-app-path';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { toast } from '/@/shared/components/toast/toast';
 import { isLbRefusal } from '/@/shared/utils/lbbot-failure';
@@ -95,8 +97,19 @@ export const AcquireButton = ({ artist, className, onReview, rgid, title }: Acqu
                 // Name the format. Quality is a *ranking* term upstream, not a
                 // filter, so "what am I actually getting" is a real question and
                 // the source row is normally where it gets answered.
+                const name = title || t('entity.album', { count: 1 });
                 toast.success({
-                    message: `${title || 'Album'} — ${outcome.format || 'unknown format'} from ${outcome.peer}. Track it in Downloads.`,
+                    action: {
+                        label: t('naviConnect.messages.openDownloads'),
+                        onClick: () => openAppPath(AppRoute.DOWNLOADS),
+                    },
+                    message: outcome.format
+                        ? t('naviConnect.messages.started', {
+                              format: outcome.format,
+                              name,
+                              peer: outcome.peer,
+                          })
+                        : t('naviConnect.messages.startedNoFormat', { name, peer: outcome.peer }),
                 });
             }}
             size="compact-sm"

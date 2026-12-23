@@ -6,6 +6,8 @@
  */
 
 export interface GetArtistRun {
+    /** How many the finished run put on the wishlist. */
+    added: number;
     done: number;
     /** The closing sentence, null while the run is going. */
     result: null | string;
@@ -34,24 +36,24 @@ export const createRunStore = () => {
             labels.delete(key);
             emit();
         },
-        finish: (key: string, result: string) => {
+        finish: (key: string, result: string, added: number) => {
             const run = runs.get(key);
             if (!run) return;
-            runs.set(key, { done: run.total, result, total: run.total });
+            runs.set(key, { added, done: run.total, result, total: run.total });
             emit();
         },
         get: (key: string): GetArtistRun | null => runs.get(key) ?? null,
         progress: (key: string, done: number, total: number) => {
             const run = runs.get(key);
             if (!run || run.result !== null) return;
-            runs.set(key, { done, result: null, total });
+            runs.set(key, { added: 0, done, result: null, total });
             emit();
         },
         /** False while any run is going: no overlapping runs. */
         start: (key: string, total: number, label?: string): boolean => {
             if (running()) return false;
             if (label) labels.set(key, label);
-            runs.set(key, { done: 0, result: null, total });
+            runs.set(key, { added: 0, done: 0, result: null, total });
             emit();
             return true;
         },

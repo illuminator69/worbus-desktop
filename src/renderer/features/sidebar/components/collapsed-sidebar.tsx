@@ -37,7 +37,7 @@ export const CollapsedSidebar = () => {
             <span className={styles.iconWrap}>
                 <SidebarIcon
                     active={active}
-                    name={RAIL_ICON_NAMES[entry.id]}
+                    name={RAIL_ICON_NAMES[entry.named ?? entry.id]}
                     route={entry.route}
                     size="25"
                 />

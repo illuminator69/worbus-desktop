@@ -161,7 +161,7 @@ export const ShareItemContextModal = ({
         // copied. Instead, call clipboard.write() synchronously within this
         // gesture with a ClipboardItem whose value is a promise that resolves to
         // the URL — this preserves the activation while the share is created.
-        // Falls back to writeText, then to the "click to open" toast.
+        // Falls back to writeText, then to the toast's Open link alone.
         const shareUrlPromise = shareItemMutation
             .mutateAsync({
                 apiClientProps: { serverId: server?.id || '' },
@@ -214,18 +214,14 @@ export const ShareItemContextModal = ({
         }
 
         toast.success({
-            autoClose: copied ? 5000 : 15000,
-            id: 'share-item-toast',
-            message: t(copied ? 'form.shareItem.success' : 'form.shareItem.successMustClick', {}),
-            onClick: (a) => {
-                if (!(a.target instanceof HTMLElement)) return;
-
-                // Make sure we weren't clicking close (otherwise clicking close /also/ opens the url)
-                if (a.target.nodeName !== 'svg') {
-                    window.open(shareUrl);
-                    toast.hide('share-item-toast');
-                }
+            action: {
+                label: t('form.shareItem.openLink'),
+                onClick: () => window.open(shareUrl),
             },
+            // The only way to the link when it could not be copied.
+            autoClose: copied ? undefined : 15000,
+            id: 'share-item-toast',
+            message: t(copied ? 'form.shareItem.copied' : 'form.shareItem.created'),
         });
 
         closeModal(id);

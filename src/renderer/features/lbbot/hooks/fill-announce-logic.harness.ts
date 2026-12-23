@@ -5,7 +5,7 @@ import test from 'node:test';
 
 import {
     announcementKindFor,
-    announcementLinkPathFor,
+    announcementTargetFor,
     gapAwaitingMatch,
     gapEntryAfterSummary,
     gapFailReason,
@@ -71,28 +71,58 @@ test('running (mid-flight) announces nothing', () => {
     assert.equal(announcementKindFor({ isGap: false, outcome: 'running' }), null);
 });
 
-// --- announcementLinkPathFor -----------------------------------------------
+// --- announcementTargetFor -------------------------------------------------
 //
-// Final-review fix: an album fill's `groupId` at `needs_match` is an
-// import-recovery record id (`rec<N>`), not a review-group id — lb-bot's
+// What the message's button opens. An album fill's `groupId` at `needs_match` is an
+// import-recovery record id (`rec<N>`), not a review-group id: lb-bot's
 // `#/gaps/<id>` route 404s on it ("Group not found"). Only a gap's `groupId`
 // is a real review group.
 
+const target = (row: Partial<Parameters<typeof announcementTargetFor>[0]>) =>
+    announcementTargetFor({ isGap: false, outcome: 'failed', state: 'needs_match', ...row });
+
 test('an album fill never gets a #/gaps link, even when it happens to carry a groupId', () => {
-    assert.equal(announcementLinkPathFor({ groupId: 'rec17', isGap: false }), '#/downloads');
-    assert.equal(announcementLinkPathFor({ isGap: false }), '#/downloads');
+    const downloads = { kind: 'server', path: '/#/downloads' };
+    assert.deepEqual(target({ groupId: 'rec17' }), downloads);
+    assert.deepEqual(target({}), downloads);
 });
 
 test('a stalled gap gets #/gaps/<groupId>', () => {
-    assert.equal(announcementLinkPathFor({ groupId: 'grp-1', isGap: true }), '#/gaps/grp-1');
+    assert.deepEqual(
+        target({ groupId: 'grp-1', isGap: true, stalledPlacement: true, state: 'failed' }),
+        { kind: 'server', path: '/#/gaps/grp-1' },
+    );
 });
 
 test('a gap with no groupId yet gets no link', () => {
-    assert.equal(announcementLinkPathFor({ isGap: true }), '');
+    assert.equal(target({ isGap: true }), null);
 });
 
 test('a groupId with characters that need escaping is encoded', () => {
-    assert.equal(announcementLinkPathFor({ groupId: 'a b/c', isGap: true }), '#/gaps/a%20b%2Fc');
+    assert.deepEqual(target({ groupId: 'a b/c', isGap: true }), {
+        kind: 'server',
+        path: '/#/gaps/a%20b%2Fc',
+    });
+});
+
+test('a finished album opens: the library album, else the album page, else nothing', () => {
+    const done = { outcome: 'done' as const, state: 'verified' };
+    assert.deepEqual(target({ ...done, albumId: 'al-1', rgid: 'rg-1' }), {
+        albumId: 'al-1',
+        kind: 'libraryAlbum',
+    });
+    assert.deepEqual(target({ ...done, albumId: '', rgid: 'rg-1' }), {
+        kind: 'albumPage',
+        rgid: 'rg-1',
+    });
+    assert.equal(target({ ...done, albumId: '', rgid: '' }), null);
+});
+
+test("couldn't get opens Downloads, and an outcome that says nothing opens nothing", () => {
+    assert.deepEqual(target({ state: 'failed' }), { kind: 'downloads' });
+    for (const outcome of ['cancelled', 'gaveUp', 'needsPick', 'running'] as const) {
+        assert.equal(target({ albumId: 'al-1', outcome, rgid: 'rg-1' }), null, outcome);
+    }
 });
 
 // --- gapAwaitingMatch --------------------------------------------------------

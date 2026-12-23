@@ -1,18 +1,68 @@
 import isElectron from 'is-electron';
 import { useEffect, useRef } from 'react';
 
+import i18n from '/@/i18n/i18n';
 import {
     announcementKindFor,
-    announcementLinkPathFor,
+    announcementTargetFor,
+    type AnnounceRow,
+    type AnnounceTarget,
 } from '/@/renderer/features/lbbot/hooks/fill-announce-logic';
 import { useLbBotWebUrl } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import {
     FillOutcome,
     useActiveFillsStore,
 } from '/@/renderer/features/lbbot/stores/active-fills.store';
+import {
+    externalAlbumPathFor,
+    libraryAlbumPath,
+} from '/@/renderer/features/lbbot/utils/external-paths';
+import { AppRoute } from '/@/renderer/router/routes';
+import { openAppPath } from '/@/renderer/utils/open-app-path';
 import { toast } from '/@/shared/components/toast/toast';
 
 const lbBot = isElectron() ? window.api.lbBot : null;
+
+/** The message's button for its target; none where there is nothing to open. */
+const openerFor = (
+    target: AnnounceTarget | null,
+    row: { album?: string; artist?: string },
+    webUrl: string,
+): undefined | { label: string; onClick: () => void } => {
+    switch (target?.kind) {
+        case 'albumPage':
+            return {
+                label: i18n.t('naviConnect.messages.openAlbum'),
+                onClick: () =>
+                    openAppPath(
+                        externalAlbumPathFor({
+                            artist: row.artist,
+                            rgid: target.rgid,
+                            title: row.album,
+                        }),
+                    ),
+            };
+        case 'downloads':
+            return {
+                label: i18n.t('naviConnect.messages.openDownloads'),
+                onClick: () => openAppPath(AppRoute.DOWNLOADS),
+            };
+        case 'libraryAlbum':
+            return {
+                label: i18n.t('naviConnect.messages.openAlbum'),
+                onClick: () => openAppPath(libraryAlbumPath(target.albumId)),
+            };
+        case 'server':
+            return webUrl
+                ? {
+                      label: i18n.t('naviConnect.messages.sortItOut'),
+                      onClick: () => window.open(`${webUrl}${target.path}`, '_blank'),
+                  }
+                : undefined;
+        default:
+            return undefined;
+    }
+};
 
 /**
  * navi-connect: say something when a fill finishes, wherever the user happens to be.
@@ -56,7 +106,7 @@ export const useFillAnnouncements = () => {
         return useActiveFillsStore.subscribe((state) => {
             const previous = seen.current ?? new Map();
             const rows = [
-                // Tagged with its origin explicitly — `announcementLinkPathFor`
+                // Tagged with its origin explicitly: `announcementTargetFor`
                 // needs to tell a gap from an album fill, and `'groupId' in row`
                 // cannot do that: `ActiveFill.groupId` exists on the type too,
                 // it just means something else (B-026 final review).
@@ -87,58 +137,49 @@ export const useFillAnnouncements = () => {
                 // `announcementKindFor` is the one place that tells the two apart.
                 const stalledPlacement =
                     'stalledPlacement' in row ? row.stalledPlacement === true : false;
-                const kind = announcementKindFor({
+                const settled: AnnounceRow = {
+                    groupId: row.groupId,
                     isGap: row.isGap,
                     outcome,
+                    rgid: 'rgid' in row ? row.rgid : undefined,
                     stalledPlacement,
                     state: row.state,
-                });
+                };
+                const kind = announcementKindFor(settled);
+                if (!kind) continue;
+                const action = openerFor(announcementTargetFor(settled), row, webUrlRef.current);
 
                 if (kind === 'done') {
-                    toast.success({ message: `${name} is in your library.` });
-                    void lbBot?.notify('Download finished', `${name} is in your library.`);
+                    const message = i18n.t('naviConnect.messages.done', { name });
+                    toast.success({ action, message });
+                    void lbBot?.notify('Download finished', message);
                 } else if (kind === 'needsSorting') {
                     // The files downloaded but need a human in lb-bot's own workspace
                     // (a rename/move it can't do on its own) — this is not a failure,
                     // and must not read like one or send the user hunting for a retry
                     // that would only refetch what's already on disk.
                     //
-                    // The link target is decided by `announcementLinkPathFor`, not
-                    // here: a gap's `groupId` is the review group lb-bot's Fill-gaps
-                    // page is keyed on, but an album fill's `groupId` at `needs_match`
-                    // is an import-recovery record id, not a review group, and
-                    // `#/gaps/<that id>` 404s ("Group not found") — see the module
-                    // doc comment for the full story (B-026 final review).
-                    const linkPath = announcementLinkPathFor({
-                        groupId: row.groupId,
-                        isGap: row.isGap,
-                    });
-                    const link =
-                        linkPath && webUrlRef.current ? `${webUrlRef.current}/${linkPath}` : '';
-                    const body = `Downloaded ${name} — needs sorting out in lb-bot.`;
-                    // Mantine's `NotificationData` extends `ElementProps<'div', ...>`,
-                    // so `onClick` reaches the rendered toast (same `window.open`
-                    // the gaps box uses for "Open in lb-bot"), so the toast CAN
-                    // carry the link after all. The main-process `notify` IPC still
-                    // cannot: it only takes {title, body} (`lbbot-notify` in
-                    // `src/main/features/core/lbbot/index.ts`) and its click handler
-                    // just refocuses the window, same as every other lb-bot
-                    // notification — so the desktop notification stays text-only.
-                    toast.info({
-                        message: link ? `${body} Click to open it in lb-bot.` : body,
-                        onClick: link ? () => window.open(link, '_blank') : undefined,
-                    });
-                    void lbBot?.notify('Needs sorting out', body);
-                } else if (kind === 'couldntGet') {
+                    // The desktop notification stays text-only: it takes {title, body}
+                    // (`lbbot-notify` in `src/main/features/core/lbbot/index.ts`) and its
+                    // click handler just refocuses the window.
+                    const message = i18n.t('naviConnect.messages.needsSorting', { name });
+                    toast.info({ action, message });
+                    void lbBot?.notify('Needs sorting out', message);
+                } else {
+                    const message = i18n.t('naviConnect.messages.couldntGet', { name });
                     toast.error({
+                        action,
                         // lb-bot's own sentence names the cause — "103 peers offered
                         // 2,047 files, but none in FLAC…" — and is far more use than
                         // any wording of ours.
                         message: row.reason
-                            ? `Couldn't get ${name}: ${row.reason}`
-                            : `Couldn't get ${name}.`,
+                            ? i18n.t('naviConnect.messages.couldntGetWhy', {
+                                  name,
+                                  reason: row.reason,
+                              })
+                            : message,
                     });
-                    void lbBot?.notify("Download didn't work", `Couldn't get ${name}.`);
+                    void lbBot?.notify("Download didn't work", message);
                 }
             }
 

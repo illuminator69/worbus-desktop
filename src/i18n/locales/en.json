@@ -477,8 +477,9 @@
             "setExpiration": "Set expiration",
             "setExpiration_description": "Leave empty to use the server default expiration",
             "setExpiration_serverDefault": "Server default",
-            "success": "Share link copied to clipboard (or click here to open)",
-            "successMustClick": "Share created successfully. Click here to open",
+            "copied": "Share link copied to the clipboard.",
+            "created": "Share created.",
+            "openLink": "Open link",
             "expireInvalid": "Expiration must be in the future",
             "createFailed": "Failed to create share (is sharing enabled?)"
         },
@@ -914,6 +915,7 @@
             "library": "Library",
             "fresh": "Fresh",
             "activity": "Activity",
+            "downloads": "Downloads",
             "wishlist": "Wishlist",
             "statistics": "Statistics",
             "savedQueues": "Saved queues",
@@ -2329,6 +2331,18 @@
             "radioOf": "{{name}} radio",
             "viaNavidrome": "via Navidrome",
             "yourMix": "Your mix"
+        },
+        "messages": {
+            "couldntGet": "Couldn't get {{name}}.",
+            "couldntGetWhy": "Couldn't get {{name}}: {{reason}}",
+            "done": "{{name}} is in your library.",
+            "needsSorting": "Downloaded {{name}}. It needs sorting out on the server page.",
+            "openAlbum": "Open album",
+            "openDownloads": "Open Downloads",
+            "openWishlist": "Open wishlist",
+            "sortItOut": "Sort it out",
+            "started": "Getting {{name}} in {{format}} from {{peer}}.",
+            "startedNoFormat": "Getting {{name}} from {{peer}}."
         },
         "getArtist": {
             "add_one": "Add {{count}} to the wishlist",

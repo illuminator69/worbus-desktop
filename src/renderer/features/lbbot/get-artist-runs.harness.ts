@@ -17,7 +17,7 @@ test('one_run_at_a_time', () => {
     assert.equal(runs.start('a', 3), true);
     assert.equal(runs.start('a', 3), false);
     assert.equal(runs.start('b', 2), false, 'not even for another artist');
-    runs.finish('a', 'Added 3 albums.');
+    runs.finish('a', 'Added 3 albums.', 3);
     assert.equal(runs.start('b', 2), true);
 });
 
@@ -25,9 +25,10 @@ test('a_reopen_sees_the_running_run', () => {
     const runs = createRunStore();
     runs.start('a', 4);
     runs.progress('a', 1, 4);
-    assert.deepEqual(runs.get('a'), { done: 1, result: null, total: 4 });
-    runs.finish('a', 'Added 4 albums.');
-    assert.deepEqual(runs.get('a'), { done: 4, result: 'Added 4 albums.', total: 4 });
+    assert.deepEqual(runs.get('a'), { added: 0, done: 1, result: null, total: 4 });
+    runs.finish('a', 'Added 4 albums.', 4);
+    // How many were added, beside the sentence: above 0 the box offers the wishlist.
+    assert.deepEqual(runs.get('a'), { added: 4, done: 4, result: 'Added 4 albums.', total: 4 });
     assert.equal(runs.get('b'), null);
 });
 
@@ -36,7 +37,7 @@ test('closing_clears_only_a_finished_run', () => {
     runs.start('a', 2);
     runs.clearIfDone('a');
     assert.notEqual(runs.get('a'), null, 'a running run survives a close');
-    runs.finish('a', 'Added 2 albums.');
+    runs.finish('a', 'Added 2 albums.', 2);
     runs.clearIfDone('a');
     assert.equal(runs.get('a'), null);
 });
@@ -47,7 +48,7 @@ test('subscribers_hear_every_change', () => {
     const stop = runs.subscribe(() => (heard += 1));
     runs.start('a', 1);
     runs.progress('a', 1, 1);
-    runs.finish('a', 'Added 1 album.');
+    runs.finish('a', 'Added 1 album.', 1);
     stop();
     runs.clearIfDone('a');
     assert.equal(heard, 3);
@@ -61,7 +62,7 @@ test('the_store_names_the_artist_whose_run_is_going', () => {
     assert.equal(runs.busyLabel(), null);
     runs.start('a', 3, 'Linkin Park');
     assert.equal(runs.busyLabel(), 'Linkin Park');
-    runs.finish('a', 'Added 3 albums.');
+    runs.finish('a', 'Added 3 albums.', 3);
     assert.equal(runs.busyLabel(), null);
     runs.start('b', 2);
     assert.equal(runs.busyLabel(), '');

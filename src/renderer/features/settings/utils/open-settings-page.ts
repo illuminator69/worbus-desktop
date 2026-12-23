@@ -1,21 +1,12 @@
-import { closeAllModals } from '@mantine/modals';
-
 import { AppRoute } from '/@/renderer/router/routes';
-import { useFullScreenPlayerStore } from '/@/renderer/store/full-screen-player.store';
+import { openAppPath } from '/@/renderer/utils/open-app-path';
 
 /**
  * Every Settings button and menu item opens the one settings page. No router hook: the native menu's
- * effect is rendered above `<HashRouter>`, so this moves the hash itself, as `openSearchPage` does.
- * The full-screen player and visualizer lie over the page and close on a page change; on the settings
- * page already there is none, so they are closed here.
+ * effect is rendered above `<HashRouter>` (`openAppPath`).
  */
 export const openSettingsPage = (): void => {
-    // A window left open (Manage servers) would cover the page.
-    closeAllModals();
-    if (window.location.hash.replace(/[?].*$/, '') !== `#${AppRoute.SETTINGS}`) {
-        window.location.hash = AppRoute.SETTINGS;
-    }
-    useFullScreenPlayerStore
-        .getState()
-        .actions.setStore({ expanded: false, visualizerExpanded: false });
+    const here = window.location.hash.replace(/^#/, '');
+    // On the settings page already, its own section stays.
+    openAppPath(here.replace(/[?].*$/, '') === AppRoute.SETTINGS ? here : AppRoute.SETTINGS);
 };

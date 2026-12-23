@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 
 import styles from './get-artist-box.module.css';
 
@@ -31,6 +32,7 @@ import {
     usePageBoxOpen,
 } from '/@/renderer/features/page-box/page-box';
 import { pageBoxes, pageBoxKey } from '/@/renderer/features/page-box/page-boxes';
+import { AppRoute } from '/@/renderer/router/routes';
 import { Button } from '/@/shared/components/button/button';
 import { Checkbox } from '/@/shared/components/checkbox/checkbox';
 import { Group } from '/@/shared/components/group/group';
@@ -144,7 +146,7 @@ const GetArtistBody = ({
             chosen.map((item) => ({ artist: artistName, rgid: item.rgid, title: item.title })),
             (done, total) => getArtistRuns.progress(routeId, done, total),
         );
-        getArtistRuns.finish(routeId, addedSentence(added, failed, listed));
+        getArtistRuns.finish(routeId, addedSentence(added, failed, listed), added);
     };
 
     const offerLine = (): string => {
@@ -193,6 +195,19 @@ const GetArtistBody = ({
                 <Text data-get-artist-wait="" isMuted size="sm">
                     {t(waitForKey(waitingFor), { artist: iso(waitingFor || '') })}
                 </Text>
+            )}
+            {run !== null && run.added > 0 && (
+                <Group gap="sm">
+                    <Button
+                        component={Link}
+                        data-get-artist-wishlist=""
+                        size="compact-sm"
+                        to={AppRoute.WISHLIST}
+                        variant="default"
+                    >
+                        {t('naviConnect.messages.openWishlist')}
+                    </Button>
+                </Group>
             )}
             {run === null && items.length > 0 && (
                 <Group gap="sm">

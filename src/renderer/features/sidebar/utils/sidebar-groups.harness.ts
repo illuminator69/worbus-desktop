@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import type { SidebarContext, SidebarEntry, SidebarGroup } from './sidebar-groups.ts';
 
 import { downloadsShown } from '../../../../shared/utils/lbbot-mode.ts';
+import { activityPageCopy } from '../../lbbot/components/wishlist-copy.ts';
 import { attentionCount, sidebarGroups } from './sidebar-groups.ts';
 
 /**
@@ -369,4 +371,21 @@ test('the attention badge is an admin one; Activity itself follows downloads', (
         undefined,
         'off: the failures are an admin matter',
     );
+});
+
+// 2026-12-23: the row and the page it opens have one name, whatever downloading is.
+test('the_row_is_called_what_its_page_is_called', () => {
+    const en = JSON.parse(
+        readFileSync(new URL('../../../../i18n/locales/en.json', import.meta.url), 'utf8'),
+    );
+    const resolve = (key: string) =>
+        key.split('.').reduce((node, part) => node?.[part], en) as unknown as string;
+    for (const downloadsShown of [true, false]) {
+        const model = sidebarGroups(everyGate({ admin: true, attentionCount: 1, downloadsShown }));
+        const row = group(model.groups, 'you')!.entries.find((e) => e.id === 'activity')!;
+        const title = resolve(activityPageCopy(downloadsShown).title.key);
+        assert.equal(row.label, title);
+        // The component says the row's name from its own key.
+        assert.equal(resolve(`page.sidebar.${row.named ?? row.id}`), title);
+    }
 });

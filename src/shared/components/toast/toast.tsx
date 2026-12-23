@@ -11,7 +11,14 @@ import clsx from 'clsx';
 
 import styles from './toast.module.css';
 
-interface NotificationProps extends Omit<NotificationData, 'message'> {
+import { Button } from '/@/shared/components/button/button';
+
+interface NotificationProps extends Omit<NotificationData, 'message' | 'onClick'> {
+    /**
+     * A button under the message, which opens what the message names. The message itself is never the
+     * target: a press on × reaches its click too.
+     */
+    action?: { label: string; onClick: () => void };
     message?: string;
     onClose?: () => void;
     type?: 'error' | 'info' | 'success' | 'warning';
@@ -24,8 +31,12 @@ const getTitle = (type: NotificationProps['type']) => {
     return 'Info';
 };
 
-const showToast = ({ message, onClose, type, ...props }: NotificationProps) => {
-    return notifications.show({
+/** Long enough to read the message and reach its button (Mantine's own four seconds are not). */
+const ACTION_CLOSE_MS = 8000;
+
+const showToast = ({ action, message, onClose, type, ...props }: NotificationProps) => {
+    const id: string = notifications.show({
+        ...(action ? { autoClose: ACTION_CLOSE_MS } : {}),
         ...props,
         classNames: {
             body: styles.body,
@@ -40,12 +51,33 @@ const showToast = ({ message, onClose, type, ...props }: NotificationProps) => {
             }),
             title: styles.title,
         },
-        message: message ?? '',
+        message: action ? (
+            <>
+                {message}
+                <Button
+                    className={styles.action}
+                    data-toast-action=""
+                    onClick={() => {
+                        hideNotification(id);
+                        action.onClick();
+                    }}
+                    // Enter and Space press the button, not the page's own play keys.
+                    onKeyDown={(event) => event.stopPropagation()}
+                    size="compact-sm"
+                    variant="default"
+                >
+                    {action.label}
+                </Button>
+            </>
+        ) : (
+            (message ?? '')
+        ),
         onClose,
         title: getTitle(type),
         withBorder: true,
         withCloseButton: true,
     });
+    return id;
 };
 
 export const toast = {
