@@ -11,9 +11,16 @@ import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
 import artistStyles from '/@/renderer/features/artists/components/album-artist-detail-content.module.css';
 import { LbBotDiscographyPrefetch } from '/@/renderer/features/artists/components/lbbot-discography-prefetch';
 import { Discography } from '/@/renderer/features/discography/components/discography';
+import { useDiscographyItems } from '/@/renderer/features/discography/hooks/use-discography-items';
+import { FollowButton } from '/@/renderer/features/lbbot/components/follow-control';
+import {
+    GetArtistBox,
+    GetArtistButton,
+} from '/@/renderer/features/lbbot/components/get-artist-box';
 import {
     useEffectiveArtistMbid,
     useIndexMirrorReady,
+    useLbBotAvailable,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { LibraryBackgroundOverlay } from '/@/renderer/features/shared/components/library-background-overlay';
@@ -24,6 +31,7 @@ import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-e
 import { AppRoute } from '/@/renderer/router/routes';
 import { useCurrentServer, useCurrentServerId } from '/@/renderer/store';
 import { useCoverHeaderWash } from '/@/renderer/themes/cover/use-cover-header-wash';
+import { Group } from '/@/shared/components/group/group';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Album, AlbumListSort, LibraryItem, SortOrder } from '/@/shared/types/domain-types';
 
@@ -80,6 +88,10 @@ const ArtistDiscographyRouteContent = () => {
     const tagMbid = detailQuery.data?.mbz;
     const artistMbid = useEffectiveArtistMbid(routeId, tagMbid);
 
+    // The Discography's own items (the same query), for "Get this artist".
+    const available = useLbBotAvailable();
+    const { discography, items } = useDiscographyItems({ artistMbid, ndId: routeId, owned });
+
     const artistLink = artistId
         ? generatePath(AppRoute.LIBRARY_ARTISTS_DETAIL, { artistId })
         : generatePath(AppRoute.LIBRARY_ALBUM_ARTISTS_DETAIL, { albumArtistId: routeId });
@@ -129,8 +141,29 @@ const ArtistDiscographyRouteContent = () => {
                         ref={headerRef}
                         title={artistName}
                         titleTo={artistLink}
-                    />
+                    >
+                        {/* As on the page of an artist the library does not have. Its height is
+                            kept, so an answer that leaves no button moves nothing. */}
+                        {available && (
+                            <Group gap="xs" mih={26} mt="sm">
+                                {artistMbid && <FollowButton mbid={artistMbid} name={artistName} />}
+                                <GetArtistButton
+                                    items={items}
+                                    loading={discography.isLoading}
+                                    routeId={routeId}
+                                />
+                            </Group>
+                        )}
+                    </LibraryHeader>
                     <div className={artistStyles.contentContainer}>
+                        <div className={artistStyles.underHero}>
+                            <GetArtistBox
+                                artistName={artistName}
+                                items={items}
+                                key={routeId}
+                                routeId={routeId}
+                            />
+                        </div>
                         <div className={artistStyles.detailContainer}>
                             <Discography
                                 artistMbid={artistMbid}

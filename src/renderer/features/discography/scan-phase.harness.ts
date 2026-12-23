@@ -176,6 +176,10 @@ test('the running line never says a percentage or a count', () => {
 test('never says why it cannot scan when it cannot', () => {
     assert.match(line('never'), /Find missing albums/);
     assert.match(line('never', { scannable: false }), /MusicBrainz id/);
+    // Nothing of theirs in the library: nothing can be "missing" from it.
+    assert.equal(line('never', { owned: false }), "Worbus hasn't looked up this artist yet.");
+    assert.equal(line('never', { owned: true }), line('never'));
+    assert.match(line('never', { owned: false, scannable: false }), /MusicBrainz id/);
     assert.match(line('empty'), /found no releases/);
     assert.equal(line('unavailable'), '');
 });

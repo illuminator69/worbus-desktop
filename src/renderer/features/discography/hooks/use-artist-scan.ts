@@ -44,6 +44,8 @@ export interface ArtistScan {
     /** A scan this visit saw run has really finished (`justScanned`). */
     justScanned: boolean;
     line: string;
+    /** The library has something by the artist: the words say "missing", else "releases". */
+    owned: boolean;
     phase: ScanPhase;
     scannable: boolean;
     start: () => void;
@@ -60,8 +62,9 @@ export const useArtistScan = (args: {
     artistName: string;
     discography: LbBotDiscographyRead;
     ndId: string;
+    owned: boolean;
 }): ArtistScan => {
-    const { artistMbid, artistName, discography, ndId } = args;
+    const { artistMbid, artistName, discography, ndId, owned } = args;
     const available = useLbBotAvailable();
     // `useIndexArtist`'s own `pending` lasts its whole poll; the phase needs only the start request.
     const { error, indexArtist, note } = useIndexArtist(ndId);
@@ -168,10 +171,12 @@ export const useArtistScan = (args: {
             error: scan?.error ?? '',
             justScanned: finished,
             nowMs: now,
+            owned,
             scannable,
             scannedAtMs,
             stale: data?.stale ?? false,
         }),
+        owned,
         phase,
         scannable,
         start: () => {

@@ -7,6 +7,16 @@
     min-width: 0;
 }
 
+/* The filters, folded while there is nothing to filter: the column's gap folds with them. */
+.filters {
+    min-width: 0;
+    margin-bottom: -10px;
+}
+
+.filters-body {
+    padding-bottom: 10px;
+}
+
 /* The artist match box, absent until asked for: closed, it takes back the column's gap. */
 .match-box {
     min-width: 0;

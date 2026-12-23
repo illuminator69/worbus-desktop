@@ -227,6 +227,8 @@ export const scanLine = (
         /** A scan ran and ended during this visit: the idle line says so. */
         justScanned?: boolean;
         nowMs: number;
+        /** False: the library has nothing by the artist, so nothing is "missing" from it. */
+        owned?: boolean;
         scannable?: boolean;
         scannedAtMs: null | number;
         stale: boolean;
@@ -242,8 +244,11 @@ export const scanLine = (
             if (!input.scannedAtMs) return '';
             return `${describeScan(input.scannedAtMs, input.nowMs)}${input.stale ? ' · out of date' : ''}`;
         case 'never':
-            return input.scannable === false
-                ? "lb-bot needs this artist's MusicBrainz id and name to look up its releases."
+            if (input.scannable === false) {
+                return "lb-bot needs this artist's MusicBrainz id and name to look up its releases.";
+            }
+            return input.owned === false
+                ? "Worbus hasn't looked up this artist yet."
                 : 'Not scanned yet. Find missing albums looks up every release on MusicBrainz.';
         case 'running':
             return input.counted

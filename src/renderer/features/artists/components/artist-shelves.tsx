@@ -97,7 +97,13 @@ export const ArtistShelves = ({
         ndId,
         owned,
     });
-    const scan = useArtistScan({ artistMbid, artistName, discography, ndId });
+    const scan = useArtistScan({
+        artistMbid,
+        artistName,
+        discography,
+        ndId,
+        owned: owned.length > 0,
+    });
     const releaseTypeItems = useArtistReleaseTypeItems();
     const rows = useGridRows(LibraryItem.ALBUM, ItemListKey.ALBUM);
     const controls = useDefaultItemListControls();

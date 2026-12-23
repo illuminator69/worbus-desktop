@@ -330,6 +330,7 @@ export const AlbumArtistDetailHeader = forwardRef<HTMLDivElement, AlbumArtistDet
                                   {
                                       expanded: getArtist.isOpen,
                                       icon: 'add' as const,
+                                      keepLabel: true,
                                       key: 'get-artist',
                                       label: t('naviConnect.getArtist.button'),
                                       leaving: getArtist.leaving,

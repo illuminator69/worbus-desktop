@@ -153,6 +153,16 @@
     display: none;
 }
 
+/* A button that keeps its label in a folded row (Get this artist), until its place collapses. */
+.row:not([data-mode='full']) .button[data-keep-label='true']:not([data-leaving='true']) {
+    width: auto;
+    padding: 0 16px;
+}
+
+.row:not([data-mode='full']) .button[data-keep-label='true'] .label {
+    display: inline;
+}
+
 /* Even the icon row does not fit: the end group starts its own line at the left, under Play. */
 .row[data-mode='stacked'] .end {
     margin-left: 0;

@@ -12,7 +12,11 @@ export const RescanControl = ({ scan }: { scan: ArtistScan }) => {
     if (scan.phase === 'unavailable') return null;
     const running = scan.phase === 'running';
     const disabled = running || !scan.scannable || !scan.available;
-    const label = t(`naviConnect.discography.scan.control.${scan.phase}`);
+    const label = t(
+        `naviConnect.discography.scan.control.${
+            scan.phase === 'never' && !scan.owned ? 'neverNotOwned' : scan.phase
+        }`,
+    );
     return (
         <Button
             aria-disabled={disabled}

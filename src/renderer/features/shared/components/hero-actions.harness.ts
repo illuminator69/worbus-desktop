@@ -118,6 +118,8 @@ test('theCollapseDoesNotOscillate', () => {
 
 test('collapsedButtonsKeepTheirNames', () => {
     const source = read('./hero-actions.tsx');
+    // A row folds; a button that keeps its label (Get this artist) does not fold with it.
+    assert.match(source, /const folded = rowFolded && !action\.keepLabel;/);
     // Folded, a button's label is its accessible name and the app's Tooltip.
     assert.match(source, /aria-label=\{folded \? action\.label : undefined\}/);
     assert.match(source, /<Tooltip[\s\S]*?disabled=\{!folded\}[\s\S]*?label=\{action\.label\}/);
@@ -130,6 +132,26 @@ test('collapsedButtonsKeepTheirNames', () => {
     );
     const css = read('./hero-actions.module.css');
     assert.match(css, /\.row\[data-mode='full'\]|\.row:not\(\[data-mode='full'\]\) \.label/);
+});
+
+test('aButtonThatKeepsItsLabelStaysAButton', () => {
+    const source = read('./hero-actions.tsx');
+    assert.match(source, /data-keep-label=\{action\.keepLabel \? 'true' : undefined\}/);
+    // Its width is part of the row's: the flag is in what invalidates the measurements.
+    assert.match(source, /\[action\.label, action\.icon, action\.keepLabel\]/);
+    const css = read('./hero-actions.module.css');
+    // Leaving (B-504) collapses it all the same.
+    const rule =
+        /\.row:not\(\[data-mode='full'\]\) \.button\[data-keep-label='true'\]:not\(\[data-leaving='true'\]\) \{([^}]*)\}/.exec(
+            css,
+        )?.[1] ?? '';
+    assert.match(rule, /width: auto;/);
+    assert.match(rule, /padding: 0 16px;/);
+    assert.match(css, /\.button\[data-keep-label='true'\] \.label \{\s*display: inline;/);
+    // Only what a newcomer would not know from a "+".
+    const artist = read('../../artists/components/album-artist-detail-header.tsx');
+    assert.equal(artist.match(/keepLabel: true/g)?.length, 1);
+    assert.match(artist, /keepLabel: true,\s+key: 'get-artist'/);
 });
 
 test('everyLabelledHeroButtonHasAnIcon', () => {

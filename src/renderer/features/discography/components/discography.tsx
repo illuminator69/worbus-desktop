@@ -21,6 +21,7 @@ import { useDiscographyItems } from '/@/renderer/features/discography/hooks/use-
 import { useDiscographyView } from '/@/renderer/features/discography/hooks/use-discography-view';
 import { type ReleaseKind } from '/@/renderer/features/discography/release-kind';
 import { ArtistMatchBox } from '/@/renderer/features/lbbot/components/artist-match-box';
+import { Fold } from '/@/renderer/features/motion/fold';
 import { useArrival } from '/@/renderer/features/motion/use-arrival';
 import { pageBoxKey } from '/@/renderer/features/page-box/page-boxes';
 import { useContainerQuery } from '/@/renderer/hooks';
@@ -101,7 +102,13 @@ export const Discography = ({ artistMbid, artistName, ndId, owned, tagMbid }: Di
                 : urlView,
         [lbPopularity, urlView],
     );
-    const scan = useArtistScan({ artistMbid, artistName, discography, ndId });
+    const scan = useArtistScan({
+        artistMbid,
+        artistName,
+        discography,
+        ndId,
+        owned: !!owned?.length,
+    });
     const matchKey = pageBoxKey('artistMatch', ndId);
     const releaseTypeItems = useArtistReleaseTypeItems();
     const [search, setSearch] = useState('');
@@ -111,7 +118,10 @@ export const Discography = ({ artistMbid, artistName, ndId, owned, tagMbid }: Di
     const controls = useDefaultItemListControls();
     const searchRef = useRef<HTMLInputElement>(null);
     const binding = useSettingsStore((state) => state.hotkeys.bindings.localSearch);
-    useHotkeys([[binding.hotkey, () => searchRef.current?.focus()]]);
+    // Nothing to filter yet (an artist never looked up): the filters are folded away, and so is
+    // their shortcut.
+    const filterable = items.length > 0;
+    useHotkeys([[binding.hotkey, () => filterable && searchRef.current?.focus()]]);
 
     const shown = useMemo(() => {
         const needle = debouncedSearch.trim().toLowerCase();
@@ -173,16 +183,22 @@ export const Discography = ({ artistMbid, artistName, ndId, owned, tagMbid }: Di
             data-view-sort={view.sort}
             data-view-type={view.type}
         >
-            <FilterBar
-                items={items}
-                known={known}
-                lbPopularity={lbPopularity}
-                search={search}
-                searchRef={searchRef}
-                setSearch={setSearch}
-                setView={setView}
-                view={view}
-            />
+            <div className={styles.filters}>
+                <Fold name="discography-filters" open={filterable}>
+                    <div className={styles.filtersBody}>
+                        <FilterBar
+                            items={items}
+                            known={known}
+                            lbPopularity={lbPopularity}
+                            search={search}
+                            searchRef={searchRef}
+                            setSearch={setSearch}
+                            setView={setView}
+                            view={view}
+                        />
+                    </div>
+                </Fold>
+            </div>
             {/* Nothing from an lb-bot that is not set up or cannot be reached: no Fix match either. */}
             <ScanBar match={discography.data && scan.canMatch ? matchKey : null} scan={scan} />
             <div className={styles.matchBox}>

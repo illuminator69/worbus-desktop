@@ -39,6 +39,8 @@ export interface HeroAction {
     expanded?: boolean;
     /** Required: a narrow column folds the button to it (B-284). */
     icon: AppIconSelection;
+    /** Its label stays when the row folds: an action whose icon alone says nothing. */
+    keepLabel?: boolean;
     key: string;
     label: string;
     /**
@@ -158,7 +160,7 @@ export const HeroActions = ({
     // What the row holds: a change (a language, the rating switched on, a font) invalidates both
     // widths.
     const contentKey = JSON.stringify([
-        actions.map((action) => [action.label, action.icon]),
+        actions.map((action) => [action.label, action.icon, action.keepLabel]),
         !!onRating,
         !!onFavorite,
         !!onMore,
@@ -170,7 +172,7 @@ export const HeroActions = ({
         widths: { key: contentKey },
     }));
     const { mode } = fit;
-    const folded = mode !== 'full';
+    const rowFolded = mode !== 'full';
 
     // Measures what is on screen (the mode last committed) and decides again. Read from effects
     // only, through a ref, so the observer below always runs the latest one.
@@ -223,6 +225,7 @@ export const HeroActions = ({
                 <Icon icon="mediaPlay" size={22} />
             </button>
             {actions.map((action) => {
+                const folded = rowFolded && !action.keepLabel;
                 const content = (
                     <>
                         {action.busy ? (
@@ -264,6 +267,7 @@ export const HeroActions = ({
                                 aria-hidden={action.reserved || undefined}
                                 aria-label={folded ? action.label : undefined}
                                 className={clsx(chipStyles.chip, styles.button)}
+                                data-keep-label={action.keepLabel ? 'true' : undefined}
                                 data-leaving={action.leaving ? 'true' : undefined}
                                 data-reserved={action.reserved ? 'true' : undefined}
                                 data-variant={action.variant}
