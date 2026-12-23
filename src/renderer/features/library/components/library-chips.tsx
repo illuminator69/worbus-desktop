@@ -6,7 +6,6 @@ import { Link, useLocation } from 'react-router';
 import styles from './library-chips.module.css';
 
 import { SidewaysRow } from '/@/renderer/components/sideways-row/sideways-row';
-import { useDiscoverCapabilities } from '/@/renderer/features/discover/use-discover-capabilities';
 import { useMirrorShown } from '/@/renderer/features/lbbot/index-mirror/index-mirror';
 import { LIBRARY_TAB_ROUTES } from '/@/renderer/features/library/library-routes';
 import {
@@ -24,13 +23,11 @@ import { Icon } from '/@/shared/components/icon/icon';
 export const useLibraryTabs = () => {
     const { t } = useTranslation();
     const hubConfigured = useMirrorShown();
-    const { hasSources } = useDiscoverCapabilities();
     const sidebarItems = useSidebarItems();
 
     return useMemo(() => {
         const tabs = libraryTabs({
             disabledIds: disabledSidebarIds(sidebarItems),
-            hasDiscoverSources: hasSources,
             hubConfigured,
             routes: LIBRARY_TAB_ROUTES,
         });
@@ -43,7 +40,7 @@ export const useLibraryTabs = () => {
             primary: tabs.primary.map(label),
             secondary: tabs.secondary.map(label),
         };
-    }, [hasSources, hubConfigured, sidebarItems, t]);
+    }, [hubConfigured, sidebarItems, t]);
 };
 
 // A list page binds Enter to "play the selection" app-wide, and the hotkey hook prevents the default

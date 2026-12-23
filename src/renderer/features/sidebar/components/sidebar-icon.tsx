@@ -1,3 +1,4 @@
+import { LuCompass } from 'react-icons/lu';
 import {
     RiAlbumFill,
     RiAlbumLine,
@@ -5,8 +6,6 @@ import {
     RiBarChart2Line,
     RiBookShelfFill,
     RiBookShelfLine,
-    RiCompassDiscoverFill,
-    RiCompassDiscoverLine,
     RiDownloadCloud2Fill,
     RiDownloadCloud2Line,
     RiFlag2Fill,
@@ -72,15 +71,14 @@ export const SidebarIcon = ({ active, name, route, size }: SidebarIconProps) => 
                 return <RiBookShelfLine size={size} />;
         }
         switch (route) {
+            // navi-connect: the search field's own glyph, so the two read as one place.
+            case AppRoute.BROWSE:
+                return <LuCompass size={size} />;
             // navi-connect: lb-bot acquisitions. A cloud, not the plain download arrow —
             // this is fetching a record the library never had, not caching one it has.
             case AppRoute.DOWNLOADS:
                 if (isActive) return <RiDownloadCloud2Fill size={size} />;
                 return <RiDownloadCloud2Line size={size} />;
-            // navi-connect: the Discover screen.
-            case AppRoute.EXPLORE:
-                if (isActive) return <RiCompassDiscoverFill size={size} />;
-                return <RiCompassDiscoverLine size={size} />;
             // navi-connect: new and upcoming releases from lb-bot.
             case AppRoute.FRESH:
                 if (isActive) return <RiFlashlightFill size={size} />;

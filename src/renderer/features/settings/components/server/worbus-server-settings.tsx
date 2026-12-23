@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import isElectron from 'is-electron';
 import { memo, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -22,10 +21,6 @@ import {
 } from './server-status';
 
 import {
-    clapAvailableKey,
-    useClapHub,
-} from '/@/renderer/features/discover/use-discover-capabilities';
-import {
     editServer,
     lookIfNotSet,
     lookOnNetwork,
@@ -41,11 +36,11 @@ import { useLbBotAvailable } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { Fold } from '/@/renderer/features/motion/fold';
 import { GrowBox } from '/@/renderer/features/motion/grow-box';
 import { useStationMode } from '/@/renderer/features/player/station/station-store';
+import { useClapProbe } from '/@/renderer/features/search/hooks/use-clap-probe';
 import { KEYWORDS } from '/@/renderer/features/settings/components/settings-keywords';
 import { SettingsSection } from '/@/renderer/features/settings/components/settings-section';
 import { useSettingSearchStore } from '/@/renderer/features/settings/store/search.store';
 import {
-    useAudioMuseSettings,
     useAuthStore,
     useHubSettings,
     useHubStore,
@@ -95,7 +90,6 @@ const useNowAfter = (attemptAt: number, running: boolean): number => {
  */
 const ServerStatus = memo(() => {
     const settings = useHubSettings();
-    const audioMuse = useAudioMuseSettings();
     const connected = useHubStore((s) => s.connected);
     const authRefused = useHubStore((s) => s.authRefused);
     const attemptAt = useHubStore((s) => s.attemptAt);
@@ -104,15 +98,8 @@ const ServerStatus = memo(() => {
     const speakers = useHubStore((s) => s.devices.filter((d) => d.bridgedBy).length);
     const libraryTools = useLbBotAvailable();
     const stations = useStationMode();
-    // Reads the probe's cached answer only (enabled: false): no request is made here. Another
-    // screen (Library chips, Discover) runs the probe; until it has, `clap.data` is undefined and
-    // the AudioMuse line is left out.
-    const clapHub = useClapHub();
-    const clap = useQuery<boolean>({
-        enabled: false,
-        queryFn: () => Promise.resolve(false),
-        queryKey: clapAvailableKey(audioMuse, clapHub),
-    });
+    // The search field's own probe: its cached answer, and nothing is said until it has one.
+    const clap = useClapProbe();
 
     const signedIn = useHubStore((s) => s.authSignedIn);
     const authKnown = useHubStore((s) => s.authKnown);
@@ -170,7 +157,7 @@ const ServerStatus = memo(() => {
         ...(link === 'connected' && serverVersion ? [{ id: 'version', text: serverVersion }] : []),
         ...(link === 'connected'
             ? capabilityLines({
-                  clap: clap.data,
+                  clap: clap.data?.available,
                   libraryTools,
                   libraryToolsRefused: libraryRefused,
                   libraryToolsTooOld: libraryTooOld,

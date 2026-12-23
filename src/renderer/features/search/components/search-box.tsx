@@ -25,6 +25,7 @@ import {
 } from '/@/renderer/features/search/model/search-focus';
 import { PANEL_CAPS, type Row, rowHasMenu } from '/@/renderer/features/search/model/search-model';
 import { useLibraryContextMenu } from '/@/renderer/features/shared/hooks/use-library-context-menu';
+import { isBrowsePath } from '/@/renderer/features/sidebar/utils/route-selected';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useAppStore, useAppStoreActions, useHotkeySettings } from '/@/renderer/store';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
@@ -35,12 +36,6 @@ import { type Song } from '/@/shared/types/domain-types';
 
 const MOD_LABEL = /Mac/i.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
 
-/** Browse is selected on its own pages (Genres is one of them) and on Fresh and Explore. */
-export const isBrowsePath = (pathname: string): boolean =>
-    pathname.startsWith('/browse') ||
-    pathname === AppRoute.EXPLORE ||
-    pathname.startsWith('/fresh');
-
 /**
  * The top bar's field and the quick panel under it. The text is the page's query on the search page
  * (shared through the URL, the panel stays shut there) and local state everywhere else.
@@ -48,7 +43,7 @@ export const isBrowsePath = (pathname: string): boolean =>
 export const SearchBox = () => {
     const { t } = useTranslation();
     const navigate = useNavigate();
-    const { pathname } = useLocation();
+    const { pathname, search } = useLocation();
     const [params, setParams] = useSearchParams();
     const { bindings } = useHotkeySettings();
     const openMenu = useLibraryContextMenu();
@@ -288,7 +283,7 @@ export const SearchBox = () => {
                         <ActionIcon
                             aria-label={t('naviConnect.search.browse')}
                             className={styles.round}
-                            data-selected={isBrowsePath(pathname)}
+                            data-selected={isBrowsePath(pathname, search)}
                             icon="browse"
                             onClick={() => navigate(AppRoute.BROWSE)}
                             size="compact-md"

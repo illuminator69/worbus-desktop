@@ -1,7 +1,7 @@
 /**
  * F6: the Library frame's chips (design brief 7.2): Artists, Albums, Tracks; a divider; Mixes,
  * Playlists, Genres, Folders, Radio stations; and More for what the board does not draw (the album
- * artist table, all artists, Favorites, Discover). Each chip is a route; no path moves. The old sidebar
+ * artist table, all artists, Favorites). Each chip is a route; no path moves. The old sidebar
  * items' switches keep their meaning and now gate the chips they used to gate. Pure (routes as strings,
  * English default labels the component re-labels by id), for the harness.
  */
@@ -13,7 +13,6 @@ export type LibraryTabId =
     | 'albums'
     | 'allArtists'
     | 'artists'
-    | 'discover'
     | 'favorites'
     | 'folders'
     | 'genres'
@@ -27,7 +26,6 @@ export type LibraryTabs = { more: LibraryTab[]; primary: LibraryTab[]; secondary
 export type LibraryTabsContext = {
     /** The persisted sidebar items switched off, by their old ids ('Genres', 'Radio', ...). */
     disabledIds: readonly string[];
-    hasDiscoverSources: boolean;
     /** The hub setting is configured (not only connected): the Mixes chip does not come and go. */
     hubConfigured: boolean;
     routes: Record<LibraryTabId, string>;
@@ -38,7 +36,6 @@ const LABELS: Record<LibraryTabId, string> = {
     albums: 'Albums',
     allArtists: 'All artists',
     artists: 'Artists',
-    discover: 'Discover',
     favorites: 'Favorites',
     folders: 'Folders',
     genres: 'Genres',
@@ -74,7 +71,6 @@ export const libraryTabs = (ctx: LibraryTabsContext): LibraryTabs => {
     const secondary: LibraryTabId[] = ['playlists', 'genres', 'folders', 'radio'];
     if (ctx.hubConfigured) secondary.unshift('mixes');
     const more: LibraryTabId[] = ['albumArtists', 'allArtists', 'favorites'];
-    if (ctx.hasDiscoverSources) more.push('discover');
 
     return {
         more: pick(more),

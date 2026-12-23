@@ -2,13 +2,12 @@ import type { LibraryTabId } from '/@/renderer/features/library/library-tabs';
 
 import { AppRoute } from '/@/renderer/router/routes';
 
-/** Each chip's page. Discover and Favorites (under More) are outside the frame. */
+/** Each chip's page. Favorites (under More) is outside the frame. */
 export const LIBRARY_TAB_ROUTES: Record<LibraryTabId, string> = {
     albumArtists: AppRoute.LIBRARY_ALBUM_ARTISTS,
     albums: AppRoute.LIBRARY_ALBUMS,
     allArtists: AppRoute.LIBRARY_ARTISTS,
     artists: AppRoute.LIBRARY,
-    discover: AppRoute.EXPLORE,
     favorites: AppRoute.FAVORITES,
     folders: AppRoute.LIBRARY_FOLDERS,
     genres: AppRoute.LIBRARY_GENRES,

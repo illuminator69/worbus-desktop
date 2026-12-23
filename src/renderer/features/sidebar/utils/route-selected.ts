@@ -1,6 +1,17 @@
+/** Browse's pages: its own four, Discover, and Fresh with the artists you follow. */
+export const BROWSE_ROUTES: readonly string[] = [
+    '/browse',
+    '/browse/charts',
+    '/browse/genres',
+    '/browse/picks',
+    '/explore',
+    '/fresh',
+    '/fresh/following',
+];
+
 /**
- * Whether the current address selects a row that lists routes (the Library row). The genres page
- * opened from Browse (`?from=browse`) belongs to Browse, so Library does not claim it.
+ * Whether the current address selects a row that lists routes (the Library row, the Browse row). The
+ * genres page opened from Browse (`?from=browse`) belongs to Browse, so Library does not claim it.
  */
 export const routeSelected = (
     selectedRoutes: readonly string[],
@@ -8,10 +19,18 @@ export const routeSelected = (
     search: string,
 ): boolean => {
     if (path === '/library/genres' && new URLSearchParams(search).get('from') === 'browse') {
-        return false;
+        return selectedRoutes.includes('/browse');
     }
     return selectedRoutes.includes(path);
 };
+
+/** Whether an address is one of Browse's: the search field's compass, by the sidebar row's rule. */
+export const isBrowsePath = (pathname: string, search: string): boolean =>
+    routeSelected(
+        BROWSE_ROUTES,
+        pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname,
+        search,
+    );
 
 /**
  * B-465 review M-4: a sidebar link to the page already open keeps that page's search params

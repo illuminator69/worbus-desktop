@@ -14,6 +14,10 @@ export interface SidebarContext {
     admin?: boolean;
     /** Activity's badge: the downloads that need you (the ledger's failures and picks). */
     attentionCount: number;
+    /** Every page of Browse: the Browse row is selected on each. */
+    browseSelectedRoutes: readonly string[];
+    /** Browse offers more than the genres, which Library has too (`browseTiles`). */
+    browseShown: boolean;
     /**
      * Worbus P1: lb-bot can download (its mode is not "off"; unknown = an older peer = true).
      * While false, Activity shows only for an admin with failed ledger rows.
@@ -49,7 +53,7 @@ export interface SidebarEntry {
     route: string;
     /** What marks the entry selected when it differs from `route`; `''` means never. */
     selectedRoute?: string;
-    /** Every path that marks the entry selected (the Library row's chip pages); wins over `selectedRoute`. */
+    /** Every path that marks the entry selected (the Library row's chip pages, Browse's pages); wins over `selectedRoute`. */
     selectedRoutes?: string[];
 }
 
@@ -63,6 +67,7 @@ export type SidebarGroupId = 'app' | 'libraryTools' | 'listening' | 'main' | 'yo
 
 export interface SidebarRoutes {
     activity: string;
+    browse: string;
     home: string;
     library: string;
     libraryMatches: string;
@@ -103,6 +108,16 @@ export const sidebarGroups = (
             route: routes.library,
             selectedRoutes: [...ctx.librarySelectedRoutes],
         },
+        ...(ctx.browseShown
+            ? [
+                  {
+                      id: 'browse',
+                      label: 'Browse',
+                      route: routes.browse,
+                      selectedRoutes: [...ctx.browseSelectedRoutes],
+                  },
+              ]
+            : []),
         ...extraRows(ctx),
     ];
 

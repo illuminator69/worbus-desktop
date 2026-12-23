@@ -36,6 +36,7 @@ const ANSWER = {
 
 const routes = {
     activity: '/downloads',
+    browse: '/browse',
     home: '/',
     library: '/library',
     libraryMatches: '/library-matches',
@@ -48,6 +49,8 @@ const routes = {
 const ctx = (patch: Record<string, unknown> = {}) =>
     ({
         attentionCount: 0,
+        browseSelectedRoutes: [],
+        browseShown: true,
         downloadsShown: true,
         lbBotAvailable: true,
         libraryItems: [],

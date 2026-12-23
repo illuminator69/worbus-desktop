@@ -111,7 +111,3 @@ export const fetchClapProbe = async (
         return { available: false, reason: 'not-configured' };
     return api.clapStats(settings.url, settings.token);
 };
-
-// Probe whether CLAP search is usable on the server (enabled + embeddings loaded).
-export const fetchClapAvailable = async (settings: AudioMuseSettings): Promise<boolean> =>
-    (await fetchClapProbe(settings)).available;

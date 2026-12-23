@@ -18,6 +18,7 @@ import { attentionCount, sidebarGroups } from './sidebar-groups.ts';
 
 const routes = {
     activity: '/downloads',
+    browse: '/browse',
     home: '/',
     library: '/library',
     libraryMatches: '/library-matches',
@@ -50,6 +51,8 @@ const librarySelectedRoutes = ['/library', '/library/albums', '/library/songs', 
 
 const ctx = (patch: Partial<SidebarContext> = {}): SidebarContext => ({
     attentionCount: 0,
+    browseSelectedRoutes: ['/browse', '/fresh'],
+    browseShown: false,
     downloadsShown: true,
     lbBotAvailable: false,
     libraryItems: storedItems(),
@@ -70,6 +73,7 @@ const mainIds = (groups: SidebarGroup[]) => ids(group(groups, 'main')!.entries);
 
 const everyGate = (patch: Partial<SidebarContext> = {}) =>
     ctx({
+        browseShown: true,
         lbBotAvailable: true,
         listeningSupported: true,
         overridesSupported: true,
@@ -165,6 +169,25 @@ test('libraryIsOneRowSelectedOnEveryChipRoute', () => {
     assert.deepEqual(library.selectedRoutes, librarySelectedRoutes);
     // Not a shared array: a caller cannot change the context through it.
     assert.notEqual(library.selectedRoutes, librarySelectedRoutes);
+});
+
+test('browseFollowsLibraryOnlyWhenItOffersMoreThanGenres', () => {
+    const main = group(sidebarGroups(everyGate()).groups, 'main')!.entries;
+    assert.deepEqual(ids(main), ['home', 'library', 'browse']);
+    assert.equal(main[2].label, 'Browse');
+    assert.equal(main[2].route, '/browse');
+    assert.deepEqual(main[2].selectedRoutes, ['/browse', '/fresh']);
+    // Without a server Browse holds only the genres, which Library already has.
+    assert.deepEqual(mainIds(sidebarGroups(ctx()).groups), ['home', 'library']);
+    const items = storedItems().map((i) => (i.id === 'Search' ? { ...i, disabled: false } : i));
+    assert.deepEqual(mainIds(sidebarGroups(everyGate({ libraryItems: items })).groups), [
+        'home',
+        'library',
+        'browse',
+        'Search',
+    ]);
+    const gate = readFileSync(new URL('../components/sidebar-groups.tsx', import.meta.url), 'utf8');
+    assert.match(gate, /browseTiles\(useBrowseCaps\(\)\)\.length > 1/);
 });
 
 test('theLibraryItemsNoLongerFeedTheSidebar', () => {

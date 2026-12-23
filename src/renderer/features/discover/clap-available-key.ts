@@ -8,7 +8,7 @@ export interface ClapHub {
 }
 
 /**
- * The CLAP probe's query key. Settings reads the same cache entry to say what the server offers.
+ * The CLAP probe's query key. Built in `useClapProbe` alone.
  * B-321: it names the hub too, so switching the hub, its address or its sign-in asks again.
  */
 export const clapAvailableKey = (audioMuse: { token: string; url: string }, hub: ClapHub) =>

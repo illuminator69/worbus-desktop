@@ -18,7 +18,6 @@ const routes = {
     albums: '/library/albums',
     allArtists: '/library/artists',
     artists: '/library',
-    discover: '/explore',
     favorites: '/favorites',
     folders: '/library/folders',
     genres: '/library/genres',
@@ -30,7 +29,6 @@ const routes = {
 
 const ctx = (patch: Partial<LibraryTabsContext> = {}): LibraryTabsContext => ({
     disabledIds: [],
-    hasDiscoverSources: false,
     hubConfigured: false,
     routes,
     ...patch,
@@ -90,13 +88,11 @@ test('theOldSwitchesGateTheirChips', () => {
     }
 });
 
-test('discoverIsLastInMoreWhenItHasSources', () => {
-    assert.deepEqual(ids(libraryTabs(ctx({ hasDiscoverSources: true })).more), [
-        'albumArtists',
-        'allArtists',
-        'favorites',
-        'discover',
-    ]);
+test('discoverIsBrowsesPageNotLibrarys', () => {
+    // It was the last of More: the Browse row leads to it now.
+    const tabs = libraryTabs(ctx({ hubConfigured: true }));
+    const all = [...ids(tabs.primary), ...ids(tabs.secondary), ...ids(tabs.more)] as string[];
+    assert.equal(all.includes('discover'), false);
 });
 
 test('disabledSidebarIdsFirstOccurrenceDecides', () => {

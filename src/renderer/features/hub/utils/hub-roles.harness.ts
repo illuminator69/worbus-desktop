@@ -77,6 +77,8 @@ const sidebar = (admin: boolean | undefined, listeningSupported = true) =>
     sidebarGroups({
         ...(admin === undefined ? {} : { admin }),
         attentionCount: 2,
+        browseSelectedRoutes: [],
+        browseShown: true,
         downloadsShown: true,
         lbBotAvailable: true,
         libraryItems: [],
@@ -86,6 +88,7 @@ const sidebar = (admin: boolean | undefined, listeningSupported = true) =>
         overridesSupported: true,
         routes: {
             activity: '/downloads',
+            browse: '/browse',
             home: '/',
             library: '/library',
             libraryMatches: '/library-matches',

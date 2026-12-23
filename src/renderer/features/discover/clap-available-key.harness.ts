@@ -28,11 +28,15 @@ test('the_clap_probe_is_asked_again_when_the_hub_changes', async () => {
     }
 });
 
-test('both_readers_of_the_probe_use_one_key', () => {
+test('both_readers_of_the_probe_use_one_hook', () => {
+    assert.match(
+        read('../search/hooks/use-clap-probe.ts'),
+        /queryKey: \[\.\.\.clapAvailableKey\(audioMuse, clapHub\), 'probe', connected\]/,
+    );
     for (const file of [
-        './use-discover-capabilities.ts',
+        '../search/components/search-box.tsx',
         '../settings/components/server/worbus-server-settings.tsx',
     ]) {
-        assert.match(read(file), /queryKey: clapAvailableKey\(audioMuse, clapHub\)/, file);
+        assert.match(read(file), /= useClapProbe\(\);/, file);
     }
 });

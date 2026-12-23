@@ -53,10 +53,11 @@ import { Platform } from '/@/shared/types/types';
  * navi-connect (B-232, B-295): the window height from which the lower groups (You, Listening,
  * Library tools, App) are pinned under the list. Below it, with every lb-bot group present, the
  * list over them is under about 440 px tall: at 900 px the Playlists header sat on their edge, at
- * 700 px they cut it. Pinning fits from about 990 px; a custom window bar takes 30 px more.
+ * 700 px they cut it. Pinning fits from about 990 px, and the Browse row
+ * (2026-12-23) takes 36 px more; so does a custom window bar, 30 px.
  */
-const PIN_LOWER_GROUPS_QUERY = '(min-height: 1000px)';
-const PIN_LOWER_GROUPS_QUERY_CUSTOM_BAR = '(min-height: 1030px)';
+const PIN_LOWER_GROUPS_QUERY = '(min-height: 1036px)';
+const PIN_LOWER_GROUPS_QUERY_CUSTOM_BAR = '(min-height: 1066px)';
 
 const SidebarPlaylistSection = () => {
     const isAddDragActive = useSidebarPlaylistAddDragMonitor();

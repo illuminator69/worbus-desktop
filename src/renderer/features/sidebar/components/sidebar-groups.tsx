@@ -5,6 +5,8 @@ import { Link, useLocation } from 'react-router';
 
 import styles from './sidebar-groups.module.css';
 
+import { useBrowseCaps } from '/@/renderer/features/browse/hooks/use-browse-caps';
+import { browseTiles } from '/@/renderer/features/browse/model/browse-tiles';
 import { allows } from '/@/renderer/features/hub/utils/hub-roles';
 import {
     useHubSupports,
@@ -20,6 +22,7 @@ import { LIBRARY_FRAME_ROUTES } from '/@/renderer/features/library/library-route
 import { SidebarIcon } from '/@/renderer/features/sidebar/components/sidebar-icon';
 import { SidebarItem } from '/@/renderer/features/sidebar/components/sidebar-item';
 import {
+    BROWSE_ROUTES,
     routeSelected,
     sidebarLinkTarget,
 } from '/@/renderer/features/sidebar/utils/route-selected';
@@ -38,6 +41,7 @@ import { useMediaQuery } from '/@/shared/hooks/use-media-query';
 
 const ROUTES: SidebarRoutes = {
     activity: AppRoute.DOWNLOADS,
+    browse: AppRoute.BROWSE,
     home: AppRoute.HOME,
     library: AppRoute.LIBRARY,
     libraryMatches: AppRoute.LIBRARY_MATCHES,
@@ -54,6 +58,7 @@ const LABEL_KEYS: Record<string, string> = {
     app: 'page.sidebar.app',
     Artists: 'page.sidebar.albumArtists',
     'Artists-all': 'page.sidebar.artists',
+    browse: 'naviConnect.browse.title',
     downloads: 'page.sidebar.downloads',
     Favorites: 'page.sidebar.favorites',
     Folders: 'page.sidebar.folders',
@@ -98,6 +103,7 @@ export const useSidebarModel = (options?: {
     const { t } = useTranslation();
     const narrowQuery = useMediaQuery('(max-width: 1100px)');
     const narrow = options?.fold ?? narrowQuery;
+    const browseShown = browseTiles(useBrowseCaps()).length > 1;
     const lbBotAvailable = useLbBotAvailable();
     const downloadsShown = useLbBotDownloadsShown();
     const listeningSupported = useListeningSupported();
@@ -133,6 +139,8 @@ export const useSidebarModel = (options?: {
         const model = sidebarGroups({
             admin: allows(roles, 'needsAttention'),
             attentionCount: counts.attentionCount,
+            browseSelectedRoutes: BROWSE_ROUTES,
+            browseShown,
             downloadsShown,
             lbBotAvailable,
             libraryItems: sidebarItems ?? [],
@@ -153,6 +161,7 @@ export const useSidebarModel = (options?: {
             more: model.more.map(relabel),
         };
     }, [
+        browseShown,
         counts,
         downloadsShown,
         lbBotAvailable,
@@ -166,7 +175,7 @@ export const useSidebarModel = (options?: {
     ]);
 };
 
-/** Whether a path selects an entry: one of its `selectedRoutes` (the Library row), or its one route. */
+/** Whether a path selects an entry: one of its `selectedRoutes` (Library, Browse), or its one route. */
 export const entrySelected = (entry: SidebarEntry, pathname: string, search = ''): boolean => {
     const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
     if (entry.selectedRoutes) return routeSelected(entry.selectedRoutes, path, search);
