@@ -23,9 +23,9 @@ export const GenreContextMenu = ({ items, type }: GenreContextMenuProps) => {
             bottomStickyContent={<ContextMenuPreview items={items} itemType={type} />}
         >
             <SelectAction />
-            <PlayAction ids={ids} itemType={LibraryItem.ALBUM} />
+            <PlayAction ids={ids} itemType={LibraryItem.GENRE} />
             <ContextMenu.Divider />
-            <AddToPlaylistAction items={ids} itemType={LibraryItem.ALBUM} />
+            <AddToPlaylistAction items={ids} itemType={LibraryItem.GENRE} />
         </ContextMenu.Content>
     );
 };
