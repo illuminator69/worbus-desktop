@@ -25,7 +25,7 @@ import { isPrivateAddress } from '/@/shared/utils/hub-addresses';
 /**
  * B-406 (the desktop half): the phone's "To fix" (PROTOCOL §15.6): the imports row, then the
  * download folders lb-bot is waiting to have filed, each as what lb-bot identified it as and how
- * many files (never a name or a path) with Open in lb-bot on its Placement (`#/place/<id>`), since
+ * many files (never a name or a path) with Open the server page on its Placement (`#/place/<id>`), since
  * filing moves and retags files. Nothing here writes to lb-bot. Not built: the phone's Albums
  * section (failed gaps and requests, picks) and its artists to check.
  *

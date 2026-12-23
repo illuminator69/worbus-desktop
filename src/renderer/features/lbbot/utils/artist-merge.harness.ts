@@ -180,10 +180,7 @@ test('describeMergeFailure: older, lb-bot own text for coded answers, retry for 
 });
 
 test('mergeOutcomeSentence: states only what the row says; problems are counted apart (X9)', () => {
-    assert.equal(
-        mergeOutcomeSentence('merge', row('merged', { done: 5 })),
-        'lb-bot retagged 5 files.',
-    );
+    assert.equal(mergeOutcomeSentence('merge', row('merged', { done: 5 })), 'Retagged 5 files.');
     assert.equal(
         mergeOutcomeSentence(
             'merge',
@@ -192,10 +189,10 @@ test('mergeOutcomeSentence: states only what the row says; problems are counted 
                 failures: [{ album: 'a', reason: 'r', title: 'Cover image' }],
             }),
         ),
-        'lb-bot retagged 5 files.',
+        'Retagged 5 files.',
     );
-    assert.match(mergeOutcomeSentence('merge', row('failed', { done: 1 })), /did not finish/);
-    assert.equal(mergeOutcomeSentence('undo', null), 'lb-bot put the previous names back.');
+    assert.match(mergeOutcomeSentence('merge', row('failed', { done: 1 })), /didn't finish/);
+    assert.equal(mergeOutcomeSentence('undo', null), 'The previous names are back.');
 });
 
 // =============================================================================
@@ -313,7 +310,7 @@ const UNDO = /Undo is in Library Matches\.$/;
 test('mergeLandingToast: what happened, its problems, where Undo is', () => {
     const done = mergeLandingToast({ kind: 'merge', phase: 'settled', row: mergeRow() });
     assert.equal(done.tone, 'success');
-    assert.match(done.text, /^Belle & Sebastian: lb-bot retagged 9 files\./);
+    assert.match(done.text, /^Belle & Sebastian: Retagged 9 files\./);
     assert.match(done.text, UNDO);
 
     const partly = mergeLandingToast({
@@ -330,7 +327,7 @@ test('mergeLandingToast: what happened, its problems, where Undo is', () => {
         row: mergeRow({ done: 3, state: 'failed' }),
     });
     assert.equal(failed.tone, 'error');
-    assert.match(failed.text, /did not finish retagging \(3 of 9 files written\)/);
+    assert.match(failed.text, /Retagging didn't finish \(3 of 9 files written\)/);
     assert.match(failed.text, UNDO);
 
     const gone = mergeLandingToast({ kind: 'merge', phase: 'gone', row: mergeRow() });
@@ -339,14 +336,14 @@ test('mergeLandingToast: what happened, its problems, where Undo is', () => {
 
     const quiet = mergeLandingToast({ kind: 'merge', phase: 'timeout', row: mergeRow() });
     assert.equal(quiet.tone, 'info');
-    assert.match(quiet.text, /still working/);
-    assert.doesNotMatch(quiet.text, /retagged/);
+    assert.match(quiet.text, /Still working/);
+    assert.doesNotMatch(quiet.text, /retagged/i);
 });
 
 test('mergeLandingToast: an undo that ended has nothing left to undo', () => {
     const undone = mergeLandingToast({ kind: 'undo', phase: 'settled', row: null });
     assert.equal(undone.tone, 'success');
-    assert.match(undone.text, /put the previous names back/);
+    assert.match(undone.text, /previous names are back/);
     assert.doesNotMatch(undone.text, UNDO);
     assert.match(mergeLandingToast({ kind: 'undo', phase: 'failed', row: mergeRow() }).text, UNDO);
 });
@@ -447,5 +444,5 @@ test('followMerge: an undo moves nobody, and one row has one follower', async ()
     await w.start();
     await first;
     assert.deepEqual(w.log, ['changed', 'toast']);
-    assert.match(w.toasts[0].text, /put the previous names back/);
+    assert.match(w.toasts[0].text, /previous names are back/);
 });

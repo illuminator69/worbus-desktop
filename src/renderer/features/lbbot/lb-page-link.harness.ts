@@ -129,9 +129,9 @@ test('the row says the fixed sentences, and its button opens the system browser'
     const copy = en.naviConnect.imports;
     assert.equal(copy.title_one, '{{count}} import needs you');
     assert.equal(copy.title_other, '{{count}} imports need you');
-    assert.equal(copy.line, "lb-bot couldn't finish filing these albums.");
-    assert.equal(copy.lineAway, "Open lb-bot's page on your home network to fix them.");
-    assert.equal(copy.open, 'Open in lb-bot');
+    assert.equal(copy.line, "These albums couldn't be filed.");
+    assert.equal(copy.lineAway, 'Open the server page on your home network to fix them.');
+    assert.equal(copy.open, 'Open the server page');
     const row = read('src/renderer/features/lbbot/components/imports-row.tsx');
     // A `_blank` window is handed to shell.openExternal by main's setWindowOpenHandler.
     assert.match(row, /target="_blank"/);

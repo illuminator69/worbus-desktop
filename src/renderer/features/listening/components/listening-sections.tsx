@@ -630,7 +630,7 @@ const ReadLine = ({
         case 'older':
             return (
                 <Text isMuted size="sm">
-                    This lb-bot does not provide this yet.
+                    Your Worbus Server needs an update to show this.
                 </Text>
             );
         case 'reading':
@@ -738,10 +738,10 @@ export const UnownedSection = ({
                 emptyText="Nothing here for this period."
                 onRetry={onRetry}
                 read={read}
-                unreachableText="lb-bot is not reachable, so this list cannot be read."
+                unreachableText="Can't reach your Worbus Server, so this list can't be read."
             />
             <DiscoverRow
-                because={`The ${kind === 'album' ? 'albums' : 'artists'} you played most ${periodPhrase(period)} that your library does not hold. lb-bot lists albums and artists here, not single songs.`}
+                because={`The ${kind === 'album' ? 'albums' : 'artists'} you played most ${periodPhrase(period)} that your library does not hold. Albums and artists only, not single songs.`}
                 cards={cards}
                 isEmpty={cards.length === 0}
                 title={
@@ -789,7 +789,7 @@ export const RecentSection = ({
                 emptyText="No plays yet."
                 onRetry={onRetry}
                 read={read}
-                unreachableText="lb-bot is not reachable, so recent plays cannot be read."
+                unreachableText="Can't reach your Worbus Server, so recent plays can't be read."
             />
             <div className={styles.history}>
                 {rows.map((row, index) => {

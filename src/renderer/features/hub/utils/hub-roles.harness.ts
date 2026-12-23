@@ -524,7 +524,7 @@ test('lbbot too old clears on identity or a later answer', () => {
     // R26: the copy names the cause, in the hub's own words.
     assert.equal(
         lines[0].text,
-        "Library tools: this server's lb-bot is too old for signed-in users",
+        'Library tools: your Worbus Server needs an update for signed-in users',
     );
 });
 

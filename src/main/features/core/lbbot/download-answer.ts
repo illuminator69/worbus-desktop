@@ -27,7 +27,7 @@ export const downloadAnswer = (result: {
         ...(code ? { code } : {}),
         // A 200 carrying `ok: false` is lb-bot refusing for its own reason - which it states in
         // `error`, and which is the sentence worth showing.
-        error: ok ? '' : result.error || str(data?.error) || 'lb-bot refused the download.',
+        error: ok ? '' : result.error || str(data?.error) || 'Your Worbus Server refused that.',
         existing: data?.existing === true,
         ok,
         // B-650: the echo of `overruleNames`; absent stays undefined, as `allFiles`' does.

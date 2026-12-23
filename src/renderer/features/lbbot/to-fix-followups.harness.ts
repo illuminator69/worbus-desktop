@@ -106,7 +106,7 @@ test('the_page_does_not_say_no_matches_above_a_working_to_fix', () => {
         | ((overridesSupported: boolean, toFixOffered: boolean) => null | string)
         | undefined;
     assert.equal(typeof line, 'function', 'one line for every case');
-    assert.match(line!(false, false)!, /does not offer library matches yet/);
+    assert.match(line!(false, false)!, /needs an update to show library matches/);
     assert.doesNotMatch(line!(false, true)!, /does not offer library matches/);
     assert.match(line!(false, true)!, /artist and album matches/);
     assert.equal(line!(true, true), null);

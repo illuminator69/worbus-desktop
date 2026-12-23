@@ -150,7 +150,7 @@ test('the_badge_counts_the_folders_and_the_page_shows_them', () => {
 
 /**
  * B-406 review L3: lb-bot's folder id is 12 lowercase hex characters (`_download_folder_id`);
- * anything else would draw a dead Open in lb-bot. And the folder's words are i18n'd like their
+ * anything else would draw a dead Open the server page. And the folder's words are i18n'd like their
  * neighbours.
  */
 test('only_a_folder_id_lbbot_could_have_made_is_listed', async () => {

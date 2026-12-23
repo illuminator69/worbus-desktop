@@ -1,4 +1,4 @@
-import { Suspense, useSyncExternalStore } from 'react';
+import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
@@ -18,10 +18,6 @@ import {
     useOverridesSupported,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { useMirrorRefresh } from '/@/renderer/features/lbbot/hooks/use-sync-watch';
-import {
-    getIndexMirrorSnapshot,
-    subscribeIndexMirror,
-} from '/@/renderer/features/lbbot/index-mirror/index-mirror';
 import { libraryToFixCount } from '/@/renderer/features/lbbot/lb-page-link';
 import { sortOverrides } from '/@/renderer/features/lbbot/utils/lbbot-data';
 import {
@@ -50,8 +46,7 @@ import { Text } from '/@/shared/components/text/text';
  * what this hub and lb-bot can serve: nothing for a hub that does not advertise the
  * routes, no "To check" for an lb-bot that sends no `toCheck` (older - absent is
  * not the same as empty). With lb-bot unreachable the saved lists still render and
- * every action that needs it is disabled. The index mirror is a quiet line at the
- * foot with its own Refresh.
+ * every action that needs it is disabled. Refresh, for the index mirror, is at the foot.
  */
 
 const LibraryMatchesRoute = () => {
@@ -64,7 +59,6 @@ const LibraryMatchesRoute = () => {
     const albumControls = useAlbumOverrideControls();
     const mergeControls = useMergeControls();
     const list = useLbBotOverrideList();
-    const mirror = useSyncExternalStore(subscribeIndexMirror, getIndexMirrorSnapshot);
     const refresh = useMirrorRefresh();
     // B-406 review L3: the section is in the URL (`?section=albums`), so StillWorking's link lands
     // on the result and a chip's choice is kept per history entry; none is the landing section.
@@ -121,22 +115,22 @@ const LibraryMatchesRoute = () => {
             </Text>
             {!available && (
                 <Text isMuted size="sm">
-                    lb-bot is not reachable. What is listed below was saved by this app; changes
-                    need lb-bot.
+                    Can&apos;t reach your Worbus Server. What is listed below was saved by this app;
+                    changes need the server.
                 </Text>
             )}
             {hubMatchesLine(overridesSupported, counts.toFix !== null) && (
                 <Text isMuted>{hubMatchesLine(overridesSupported, counts.toFix !== null)}</Text>
             )}
             {overridesSupported && older && (
-                <Text isMuted>This lb-bot is older and cannot store overrides yet.</Text>
+                <Text isMuted>Your Worbus Server needs an update to save matches.</Text>
             )}
             {usable && !data && (
                 <>
                     {list.isError ? (
                         <Text isMuted>
                             {!available
-                                ? 'lb-bot is needed for this and is not reachable.'
+                                ? "Can't reach your Worbus Server."
                                 : 'Could not load the matches.'}
                         </Text>
                     ) : (
@@ -150,9 +144,8 @@ const LibraryMatchesRoute = () => {
             {section === 'to-check' && toCheck && (
                 <Stack gap="sm">
                     <Text isMuted size="xs">
-                        Artists with no MusicBrainz tag in Navidrome where lb-bot either guessed an
-                        artist that matches none of your albums, or found none. Worth a look, not
-                        necessarily wrong.
+                        Artists with no MusicBrainz tag in Navidrome whose closest match fits none
+                        of your albums, or who have none. Worth a look, not necessarily wrong.
                     </Text>
                     {toCheck.length === 0 && <Text isMuted>Nothing to check.</Text>}
                     {toCheck.map((row) => (
@@ -202,31 +195,24 @@ const LibraryMatchesRoute = () => {
                 </Stack>
             )}
 
-            {/* Local data, always there once a hub is configured. Refresh is the
-            mirror half of the old "Sync now" and reports only what the mirror did. */}
-            <Stack gap="xs" pt="lg">
-                <Group gap="sm">
-                    <Text isMuted size="xs">
-                        {mirror.loaded
-                            ? `Index mirror: ${mirror.artistCount} artists · cursor ${mirror.meta.cursor} · epoch ${mirror.meta.epoch || 'none yet'}`
-                            : 'Index mirror: reading the saved mirror…'}
-                    </Text>
-                    <Button
-                        disabled={!available || refresh.watching}
-                        loading={refresh.watching}
-                        onClick={refresh.refresh}
-                        size="compact-sm"
-                        variant="subtle"
-                    >
-                        Refresh
-                    </Button>
-                </Group>
+            {/* The mirror half of the old "Sync now": it reports only what the mirror did, and what
+            it did in numbers is in the log. */}
+            <Group gap="sm" pt="lg">
+                <Button
+                    disabled={!available || refresh.watching}
+                    loading={refresh.watching}
+                    onClick={refresh.refresh}
+                    size="compact-sm"
+                    variant="subtle"
+                >
+                    Refresh
+                </Button>
                 {refresh.text && (
                     <Text isMuted size="xs">
                         {refresh.text}
                     </Text>
                 )}
-            </Stack>
+            </Group>
         </ForkListPage>
     );
 };

@@ -236,7 +236,7 @@ export const scanLine = (
 ): string => {
     switch (phase) {
         case 'empty':
-            return 'lb-bot scanned this artist and found no releases. A rescan is idempotent if that looks wrong.';
+            return 'The scan found no releases for this artist. Scan again if that looks wrong.';
         case 'failed':
             return input.error || 'The discography scan failed.';
         case 'idle':
@@ -245,7 +245,7 @@ export const scanLine = (
             return `${describeScan(input.scannedAtMs, input.nowMs)}${input.stale ? ' · out of date' : ''}`;
         case 'never':
             if (input.scannable === false) {
-                return "lb-bot needs this artist's MusicBrainz id and name to look up its releases.";
+                return "Worbus needs this artist's MusicBrainz ID and name to look up its releases.";
             }
             return input.owned === false
                 ? "Worbus hasn't looked up this artist yet."
@@ -255,7 +255,7 @@ export const scanLine = (
                 ? 'Looking up every release on MusicBrainz. You can leave this page.'
                 : 'Looking up every release on MusicBrainz. This can take a minute; you can leave this page.';
         case 'unresolved':
-            return "lb-bot couldn't find this artist on MusicBrainz.";
+            return "This artist wasn't found on MusicBrainz.";
         default:
             return '';
     }

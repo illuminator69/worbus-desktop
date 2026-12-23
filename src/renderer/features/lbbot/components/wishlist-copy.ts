@@ -62,7 +62,7 @@ export const activityPageCopy = (downloadsShown: boolean): { empty: CopyLine; ti
  */
 export const failedRowWishlistExplain = (downloadsShown: boolean): string =>
     downloadsShown
-        ? 'Nobody had it this time. The swarm changes — add it to the wishlist and lb-bot will keep looking every few hours.'
+        ? 'Nobody had it this time. That can change: add it to the wishlist and Worbus keeps looking every few hours.'
         : 'Add it to the wishlist to keep it for when your server can get albums.';
 
 // ---------------------------------------------------------------------------

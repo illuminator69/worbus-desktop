@@ -52,10 +52,10 @@ export const AlbumChanged = ({ change }: { change: AlbumChange }) => {
             <Group gap="sm">
                 <Text isMuted size="sm">
                     {override.state === 'failed'
-                        ? `A change lb-bot made on ${when(override.setAt)} did not finish (${override.done} of ${override.total} files written).`
+                        ? `A change made on ${when(override.setAt)} did not finish (${override.done} of ${override.total} files written).`
                         : releaseUnchanged(override)
-                          ? `Cover changed by lb-bot on ${when(override.setAt)}.`
-                          : `Changed by lb-bot on ${when(override.setAt)}.`}
+                          ? `Cover changed on ${when(override.setAt)}.`
+                          : `Changed on ${when(override.setAt)}.`}
                     {status && override.state !== 'failed' ? ` (${status})` : ''}
                 </Text>
                 <UndoButton change={change} />

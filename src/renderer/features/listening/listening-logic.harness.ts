@@ -418,7 +418,7 @@ test("readState: a failure carries lb-bot's text; a 400 is permanent (no Retry);
     assert.equal(rs({ error: { message: '', status: 404 } }).kind, 'older');
     assert.equal(rs({ error: { message: '', status: 405 } }).kind, 'older');
     const generic = rs({ error: { message: '', status: 500 } });
-    assert.equal(generic.kind === 'failed' && /could not/i.test(generic.text), true);
+    assert.equal(generic.kind === 'failed' && /couldn't/i.test(generic.text), true);
     assert.equal(
         rs({ error: { message: 'x', status: 503 }, hasData: true, rowCount: 2 }).kind,
         'rows',
@@ -535,8 +535,8 @@ test('finding 2: the cap sentence only when the cap is what cut the series', () 
     assert.equal(dailyNote('all', 20), '');
     assert.equal(dailyNote('365d', 20), '');
     // All time / a year with the series at its 90-day maximum: the cap is the reason.
-    assert.match(dailyNote('all', 90), /last 90 days.*longest daily series/i);
-    assert.match(dailyNote('365d', 90), /last 90 days.*longest daily series/i);
+    assert.match(dailyNote('all', 90), /last 90 days.*longest daily view/i);
+    assert.match(dailyNote('365d', 90), /last 90 days.*longest daily view/i);
     // A period the series covers needs no note.
     assert.equal(dailyNote('30d', 90), '');
 });

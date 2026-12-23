@@ -71,7 +71,7 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n === 1
 
 /** The one fixed sentence before apply (contract, "Client behaviour" 6). */
 export const commitSentence = (changing: number): string =>
-    `lb-bot rewrites the tags of ${plural(changing, 'file', 'files')} and keeps the previous ones, so this can be undone.`;
+    `Worbus rewrites the tags of ${plural(changing, 'file', 'files')} and keeps the previous ones, so this can be undone.`;
 
 /** The confirmation behind a 409 `poor_match`: both numbers, then the choice. */
 export const poorMatchSentence = (matched: number, total: number): string =>
@@ -85,8 +85,7 @@ export const POLL_INTERVAL_MS = 2000;
 export const GIVE_UP_MS = 180_000;
 /** X3: a job that stopped advancing for three minutes is not failed - lb-bot may
  *  still be working - and the result is where the Library Matches page lists it. */
-export const STILL_WORKING =
-    'lb-bot is still working. The result will show on the Library Matches page.';
+export const STILL_WORKING = 'Still working. The result will show on the Library Matches page.';
 
 /** The page's name inside {@link STILL_WORKING}, where a surface makes it a link. */
 export const MATCHES_PAGE_NAME = 'Library Matches';
@@ -260,7 +259,7 @@ export const describeAlbumFailure = (result: {
         return {
             ...base,
             kind: 'older',
-            message: 'This lb-bot is older and cannot change albums yet.',
+            message: 'Your Worbus Server needs an update to change albums.',
         };
     }
     if (
@@ -286,10 +285,10 @@ export const describeAlbumFailure = (result: {
         return {
             ...base,
             kind: 'retry',
-            message: text || 'lb-bot did not answer. Nothing was written.',
+            message: text || "Your Worbus Server didn't answer. Nothing was written.",
         };
     }
-    return { ...base, kind: 'answer', message: text || 'lb-bot did not accept that.' };
+    return { ...base, kind: 'answer', message: text || 'Your Worbus Server refused that.' };
 };
 
 /** X6: every refusal offers Try again except "this lb-bot is older" - a refusal like
@@ -308,14 +307,14 @@ export const outcomeSentence = (
 ): string => {
     if (kind === 'remove') {
         return row && (row.state === 'failed' || row.state === 'applied')
-            ? 'lb-bot could not put everything back as it was.'
-            : 'lb-bot put the album back as it was.';
+            ? 'Not everything could be put back as it was.'
+            : 'The album is back as it was.';
     }
-    if (!row) return 'lb-bot wrote the tags.';
+    if (!row) return 'The tags are written.';
     if (row.state === 'failed') {
-        return `lb-bot did not finish writing the tags (${row.done} of ${plural(row.total, 'file', 'files')} written).`;
+        return `Writing the tags didn't finish (${row.done} of ${plural(row.total, 'file', 'files')} written).`;
     }
-    return `lb-bot wrote the tags of ${plural(row.done, 'file', 'files')}.`;
+    return `Wrote the tags of ${plural(row.done, 'file', 'files')}.`;
 };
 
 // ---------------------------------------------------------------------------
@@ -354,13 +353,13 @@ const WAIT_PREFIX: Record<JobKind, string> = {
 };
 
 export const waitSentence = (kind: JobKind): string =>
-    `${WAIT_PREFIX[kind]} lb-bot is waiting for Navidrome to index them, which can take up to a minute.`;
+    `${WAIT_PREFIX[kind]} Waiting for Navidrome to index them, which can take up to a minute.`;
 
 const RUNNING_SENTENCE: Record<JobKind, string> = {
-    apply: 'lb-bot is writing the tags…',
-    merge: 'lb-bot is retagging the files…',
-    remove: 'lb-bot is putting the album back as it was…',
-    undo: 'lb-bot is putting the previous names back…',
+    apply: 'Writing the tags…',
+    merge: 'Retagging the files…',
+    remove: 'Putting the album back as it was…',
+    undo: 'Putting the previous names back…',
 };
 
 /** What a running job shows: the wait sentence with no bar, or progress with one. */

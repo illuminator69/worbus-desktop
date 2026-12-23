@@ -24,7 +24,7 @@ export const openResolvedLink = (
     if (!result.ok || !result.data) {
         return {
             error: true,
-            message: result.error || 'lb-bot could not read that link.',
+            message: result.error || "Your Worbus Server couldn't read that link.",
             opened: false,
         };
     }
@@ -36,7 +36,7 @@ export const openResolvedLink = (
             error: false,
             message:
                 link.reason ||
-                'That looks like a link lb-bot does not recognise. Try Spotify or Deezer.',
+                "That doesn't look like a link Worbus can read. Try Spotify or Deezer.",
             opened: false,
         };
     }
@@ -57,8 +57,7 @@ export const openResolvedLink = (
     return {
         error: true,
         message:
-            link.reason ||
-            `lb-bot read the link as a ${link.kind} but could not match it on MusicBrainz.`,
+            link.reason || `The link is a ${link.kind}, but it couldn't be found on MusicBrainz.`,
         opened: false,
     };
 };

@@ -141,7 +141,7 @@ const NOTHING_HELD: ReadonlySet<string> = new Set();
  * | Cancel                                            | `active`'s Cancel request                     |
  * | Allow MP3 for this album                          | "Allow MP3 for this request" where lb-bot     |
  * |                                                   |   says it would help                          |
- * | Re-check album, Open in lb-bot                    | `tracks`' quiet buttons; `attention`'s rows   |
+ * | Re-check album, Open the server page                    | `tracks`' quiet buttons; `attention`'s rows   |
  * | the stalled-placement and awaiting-match lines    | `attention`, in lb-bot's words                |
  *
  * Which stage shows is `gapStage`'s (gap-stage.ts, every precedence a harness case). The box
@@ -1206,7 +1206,7 @@ const GapBox = ({
                                 {/* Keyed by the stage's family: the line and its list are one, the
                                 sources' three states share their header, and a progress tick never
                                 fades. */}
-                                {/* B-231, PROTOCOL 15.2: a pending match makes Open in lb-bot the
+                                {/* B-231, PROTOCOL 15.2: a pending match makes Open the server page the
                                 prominent way on, and the stages below still find the rest. */}
                                 {matchNotice && (
                                     <div className={styles.matchPending} data-gap-match-pending="">

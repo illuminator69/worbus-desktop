@@ -83,5 +83,7 @@ export const screenRead = <T>(
 ): null | T => {
     if (result.ok) return parse(result.data);
     if ((result.status === 404 && !result.code) || result.code === 'lbbot_too_old') return null;
-    throw new Error(`lb-bot read failed (${result.status}${result.code ? ` ${result.code}` : ''})`);
+    throw new Error(
+        `Your Worbus Server didn't answer (${result.status}${result.code ? ` ${result.code}` : ''})`,
+    );
 };

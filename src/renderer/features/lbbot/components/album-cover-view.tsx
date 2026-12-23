@@ -90,7 +90,7 @@ export const AlbumCoverView = ({
                 {!saved && <AlbumChanged change={change} />}
                 {nothingToAsk && lookup.isError && (
                     <FailedLine
-                        message="lb-bot could not look this album up, so its covers could not be listed."
+                        message="Your Worbus Server couldn't look this album up, so its covers can't be listed."
                         onRetry={() => void lookup.refetch()}
                     />
                 )}

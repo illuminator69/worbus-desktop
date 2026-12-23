@@ -112,7 +112,7 @@ const MixRow = ({ mix }: { mix: Mix }) => {
                 // Said plainly on every row, because it is the property that distinguishes this
                 // page from Saved Queues and it is not otherwise visible until the second play.
                 !playable
-                    ? 'Made with a newer version of navi-connect - this build cannot build it'
+                    ? "Made with a newer version of Worbus. This one can't build it"
                     : busy
                       ? 'Building…'
                       : shown

@@ -33,11 +33,11 @@ const listen = (over: Record<string, unknown> = {}) => ({
 test('describeToCheck says what was measured, never that it is a mistake', () => {
     assert.equal(
         describeToCheck({ albums: 7, kind: 'unmatched' }),
-        'lb-bot guessed a MusicBrainz artist that matches none of your 7 albums',
+        'The MusicBrainz artist found matches none of your 7 albums',
     );
     assert.equal(
         describeToCheck({ albums: 1, kind: 'unmatched' }),
-        'lb-bot guessed a MusicBrainz artist that matches none of your 1 album',
+        'The MusicBrainz artist found matches none of your 1 album',
     );
     assert.equal(describeToCheck({ albums: 3, kind: 'unresolved' }), 'No MusicBrainz artist found');
 });
@@ -83,63 +83,68 @@ const at = (sync: Record<string, unknown>, over: Record<string, unknown> = {}) =
     ...over,
 });
 
-test('syncReport: a cursor that moved is reported with both numbers, whatever the run says', () => {
-    const r = syncReport(before, at({ id: 5, phase: 'finished' }, { cursor: 14 }), false, 1000);
-    assert.match(r.mirror, /10.*14/);
-    assert.equal(r.listening, '');
+test('mirrorReport: a cursor that moved is an update, both numbers in the detail', () => {
+    const r = mirrorReport(before, at({ id: 5, phase: 'finished' }, { cursor: 14 }), 1000);
+    assert.equal(r.text, 'Updated.');
+    assert.match(r.detail, /10.*14/);
+    assert.equal(r.done, true);
+    const both = syncReport(before, at({ id: 5, phase: 'finished' }, { cursor: 14 }), false, 1000);
+    assert.equal(both.mirror, 'Updated.');
+    assert.equal(both.listening, '');
 });
 
-test('syncReport: a new epoch is called out', () => {
-    assert.match(
-        syncReport(before, at({ id: 5, phase: 'finished' }, { cursor: 3, epoch: 'e2' }), false, 100)
-            .mirror,
-        /rebuilt/i,
+test('mirrorReport: a new epoch is an update, called out in the detail', () => {
+    const r = mirrorReport(
+        before,
+        at({ id: 5, phase: 'finished' }, { cursor: 3, epoch: 'e2' }),
+        100,
     );
+    assert.equal(r.text, 'Updated.');
+    assert.match(r.detail, /rebuilt/i);
 });
 
-test('syncReport: "up to date" only after a pull that FINISHED with the cursor unchanged', () => {
-    const r = syncReport(before, at({ id: 5, phase: 'finished' }), false, 300);
-    assert.match(r.mirror, /up to date/i);
+test('mirrorReport: "up to date" only after a pull that FINISHED with the cursor unchanged', () => {
+    const r = mirrorReport(before, at({ id: 5, phase: 'finished' }), 300);
+    assert.equal(r.text, 'Already up to date.');
     assert.equal(r.done, true);
 });
 
-test('syncReport: a pull that failed says so and with what is known, never "up to date"', () => {
-    const busy = syncReport(before, at({ id: 5, phase: 'failed', status: 503 }), false, 9000);
-    assert.match(busy.mirror, /failed/i);
-    assert.match(busy.mirror, /503/);
-    assert.doesNotMatch(busy.mirror, /up to date/i);
+test('mirrorReport: a pull that failed says so, never "up to date"; what is known is in the detail', () => {
+    const busy = mirrorReport(before, at({ id: 5, phase: 'failed', status: 503 }), 9000);
+    assert.equal(busy.text, "Couldn't refresh. Try again.");
+    assert.match(busy.detail, /failed.*503/i);
     assert.equal(busy.done, true);
-    assert.match(
-        syncReport(before, at({ id: 5, phase: 'failed', status: 0 }), false, 9000).mirror,
-        /failed/i,
-    );
+    const none = mirrorReport(before, at({ id: 5, phase: 'failed', status: 0 }), 9000);
+    assert.equal(none.text, "Couldn't refresh. Try again.");
+    assert.match(none.detail, /failed/i);
 });
 
-test('syncReport: a pull that is still running says it is, however long it has been', () => {
-    const r = syncReport(before, at({ id: 5, phase: 'running' }), false, 20_000);
-    assert.match(r.mirror, /still running/i);
-    assert.doesNotMatch(r.mirror, /up to date/i);
+test('mirrorReport: a pull that is still running says it is, however long it has been', () => {
+    const r = mirrorReport(before, at({ id: 5, phase: 'running' }), 20_000);
+    assert.equal(r.text, 'Still updating…');
     assert.equal(r.done, false);
 });
 
-test('syncReport: a skipped pull gives its reason', () => {
-    const r = syncReport(
+test('mirrorReport: a skipped pull keeps its reason for the log', () => {
+    const r = mirrorReport(
         before,
-        at({ id: 5, phase: 'skipped', reason: 'the hub reports lb-bot down' }),
-        false,
+        at({ id: 5, phase: 'skipped', reason: 'the server reports its library tools unavailable' }),
         500,
     );
-    assert.match(r.mirror, /not run.*hub reports lb-bot down/i);
+    assert.equal(r.text, "Couldn't refresh. Try again.");
+    assert.match(r.detail, /not run.*library tools unavailable/i);
     assert.equal(r.done, true);
 });
 
-test("syncReport: a run that began BEFORE the click is not this click's answer", () => {
+test("mirrorReport: a run that began BEFORE the click is not this click's answer", () => {
     // Same run id as before the click, finished earlier: no new pull has started.
     const stale = at({ id: 4, phase: 'finished' });
-    assert.match(syncReport(before, stale, false, 500).mirror, /waiting for the pull to start/i);
-    const late = syncReport(before, stale, false, 6000);
-    assert.doesNotMatch(late.mirror, /up to date/i);
-    assert.match(late.mirror, /no pull has started/i);
+    const early = mirrorReport(before, stale, 500);
+    assert.equal(early.text, 'Still updating…');
+    assert.match(early.detail, /waiting for the pull to start/i);
+    const late = mirrorReport(before, stale, 6000);
+    assert.equal(late.text, "Couldn't refresh. Try again.");
+    assert.match(late.detail, /no pull has started/i);
 });
 
 const FIN = { id: 5, phase: 'finished' };
@@ -273,7 +278,7 @@ test('classifyRefresh: an answer without About content is "found nothing", never
 
 test('classifyRefresh: failures say what is known and leave what is shown', () => {
     const down = classifyRefresh({ error: 'Could not reach the hub', ok: false, status: 0 }, false);
-    assert.match(down, /could not reach lb-bot/i);
+    assert.match(down, /can't reach your worbus server/i);
     const err = classifyRefresh(
         { error: 'MusicBrainz did not answer', ok: false, status: 502 },
         false,
@@ -294,14 +299,14 @@ test('hasMetaFields: a body with none of the fields toMeta reads is "nothing"', 
 
 import { listeningSyncFailure } from './lbbot-data.ts';
 
-test('listeningSyncFailure: 404 and 405 are "no listening history yet", not an error', () => {
+test('listeningSyncFailure: 404 and 405 are "needs an update", not an error', () => {
     for (const status of [404, 405]) {
         const f = listeningSyncFailure({
             error: 'The method is not allowed for the requested URL.',
             status,
         });
         assert.equal(f.older, true);
-        assert.match(f.message, /no listening history yet/i);
+        assert.match(f.message, /needs an update to show listening history/i);
         assert.doesNotMatch(f.message, /not allowed/i);
     }
     const other = listeningSyncFailure({ error: 'lb-bot is busy', status: 502 });
@@ -333,20 +338,20 @@ test('normalizeOverridesData keeps absent (null) apart from empty ([]) for the I
 
 test('P3 mirrorReport alone: the Refresh on Library Matches says nothing about listens', () => {
     const moved = mirrorReport(before, at({ id: 5, phase: 'finished' }, { cursor: 14 }), 1000);
-    assert.match(moved.text, /Index mirror moved: cursor 10 to 14/);
+    assert.equal(moved.text, 'Updated.');
     assert.equal(moved.done, true);
     assert.doesNotMatch(moved.text, /listen/i);
     const waiting = mirrorReport(before, at({ id: 5, phase: 'running' }), 9000);
     assert.equal(waiting.done, false);
-    assert.match(waiting.text, /still running/);
+    assert.equal(waiting.text, 'Still updating…');
     const upToDate = mirrorReport(before, at({ id: 5, phase: 'finished' }), 300);
-    assert.match(upToDate.text, /already up to date/);
+    assert.equal(upToDate.text, 'Already up to date.');
 });
 
 test("P3 mirrorReport: a run that began before the click is not this click's answer", () => {
     const stale = at({ id: 4, phase: 'finished' });
-    assert.match(mirrorReport(before, stale, 500).text, /waiting for the pull to start/i);
-    assert.match(mirrorReport(before, stale, 6000).text, /no pull has started/i);
+    assert.match(mirrorReport(before, stale, 500).detail, /waiting for the pull to start/i);
+    assert.match(mirrorReport(before, stale, 6000).detail, /no pull has started/i);
 });
 
 test('P3 listeningReport alone: Sync now on My Listening says nothing about the mirror', () => {
@@ -380,7 +385,7 @@ test("P3 listeningReport: a failure already standing is not this tap's; a new on
     const fresh = listeningReport(listen(), err, 4000);
     assert.match(fresh.text, /the sync failed: boom/);
     assert.equal(listeningReport(listen(), listen({ state: 'off' }), 4000).done, true);
-    assert.match(listeningReport(listen(), null, 4000).text, /no status from lb-bot/);
+    assert.match(listeningReport(listen(), null, 4000).text, /no status from your Worbus Server/);
 });
 
 test('P3: syncReport is still the two halves side by side', () => {

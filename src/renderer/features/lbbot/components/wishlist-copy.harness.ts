@@ -84,11 +84,11 @@ test('wishlist_copy_on_unchanged', () => {
     assert.equal(row(4).reason, null);
     assert.equal(
         resolve(wishlistEmptyLine(true, 6)),
-        'Nothing on the wishlist. When a download fails because nobody is sharing an album, you can put it here and lb-bot will keep looking every 6 hours.',
+        'Nothing on the wishlist. When a download fails because nobody is sharing an album, you can put it here and Worbus will keep looking every 6 hours.',
     );
     assert.equal(
         resolve(wishlistEmptyLine(true, 0)),
-        'Nothing on the wishlist. When a download fails because nobody is sharing an album, you can put it here and lb-bot will keep looking periodically.',
+        'Nothing on the wishlist. When a download fails because nobody is sharing an album, you can put it here and Worbus will keep looking periodically.',
     );
 });
 
@@ -112,7 +112,7 @@ test('activity_copy_on_unchanged', () => {
     assert.equal(resolve(on.title), 'Downloads');
     assert.equal(
         resolve(on.empty),
-        'Nothing yet. Albums you ask lb-bot to fetch show up here while they download, and stay until you dismiss them.',
+        'Nothing yet. Albums you ask for show up here while they download, and stay until you dismiss them.',
     );
 });
 
@@ -130,7 +130,7 @@ test('failed_row_wishlist_explain_off_has_no_searching_words', () => {
 test('failed_row_wishlist_explain_on_unchanged', () => {
     assert.equal(
         failedRowWishlistExplain(true),
-        'Nobody had it this time. The swarm changes — add it to the wishlist and lb-bot will keep looking every few hours.',
+        'Nobody had it this time. That can change: add it to the wishlist and Worbus keeps looking every few hours.',
     );
 });
 

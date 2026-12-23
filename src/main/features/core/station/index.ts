@@ -188,7 +188,7 @@ const request = async <T>(
     parse: (json: Json) => null | T,
 ): Promise<StationResult<T>> => {
     const base = hubBase();
-    if (!base) return failed(0, 'No navi-connect hub is configured.');
+    if (!base) return failed(0, 'Connect a Worbus Server in Settings first.');
     let res: Response;
     try {
         res = await fetch(`${base}${path}`, {
@@ -205,7 +205,7 @@ const request = async <T>(
         log.warn(
             `[station] ${method} ${path}: ${String(error)}${cause ? ` (${String(cause)})` : ''}`,
         );
-        return failed(0, 'Could not reach the hub.');
+        return failed(0, "Can't reach your Worbus Server.");
     }
 
     let json: Json | null = null;
@@ -229,7 +229,7 @@ const request = async <T>(
     const data = json ? parse(json) : null;
     if (data === null) {
         log.warn(`[station] ${method} ${path} -> ${res.status} with an unreadable body`);
-        return failed(res.status, 'The hub answered with something this app cannot read.');
+        return failed(res.status, "Your Worbus Server sent an answer Worbus can't read.");
     }
     return { data, error: '', ok: true, status: res.status };
 };

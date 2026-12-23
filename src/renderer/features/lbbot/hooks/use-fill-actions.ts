@@ -86,7 +86,7 @@ export const useFillActions = (row: LedgerRow) => {
         // Worbus P2: the same for a role the user turned out not to have (admin_only lowers the
         // flag before this reads it): the buttons go, without an error.
         if (!ok && downloadsShownNow()) {
-            toast.error({ message: 'lb-bot would not take that request.' });
+            toast.error({ message: 'Your Worbus Server refused that.' });
         }
     };
 

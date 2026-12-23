@@ -312,16 +312,12 @@ const LbBotFreshRoute = () => {
                 one thing it would contradict. */}
             {!available && !data && (
                 <Text isMuted>
-                    lb-bot is not configured on your hub, so there is no fresh-releases feed to
-                    read.
+                    Can&apos;t reach your Worbus Server, so new releases can&apos;t be shown.
                 </Text>
             )}
 
             {available && !loading && !data && (
-                <Text isMuted>
-                    lb-bot could not reach the fresh-releases feed. It caches the feed for an hour,
-                    so try again shortly.
-                </Text>
+                <Text isMuted>New releases couldn&apos;t be loaded. Try again shortly.</Text>
             )}
 
             {!loading && data && total === 0 && (

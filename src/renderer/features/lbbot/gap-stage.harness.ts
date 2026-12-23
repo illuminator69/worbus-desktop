@@ -544,7 +544,7 @@ test('searchAgainNeverShowsTheFinishedSearchsLine', () => {
 
 /*
  * B-231, ruling (a) (2026-11-10; built here in the fix round 2026-11-12): PROTOCOL §15.2 is right.
- * A pending match (`picking`, some track `downloaded`, no stalled placement) makes Open in lb-bot
+ * A pending match (`picking`, some track `downloaded`, no stalled placement) makes Open the server page
  * prominent but, unlike a stalled placement, still offers search, fetch and Auto for the tracks
  * that are neither in the library nor `downloaded`. With none of those left, it is lb-bot's to sort
  * out (attention), as before. Worbus for Android's `GapStageTest` carries the same vectors.
@@ -596,7 +596,7 @@ test('aPendingMatchStillOffersSearchFetchAndAutoForTheTracksNotDownloaded', asyn
         'failed',
         'a plain failed fill on a pending match shows the tracks; Android shows Failed',
     );
-    // The box shows the prominent Open in lb-bot over those stages: one predicate says when.
+    // The box shows the prominent Open the server page over those stages: one predicate says when.
     const mod = (await import('./gap-stage.ts')) as Record<string, unknown>;
     assert.equal(typeof mod.gapMatchPending, 'function', 'no notice predicate for the box');
     const pending = mod.gapMatchPending as (g: GapRecord) => boolean;

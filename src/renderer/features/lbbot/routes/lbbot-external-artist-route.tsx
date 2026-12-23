@@ -125,8 +125,7 @@ const LbBotExternalArtistRoute = () => {
                 would contradict. */}
             {!available && !discography.data && (
                 <Text isMuted>
-                    lb-bot is not configured on your hub, so there is nothing to read this
-                    discography from.
+                    Can&apos;t reach your Worbus Server, so this discography can&apos;t be shown.
                 </Text>
             )}
 

@@ -611,16 +611,16 @@ const runSync = async (): Promise<void> => {
             id: runId,
             phase: 'skipped',
             reason: !useHubStore.getState().connected
-                ? 'not connected to the hub'
+                ? 'not connected to the server'
                 : !mirrorShown()
-                  ? 'the hub is switched off in settings'
+                  ? 'the server is switched off in settings'
                   : useHubStore.getState().lbRefused
-                    ? 'lb-bot refused this hub'
+                    ? 'the library tools refused the server'
                     : useHubStore.getState().lbTooOld
-                      ? 'lb-bot is too old for this account'
+                      ? 'the library tools are too old for this account'
                       : useHubStore.getState().lbStatus?.available === false
-                        ? 'the hub reports lb-bot unavailable'
-                        : 'this hub does not serve the index feed',
+                        ? 'the server reports its library tools unavailable'
+                        : 'this server does not serve the index feed',
         });
         return;
     }

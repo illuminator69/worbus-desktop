@@ -17,6 +17,7 @@ import {
     mirrorReport,
     SyncSnapshot,
 } from '/@/renderer/features/lbbot/utils/lbbot-data';
+import { logger } from '/@/renderer/utils/logger';
 import { LbBotListeningStatus } from '/@/shared/types/lbbot-types';
 
 /**
@@ -70,8 +71,10 @@ export const useMirrorRefresh = () => {
     useEffect(() => setClock(now), [now]);
 
     useEffect(() => {
-        if (run && report && !watching) setFinal((previous) => previous ?? report.text);
-    }, [report, run, watching]);
+        if (!run || !report || watching || final !== null) return;
+        logger.info('[lbbot-index] refresh', { detail: report.detail });
+        setFinal(report.text);
+    }, [final, report, run, watching]);
 
     const refresh = () => {
         const meta = getIndexMirrorSnapshot().meta;

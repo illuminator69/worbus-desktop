@@ -231,7 +231,7 @@ const request = async <T = Json>(
     options: { body?: Json; params?: Record<string, string>; timeoutMs?: number } = {},
 ): Promise<LbBotResult<T>> => {
     const base = hubBase();
-    if (!base) return failed(0, 'No navi-connect hub is configured.');
+    if (!base) return failed(0, 'Connect a Worbus Server in Settings first.');
     let res: Response;
     try {
         const url = new URL(`${base}${path}`);
@@ -256,7 +256,7 @@ const request = async <T = Json>(
         console.error(
             `[lbbot] ${method} ${path} — ${String(error)}${cause ? ` (${String(cause)})` : ''}`,
         );
-        return failed(0, 'Could not reach the hub — it may be down or still starting.');
+        return failed(0, "Can't reach your Worbus Server. It may be down or still starting.");
     }
 
     let body: Json | null = null;
@@ -533,7 +533,7 @@ ipcMain.handle(
         const ok = result.data?.ok === true;
         return {
             data: ok,
-            error: ok ? '' : str(result.data?.error) || 'lb-bot refused the request.',
+            error: ok ? '' : str(result.data?.error) || 'Your Worbus Server refused that.',
             ok,
             status: result.status,
         };
@@ -595,7 +595,10 @@ ipcMain.handle('lbbot-overrides', async (): Promise<LbBotResult<LbBotOverrideLis
         return failed<LbBotOverrideList>(result.status, result.error, false, { code: result.code });
     // A body without the list is not an empty list: it is not an answer.
     if (!Array.isArray(result.data?.artists)) {
-        return failed<LbBotOverrideList>(result.status, 'lb-bot answered with no override list.');
+        return failed<LbBotOverrideList>(
+            result.status,
+            "Your Worbus Server sent an answer Worbus can't read.",
+        );
     }
     return {
         data: {
@@ -638,7 +641,7 @@ ipcMain.handle(
         if (result.data?.ok !== true) {
             return failed<LbBotOverrideSet>(
                 result.status,
-                str(result.data?.error) || 'lb-bot refused the request.',
+                str(result.data?.error) || 'Your Worbus Server refused that.',
             );
         }
         return {
@@ -670,7 +673,7 @@ ipcMain.handle(
         if (result.data?.ok !== true) {
             return failed<LbBotOverrideRemoved>(
                 result.status,
-                str(result.data?.error) || 'lb-bot refused the request.',
+                str(result.data?.error) || 'Your Worbus Server refused that.',
             );
         }
         return {
@@ -788,7 +791,7 @@ ipcMain.handle(
         if (result.data?.ok !== true || !str(result.data.id)) {
             return failed<LbBotAlbumJob>(
                 result.status,
-                str(result.data?.error) || 'lb-bot refused the request.',
+                str(result.data?.error) || 'Your Worbus Server refused that.',
             );
         }
         return {
@@ -817,7 +820,7 @@ ipcMain.handle(
         if (result.data?.ok !== true || !str(result.data.id)) {
             return failed<LbBotAlbumCoverSet>(
                 result.status,
-                str(result.data?.error) || 'lb-bot refused the request.',
+                str(result.data?.error) || 'Your Worbus Server refused that.',
             );
         }
         return { data: { id: str(result.data.id) }, error: '', ok: true, status: result.status };
@@ -837,7 +840,7 @@ ipcMain.handle(
         if (result.data?.ok !== true || !str(result.data.id)) {
             return failed<LbBotAlbumJob>(
                 result.status,
-                str(result.data?.error) || 'lb-bot refused the request.',
+                str(result.data?.error) || 'Your Worbus Server refused that.',
             );
         }
         return {
@@ -893,7 +896,7 @@ ipcMain.handle(
         if (result.data?.ok !== true || !str(result.data.id)) {
             return failed<LbBotMergeJob>(
                 result.status,
-                str(result.data?.error) || 'lb-bot refused the request.',
+                str(result.data?.error) || 'Your Worbus Server refused that.',
             );
         }
         return {
@@ -916,7 +919,11 @@ ipcMain.handle(
         });
         if (!result.ok) return albumFailed<LbBotMergeRow>(result);
         const row = toMergeRow(result.data);
-        if (!row) return failed<LbBotMergeRow>(result.status, 'lb-bot answered with no merge.');
+        if (!row)
+            return failed<LbBotMergeRow>(
+                result.status,
+                "Your Worbus Server sent an answer Worbus can't read.",
+            );
         return { data: row, error: '', ok: true, status: result.status };
     },
 );
@@ -930,7 +937,7 @@ ipcMain.handle(
         if (result.data?.ok !== true || !str(result.data.id)) {
             return failed<LbBotMergeJob>(
                 result.status,
-                str(result.data?.error) || 'lb-bot refused the request.',
+                str(result.data?.error) || 'Your Worbus Server refused that.',
             );
         }
         return {
@@ -968,7 +975,10 @@ ipcMain.handle('lbbot-listening-status', async (): Promise<LbBotResult<LbBotList
         });
     const d: Json = result.data ?? {};
     if (!LISTENING_STATES.has(d.state as LbBotListeningState)) {
-        return failed<LbBotListeningStatus>(result.status, 'lb-bot sent no listening state.');
+        return failed<LbBotListeningStatus>(
+            result.status,
+            "Your Worbus Server sent an answer Worbus can't read.",
+        );
     }
     return {
         data: {
@@ -1052,7 +1062,10 @@ ipcMain.handle(
             });
         const d: Json = result.data ?? {};
         if (!d.totals || typeof d.totals !== 'object') {
-            return failed<LbBotListeningSummary>(result.status, 'lb-bot sent no totals.');
+            return failed<LbBotListeningSummary>(
+                result.status,
+                "Your Worbus Server sent an answer Worbus can't read.",
+            );
         }
         const totals = d.totals as Json;
         const streak = (d.streak && typeof d.streak === 'object' ? d.streak : {}) as Json;
@@ -1198,7 +1211,7 @@ ipcMain.handle('lbbot-listening-sync', async (): Promise<LbBotResult<boolean>> =
     const ok = result.data?.ok === true;
     return {
         data: ok,
-        error: ok ? '' : str(result.data?.error) || 'lb-bot refused the request.',
+        error: ok ? '' : str(result.data?.error) || 'Your Worbus Server refused that.',
         ok,
         status: result.status,
     };
@@ -1278,7 +1291,7 @@ ipcMain.handle(
         const d = result.data ?? {};
         const envelope = toIndexEnvelope(d);
         if (!envelope.epoch)
-            return failed(result.status, 'lb-bot answered without an index epoch.');
+            return failed(result.status, "Your Worbus Server sent an answer Worbus can't read.");
         if (d.resync === true) {
             return {
                 data: { ...envelope, resync: true },
@@ -1289,7 +1302,7 @@ ipcMain.handle(
         }
         const nextSince = seqOf(d.nextSince);
         if (!Array.isArray(d.items) || nextSince === null) {
-            return failed(result.status, 'lb-bot answered a malformed index page.');
+            return failed(result.status, "Your Worbus Server sent an answer Worbus can't read.");
         }
         return {
             data: {
@@ -1314,7 +1327,7 @@ ipcMain.handle('lbbot-index-keys', async (): Promise<LbBotResult<LbBotIndexKeys>
     const d = result.data ?? {};
     const epoch = str(d.epoch);
     if (!epoch || !Array.isArray(d.keys)) {
-        return failed(result.status, 'lb-bot answered a malformed index key list.');
+        return failed(result.status, "Your Worbus Server sent an answer Worbus can't read.");
     }
     const keys = d.keys.flatMap((raw: unknown) => {
         if (!raw || typeof raw !== 'object') return [];
@@ -1754,7 +1767,10 @@ ipcMain.handle(
                 code: result.code,
             });
         if (!Array.isArray(result.data?.candidates)) {
-            return failed<LbBotArtistCandidate[]>(result.status, 'lb-bot sent no candidate list.');
+            return failed<LbBotArtistCandidate[]>(
+                result.status,
+                "Your Worbus Server sent an answer Worbus can't read.",
+            );
         }
         return {
             data: result.data.candidates.flatMap((row): LbBotArtistCandidate[] => {
@@ -2300,7 +2316,7 @@ const gapAction = async (route: string, body: Json): Promise<LbBotGapAction> => 
     return {
         ...(code ? { code } : {}),
         data: ok,
-        error: ok ? '' : str(result.data?.error) || 'lb-bot refused the request.',
+        error: ok ? '' : str(result.data?.error) || 'Your Worbus Server refused that.',
         ...(gap ? { gap: toGap(gap as Json, str(body.group_id)) } : {}),
         ok,
         ...(queuedSourceId !== undefined ? { queuedSourceId } : {}),
@@ -2586,7 +2602,10 @@ ipcMain.handle(
         if (!url) return failed(0, 'Paste a link first.');
         const result = await request<Json>('POST', '/lb/resolve-link', { body: { url } });
         if (!result.ok || !result.data) {
-            return failed(result.status, result.error || 'lb-bot could not read that link.');
+            return failed(
+                result.status,
+                result.error || "Your Worbus Server couldn't read that link.",
+            );
         }
         const d: Json = result.data ?? {};
         const kind = str(d.kind);
@@ -2670,7 +2689,7 @@ ipcMain.handle('lbbot-wishlist', async (): Promise<LbBotWishlist> => {
     const data = await get('/lb/wishlist');
     // A failed read rejects rather than answering an empty list: the wishlist section
     // has to say "could not read it", not "nothing on it", when lb-bot did not answer.
-    if (!data) throw new Error('lb-bot did not answer /lb/wishlist');
+    if (!data) throw new Error("Can't reach your Worbus Server.");
     return wishlistBody(data);
 });
 

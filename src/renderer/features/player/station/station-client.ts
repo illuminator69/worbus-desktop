@@ -105,7 +105,12 @@ export const countStation = async (
     const station = bridge();
     if (!station) return noBridge();
     if (!useStationStore.getState().catalog?.count) {
-        return { data: null, error: 'This hub cannot count.', ok: false, status: 404 };
+        return {
+            data: null,
+            error: 'Your Worbus Server needs an update to count these.',
+            ok: false,
+            status: 404,
+        };
     }
     return station.count({ character, seed });
 };

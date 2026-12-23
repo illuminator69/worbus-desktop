@@ -113,7 +113,7 @@ export const describeMergeFailure = (result: {
         return {
             ...base,
             kind: 'older',
-            message: 'This lb-bot is older and cannot merge artist names yet.',
+            message: 'Your Worbus Server needs an update to merge artist names.',
         };
     }
     if (
@@ -125,10 +125,10 @@ export const describeMergeFailure = (result: {
         return {
             ...base,
             kind: 'retry',
-            message: text || 'lb-bot did not answer. Nothing was changed.',
+            message: text || "Your Worbus Server didn't answer. Nothing was changed.",
         };
     }
-    return { ...base, kind: 'answer', message: text || 'lb-bot did not accept that.' };
+    return { ...base, kind: 'answer', message: text || 'Your Worbus Server refused that.' };
 };
 
 export const mergeOutcomeSentence = (
@@ -137,14 +137,14 @@ export const mergeOutcomeSentence = (
 ): string => {
     if (kind === 'undo') {
         return row && (row.state === 'failed' || row.state === 'merged')
-            ? 'lb-bot could not put all the previous names back.'
-            : 'lb-bot put the previous names back.';
+            ? 'Not all the previous names could be put back.'
+            : 'The previous names are back.';
     }
-    if (!row) return 'lb-bot retagged the files.';
+    if (!row) return 'The files are retagged.';
     if (row.state === 'failed') {
-        return `lb-bot did not finish retagging (${row.done} of ${plural(row.total, 'file', 'files')} written).`;
+        return `Retagging didn't finish (${row.done} of ${plural(row.total, 'file', 'files')} written).`;
     }
-    return `lb-bot retagged ${plural(row.done, 'file', 'files')}.`;
+    return `Retagged ${plural(row.done, 'file', 'files')}.`;
 };
 
 /** The end of a merge whose panel is not on the screen (elsewhere, closed, or gone to the kept
@@ -155,7 +155,7 @@ export const mergeLandingToast = (input: {
     row: LbBotMergeRow | null;
 }): LandingToast =>
     landingSentence({
-        gone: 'lb-bot no longer has this merge.',
+        gone: 'Your Worbus Server no longer has this merge.',
         name: input.row?.into.name || 'The artist',
         outcome: mergeOutcomeSentence(input.kind, input.row),
         phase: input.phase,

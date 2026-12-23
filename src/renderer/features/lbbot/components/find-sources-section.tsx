@@ -13,7 +13,7 @@ import { Select } from '/@/shared/components/select/select';
 import { LB_BOT_QUALITY_OPTIONS } from '/@/shared/types/lbbot-types';
 
 const QUALITY_DATA = [
-    { label: "lb-bot's default", value: '' },
+    { label: "The server's default", value: '' },
     ...LB_BOT_QUALITY_OPTIONS.map((option) => ({ label: option.label, value: option.value })),
 ];
 

@@ -175,11 +175,11 @@ test('the running line never says a percentage or a count', () => {
 
 test('never says why it cannot scan when it cannot', () => {
     assert.match(line('never'), /Find missing albums/);
-    assert.match(line('never', { scannable: false }), /MusicBrainz id/);
+    assert.match(line('never', { scannable: false }), /MusicBrainz ID/);
     // Nothing of theirs in the library: nothing can be "missing" from it.
     assert.equal(line('never', { owned: false }), "Worbus hasn't looked up this artist yet.");
     assert.equal(line('never', { owned: true }), line('never'));
-    assert.match(line('never', { owned: false, scannable: false }), /MusicBrainz id/);
+    assert.match(line('never', { owned: false, scannable: false }), /MusicBrainz ID/);
     assert.match(line('empty'), /found no releases/);
     assert.equal(line('unavailable'), '');
 });
@@ -246,7 +246,7 @@ test('worker_scan_followed', () => {
 test('unresolved_offers_retry_and_match', () => {
     const unresolved = { ...base, releaseCount: 0, unresolved: true };
     assert.equal(scanPhase(unresolved), 'unresolved');
-    assert.equal(line('unresolved'), "lb-bot couldn't find this artist on MusicBrainz.");
+    assert.equal(line('unresolved'), "This artist wasn't found on MusicBrainz.");
     // A Retry is a scan: while it runs the page reads running.
     assert.equal(scanPhase({ ...unresolved, pending: true }), 'running');
     // MusicBrainz down is not "no match": a failed scan stays the failed line.

@@ -841,7 +841,7 @@ export const useIndexArtist = (ndId: string) => {
             }
             if (plan.kind === 'failed') {
                 setPending(false);
-                setError('lb-bot did not start the scan. Is it reachable?');
+                setError("The scan didn't start. Check that your Worbus Server is running.");
                 return false;
             }
             const { taskId } = plan;
@@ -1473,7 +1473,7 @@ export class LbBotReadError extends Error {
     /** A refusal (`isLbRefusal`): the app-wide query error toast skips it. */
     quiet: boolean;
     status: number;
-    constructor(result: LbBotResult<unknown>, fallback = 'lb-bot could not answer.') {
+    constructor(result: LbBotResult<unknown>, fallback = "Your Worbus Server couldn't answer.") {
         super(result.error || fallback);
         this.code = result.code;
         this.quiet = isLbRefusal(result.code);
@@ -2123,7 +2123,7 @@ export const applyFillStatus = (rgid: string, status: LbBotFillStatus, now = Dat
         if (now - since >= UNKNOWN_SETTLE_MS) {
             actions.settle(rgid, {
                 outcome: 'gaveUp',
-                reason: 'lb-bot no longer knows this download',
+                reason: 'Your Worbus Server no longer knows this download',
                 state: fill.state,
             });
         }
@@ -2381,7 +2381,7 @@ export const useFillLedgerWatcher = () => {
                 ...groupIds,
             ];
             if (!result.ok || !result.data) {
-                const error = result.error || 'Could not reach lb-bot';
+                const error = result.error || "Can't reach your Worbus Server";
                 for (const key of keys) state.actions.noteCheck(key, error);
                 throw new LbBotReadError(result, error);
             }
@@ -2444,7 +2444,7 @@ export const useLbBotFillStatus = (releaseMbid: null | string, enabled: boolean,
         queryFn: async () => {
             const result = await lbBot!.albumStatus(releaseMbid!);
             if (!result.ok || !result.data) {
-                const error = result.error || 'Could not reach lb-bot';
+                const error = result.error || "Can't reach your Worbus Server";
                 if (rgid) useActiveFillsStore.getState().actions.noteCheck(rgid, error);
                 throw new LbBotReadError(result, error);
             }
@@ -2497,7 +2497,7 @@ export const startAlbumDownload = async (
 ): Promise<LbBotDownloadResult> => {
     if (!lbBot) {
         return {
-            error: 'lb-bot is not available.',
+            error: "Can't reach your Worbus Server.",
             existing: false,
             ok: false,
             releaseMbid: '',
@@ -3015,7 +3015,7 @@ export const useGapSourceFiles = (groupId: null | string, listAt: number) => {
 
 const NO_CLIENT: LbBotResult<boolean> = {
     data: null,
-    error: 'lb-bot is not available.',
+    error: "Can't reach your Worbus Server.",
     ok: false,
     status: 0,
 };
@@ -3781,7 +3781,7 @@ export const useResolveLink = () => {
 
 const NO_LINK: LbBotResult<LbBotResolvedLink> = {
     data: null,
-    error: 'lb-bot is not available in this build.',
+    error: "That isn't available in this build.",
     ok: false,
     status: 0,
 };
@@ -3981,7 +3981,7 @@ export const useWishlistActions = () => {
             );
             // A refusal its caller has taken care of says nothing more (the gaps box's no_gaps).
             if (refusalToasts(result.ok, handled)) {
-                toast.error({ message: result.error || 'lb-bot would not take that request.' });
+                toast.error({ message: result.error || 'Your Worbus Server refused that.' });
             }
             if (!result.ok) return false;
             void queryClient.invalidateQueries({ queryKey: ['lbbot', 'wishlist'] });
@@ -4146,7 +4146,7 @@ export const useFollowActions = () => {
             );
             if (!result.ok) {
                 if (isOlderLbBot(result.status, result.code)) markFollowsOlder();
-                toast.error({ message: result.error || 'lb-bot would not take that.' });
+                toast.error({ message: result.error || 'Your Worbus Server refused that.' });
                 return false;
             }
             void queryClient.invalidateQueries({ queryKey: ['lbbot', 'fresh-releases'] });

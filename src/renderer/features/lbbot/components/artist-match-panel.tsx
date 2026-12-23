@@ -145,10 +145,10 @@ export const ArtistMatchPanel = ({
             {(!available || !controls) && (
                 <Text isMuted size="sm">
                     {!available
-                        ? 'lb-bot is not reachable, so nothing can be searched or changed right now.'
+                        ? "Can't reach your Worbus Server, so nothing can be searched or changed right now."
                         : !allows(roles, 'artistMatch')
                           ? 'Only an admin of this server can change this.'
-                          : 'This lb-bot is older and cannot store overrides yet.'}
+                          : 'Your Worbus Server needs an update to save matches.'}
                 </Text>
             )}
             <TextInput

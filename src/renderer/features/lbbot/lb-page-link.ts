@@ -15,7 +15,7 @@ export const LB_PAGE_PORT = 8899;
 export const IMPORTS_PATH = '/#/needs/imports';
 
 /**
- * Where Open in lb-bot goes: the hub's `webUrl` when it sent one; else, only while the address in
+ * Where Open the server page goes: the hub's `webUrl` when it sent one; else, only while the address in
  * use is private (project 3's test: on the home network), plain `http` to that address's host on
  * :8899; else nowhere.
  */

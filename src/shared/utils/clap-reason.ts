@@ -36,9 +36,9 @@ export const soundRowShown = (reason: ClapReason | undefined): boolean =>
 /** English fallbacks, with a colon where the boards drew a dash; the app reads them from i18n. */
 export const REASON_TEXT: Record<Exclude<ClapReason, 'not-configured' | 'ok'>, string> = {
     'clap-off': 'Unavailable: sound search is switched off',
-    'hub-unreachable': "Unavailable: the hub isn't answering",
-    'not-analyzed': "Unavailable: your library hasn't been analyzed by AudioMuse yet",
-    unreachable: "Unavailable: can't reach the server",
+    'hub-unreachable': "Unavailable: can't reach your Worbus Server",
+    'not-analyzed': "Unavailable: your library hasn't been analyzed yet",
+    unreachable: "Unavailable: sound search isn't answering",
 };
 
 export const reasonText = (r: ClapReason): string =>

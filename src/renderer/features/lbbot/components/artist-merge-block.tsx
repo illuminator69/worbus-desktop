@@ -205,7 +205,7 @@ export const ArtistMergeBlock = ({ ndId }: { ndId: string }) => {
                     )}
                     {counts && (
                         <Text size="sm">
-                            {`lb-bot would retag ${previewSentence(counts.files, counts.albums)} to “${counts.into.name}”.`}
+                            {`This would retag ${previewSentence(counts.files, counts.albums)} to “${counts.into.name}”.`}
                         </Text>
                     )}
                     {previewFailure && previewFailure.kind !== 'older' && (
@@ -255,7 +255,9 @@ export const ArtistMergeBlock = ({ ndId }: { ndId: string }) => {
                             message={mergeOutcomeSentence(isUndo ? 'undo' : 'merge', row)}
                         />
                     )}
-                    {phase === 'gone' && <FailedLine message="lb-bot no longer has this merge." />}
+                    {phase === 'gone' && (
+                        <FailedLine message="Your Worbus Server no longer has this merge." />
+                    )}
                     {phase === 'timeout' && <StillWorking section="merged" />}
                     {/* Whenever the row failed or carries any problem, merge and undo alike. */}
                     {row && <JobFailures failures={row.failures} />}

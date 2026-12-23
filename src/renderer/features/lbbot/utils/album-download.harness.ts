@@ -92,9 +92,9 @@ test('confirmation: echo false or absent says tracks only and does not claim all
             peer: 'bob',
         });
         assert.equal(c.kind, 'tracksOnly');
-        assert.match(c.text, /lb-bot is downloading the album's tracks only/);
-        assert.match(c.text, /did not take “all files”/);
-        assert.match(c.text, /hub may be older/);
+        assert.match(c.text, /Only the album's tracks are downloading/);
+        assert.match(c.text, /to take all files/);
+        assert.match(c.text, /needs an update/);
         assert.doesNotMatch(c.text, /for all 11/);
     }
 });

@@ -220,7 +220,7 @@ export const AlbumMatchRow = ({
         const result = await removeAlbumOverride(row.id);
         setBusy(false);
         if (!result.ok || !result.data) {
-            setError(result.error || 'lb-bot did not accept that.');
+            setError(result.error || 'Your Worbus Server refused that.');
             return;
         }
         poll.start(result.data.id, REMOVE_SPEC, {
@@ -279,7 +279,7 @@ export const AlbumMatchRow = ({
             )}
             {phase === 'timeout' && (
                 <Text isMuted size="xs">
-                    lb-bot is still working. This list shows the result when it finishes.
+                    Still working. This list shows the result when it finishes.
                 </Text>
             )}
             <JobFailures failures={shown.failures} />
@@ -307,7 +307,7 @@ export const MergedRow = ({ available, row }: { available: boolean; row: LbBotMe
         const result = await undoArtistMerge(row.id);
         setBusy(false);
         if (!result.ok || !result.data) {
-            setError(result.error || 'lb-bot did not accept that.');
+            setError(result.error || 'Your Worbus Server refused that.');
             return;
         }
         poll.start(result.data.id, UNDO_SPEC, { seedState: result.data.state });
@@ -346,7 +346,7 @@ export const MergedRow = ({ available, row }: { available: boolean; row: LbBotMe
             )}
             {phase === 'timeout' && (
                 <Text isMuted size="xs">
-                    lb-bot is still working. This list shows the result when it finishes.
+                    Still working. This list shows the result when it finishes.
                 </Text>
             )}
             <JobFailures failures={shown.failures} />

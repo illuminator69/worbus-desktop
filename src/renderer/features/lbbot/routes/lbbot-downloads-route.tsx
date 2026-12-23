@@ -207,7 +207,7 @@ const ServerRow = ({ now, req }: { now: number; req: NeedYouServerEntry }) => {
                 )}
                 <Text isMuted size="sm">
                     {req.source === 'attention' && req.gap
-                        ? "From lb-bot's gaps."
+                        ? 'From an album with missing tracks.'
                         : 'Requested elsewhere.'}
                 </Text>
             </Stack>

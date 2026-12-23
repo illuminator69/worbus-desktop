@@ -244,7 +244,7 @@ const ListeningRoute = () => {
                         {!statusBlock && (
                             <Text isMuted size="sm">
                                 {!available
-                                    ? 'lb-bot is needed for this and is not reachable.'
+                                    ? "Can't reach your Worbus Server."
                                     : statusQuery.isError
                                       ? 'Could not read the listening status.'
                                       : 'Loading…'}
@@ -264,18 +264,21 @@ const ListeningRoute = () => {
                 )}
 
                 {unavailable || (!supported && !summary && available) ? (
-                    <Text isMuted>This lb-bot or hub does not provide listening history yet.</Text>
+                    <Text isMuted>
+                        Your Worbus Server needs an update to show listening history.
+                    </Text>
                 ) : null}
 
                 {!supported && !available && !summary && (
                     <Text isMuted>
-                        lb-bot is not reachable, so there is no listening history to read.
+                        Can&apos;t reach your Worbus Server, so there is no listening history to
+                        read.
                     </Text>
                 )}
 
                 {!available && summary && (
                     <Text isMuted size="sm">
-                        lb-bot is not reachable. Showing the last numbers it gave.
+                        Can&apos;t reach your Worbus Server. Showing the last numbers it gave.
                     </Text>
                 )}
 
@@ -299,7 +302,7 @@ const ListeningRoute = () => {
                             <Group gap="sm">
                                 <Text isMuted>
                                     {refused
-                                        ? 'lb-bot could not answer this period. Pick another.'
+                                        ? "Your Worbus Server couldn't answer this period. Pick another."
                                         : 'Could not load listening history for this period.'}
                                 </Text>
                                 {!refused && (

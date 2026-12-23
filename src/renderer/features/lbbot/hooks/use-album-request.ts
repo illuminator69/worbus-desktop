@@ -270,7 +270,7 @@ export const useAlbumRequest = ({
                 if (!result.ok) {
                     // lb-bot's own sentence, verbatim, under the button that was pressed.
                     setRefusal({
-                        message: result.error || 'lb-bot could not start the download',
+                        message: result.error || "The download couldn't be started",
                         sourceKey: sourceKey(source),
                         stale: refusalSaysListIsStale(result),
                     });

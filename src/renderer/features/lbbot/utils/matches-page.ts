@@ -89,8 +89,8 @@ export const hubMatchesLine = (
     overridesSupported
         ? null
         : toFixOffered
-          ? 'This hub does not offer artist and album matches yet; To fix is all it can show.'
-          : 'This hub does not offer library matches yet.';
+          ? 'Your Worbus Server needs an update to show artist and album matches. To fix is all it can show.'
+          : 'Your Worbus Server needs an update to show library matches.';
 
 /** The user's choice while it is still offered, else the landing section. */
 export const currentSection = (

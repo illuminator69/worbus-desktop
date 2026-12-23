@@ -117,7 +117,7 @@ export const statusView = (status: LbBotListeningStatus): StatusView => {
             };
         case 'off':
             return {
-                detail: 'lb-bot has no ListenBrainz user configured, so there is no listening history to show.',
+                detail: 'Your Worbus Server has no ListenBrainz user, so there is no listening history to show.',
                 headline: 'Listening history is off',
                 kind: 'off',
                 poll: false,
@@ -314,9 +314,7 @@ export const DAILY_CAP = 90;
 export const dailyNote = (period: LbBotListeningPeriod, available: number): string => {
     const wanted = PERIOD_DAYS[period] ?? null;
     const capped = available >= DAILY_CAP && (wanted === null || wanted > available);
-    return capped
-        ? `Showing the last ${available} days, the longest daily series lb-bot sends.`
-        : '';
+    return capped ? `Showing the last ${available} days, the longest daily view there is.` : '';
 };
 
 export const hoursBars = (
@@ -407,7 +405,7 @@ export const readState = (input: {
         return {
             kind: 'failed',
             permanent: input.error.status === 400,
-            text: input.error.message || 'lb-bot could not answer this.',
+            text: input.error.message || "Your Worbus Server couldn't answer this.",
         };
     }
     if (input.hasData) return { kind: 'empty' };

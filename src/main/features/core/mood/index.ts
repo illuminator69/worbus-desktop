@@ -38,7 +38,7 @@ const request = async <T>(
     const base = hubBase();
     if (!base) {
         return {
-            error: 'No navi-connect hub is configured.',
+            error: 'Connect a Worbus Server in Settings first.',
             kind: 'unavailable',
             ok: false,
             status: 0,
@@ -58,7 +58,12 @@ const request = async <T>(
     } catch (error) {
         const cause = (error as { cause?: unknown }).cause;
         log.warn(`[mood] ${method} ${path}: ${String(error)}${cause ? ` (${String(cause)})` : ''}`);
-        return { error: 'Could not reach the hub.', kind: 'unavailable', ok: false, status: 0 };
+        return {
+            error: "Can't reach your Worbus Server.",
+            kind: 'unavailable',
+            ok: false,
+            status: 0,
+        };
     }
 
     let json: unknown = null;
@@ -85,7 +90,7 @@ const request = async <T>(
     if (data === null) {
         log.warn(`[mood] ${method} ${path} -> ${res.status} with an unreadable body`);
         return {
-            error: 'The hub answered with something this app cannot read.',
+            error: "Your Worbus Server sent an answer Worbus can't read.",
             kind: 'unavailable',
             ok: false,
             status: res.status,

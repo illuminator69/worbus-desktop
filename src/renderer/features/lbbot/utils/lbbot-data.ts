@@ -60,7 +60,7 @@ export const sortOverrides = (byNdId: Record<string, LbBotOverride>): LbBotOverr
 /** What was measured, in words. It asserts "worth a look", never "wrong". */
 export const describeToCheck = (row: Pick<LbBotToCheck, 'albums' | 'kind'>): string =>
     row.kind === 'unmatched'
-        ? `lb-bot guessed a MusicBrainz artist that matches none of your ${row.albums} ${row.albums === 1 ? 'album' : 'albums'}`
+        ? `The MusicBrainz artist found matches none of your ${row.albums} ${row.albums === 1 ? 'album' : 'albums'}`
         : 'No MusicBrainz artist found';
 
 /**
@@ -87,10 +87,10 @@ const MIRROR_START_MS = 5000;
 const LISTENING_GIVE_UP_MS = 20_000;
 
 const describePullFailure = (status: number | undefined): string => {
-    if (status === 503) return 'the hub is busy (503); it will retry';
-    if (status === 404) return 'the hub does not serve the index feed (404)';
-    if (status === 0 || status === undefined) return 'no answer from the hub, or a storage error';
-    return `the hub answered ${status}`;
+    if (status === 503) return 'the server is busy (503); it will retry';
+    if (status === 404) return 'the server does not serve the index feed (404)';
+    if (status === 0 || status === undefined) return 'no answer, or a storage error';
+    return `the server answered ${status}`;
 };
 
 /**
@@ -99,39 +99,47 @@ const describePullFailure = (status: number | undefined): string => {
  * source the rest of the app reads. This judges the pull's OWN outcome (a run that
  * started after the click), never a timeout: "up to date" only after a pull that
  * finished with the cursor unchanged. It says nothing about listens.
+ *
+ * `text` is one of four plain answers for the page; `detail` (the cursor, the reason) is for the log.
  */
 export const mirrorReport = (
     before: SyncSnapshot,
     now: SyncSnapshot,
     elapsedMs: number,
-): { done: boolean; text: string } => {
-    let text: string;
-    let done = true;
+): { detail: string; done: boolean; text: string } => {
+    const updating = (detail: string) => ({ detail, done: false, text: 'Still updating…' });
+    const failed = (detail: string) => ({
+        detail,
+        done: true,
+        text: "Couldn't refresh. Try again.",
+    });
     const ownRun = now.sync.id > before.sync.id;
     if (now.epoch !== before.epoch) {
-        text = 'Index mirror: lb-bot rebuilt its index, so the mirror started over.';
-    } else if (now.cursor !== before.cursor) {
-        text = `Index mirror moved: cursor ${before.cursor} to ${now.cursor}.`;
-        // The pull may still be running; the cursor already moved, which is the answer.
-    } else if (!ownRun) {
-        if (elapsedMs < MIRROR_START_MS) {
-            text = 'Index mirror: waiting for the pull to start...';
-            done = false;
-        } else {
-            text =
-                'Index mirror: no pull has started (one may be queued, or backing off after an earlier failure).';
-        }
-    } else if (now.sync.phase === 'running') {
-        text = 'Index mirror: the pull is still running...';
-        done = false;
-    } else if (now.sync.phase === 'failed') {
-        text = `Index mirror: the pull failed (${describePullFailure(now.sync.status)}). The mirror is unchanged.`;
-    } else if (now.sync.phase === 'skipped') {
-        text = `Index mirror: the pull was not run (${now.sync.reason || 'lb-bot is not available'}).`;
-    } else {
-        text = `Index mirror: already up to date (cursor ${now.cursor}).`;
+        return { detail: 'the index was rebuilt; started over', done: true, text: 'Updated.' };
     }
-    return { done, text };
+    if (now.cursor !== before.cursor) {
+        // The pull may still be running; the cursor already moved, which is the answer.
+        return { detail: `cursor ${before.cursor} to ${now.cursor}`, done: true, text: 'Updated.' };
+    }
+    if (!ownRun) {
+        return elapsedMs < MIRROR_START_MS
+            ? updating('waiting for the pull to start')
+            : failed('no pull has started (one may be queued, or backing off after a failure)');
+    }
+    switch (now.sync.phase) {
+        case 'failed':
+            return failed(`the pull failed: ${describePullFailure(now.sync.status)}`);
+        case 'running':
+            return updating('the pull is still running');
+        case 'skipped':
+            return failed(`the pull was not run: ${now.sync.reason || 'no reason given'}`);
+        default:
+            return {
+                detail: `finished at cursor ${now.cursor}`,
+                done: true,
+                text: 'Already up to date.',
+            };
+    }
 };
 
 /**
@@ -149,11 +157,11 @@ export const listeningReport = (
 ): { done: boolean; text: string } => {
     const a = before;
     const b = now;
-    if (!b) return { done: true, text: 'Listening: no status from lb-bot.' };
+    if (!b) return { done: true, text: 'Listening: no status from your Worbus Server.' };
     if (b.state === 'off') {
         return {
             done: true,
-            text: 'Listening: lb-bot has no ListenBrainz user, so there is nothing to sync.',
+            text: 'Listening: your Worbus Server has no ListenBrainz user, so there is nothing to sync.',
         };
     }
     if (b.state === 'importing') {
@@ -173,12 +181,12 @@ export const listeningReport = (
             !!a && a.state === 'error' && a.error === b.error && a.lastSyncAt === b.lastSyncAt;
         if (!a || earlier) {
             if (elapsedMs < LISTENING_GIVE_UP_MS) {
-                return { done: false, text: 'Listening: waiting for lb-bot...' };
+                return { done: false, text: 'Listening: waiting for your Worbus Server...' };
             }
             return {
                 done: true,
                 text: a
-                    ? `Listening: lb-bot still reports the earlier failure: ${b.error || 'no reason given'}.`
+                    ? `Listening: your Worbus Server still reports the earlier failure: ${b.error || 'no reason given'}.`
                     : 'Listening: could not confirm a sync (there was no earlier reading to compare with).',
             };
         }
@@ -188,12 +196,12 @@ export const listeningReport = (
         return { done: true, text: `Listening: synced, ${b.count} listens stored.` };
     }
     if (elapsedMs < LISTENING_GIVE_UP_MS) {
-        return { done: false, text: 'Listening: waiting for lb-bot...' };
+        return { done: false, text: 'Listening: waiting for your Worbus Server...' };
     }
     return {
         done: true,
         text: a
-            ? 'Listening: no change reported (already up to date, or lb-bot is still working).'
+            ? 'Listening: no change reported (already up to date, or still working).'
             : 'Listening: could not confirm a sync (there was no earlier reading to compare with).',
     };
 };
@@ -264,13 +272,13 @@ export const classifyRefresh = (
     if (result.ok) {
         if (!metaHasContent(result.data)) {
             return result.data === null
-                ? 'lb-bot returned nothing. What is shown is unchanged.'
-                : 'lb-bot found nothing this time. What is shown is unchanged.';
+                ? 'Your Worbus Server returned nothing. What is shown is unchanged.'
+                : 'Your Worbus Server found nothing this time. What is shown is unchanged.';
         }
-        return same ? "Checked: lb-bot's answer is the same as what is shown." : 'Refreshed.';
+        return same ? 'Checked: the answer is the same as what is shown.' : 'Refreshed.';
     }
-    if (result.status === 0) return 'Could not reach lb-bot. What is shown is unchanged.';
-    return `lb-bot answered an error (${result.status})${result.error ? `: ${result.error}` : ''}. What is shown is unchanged.`;
+    if (result.status === 0) return "Can't reach your Worbus Server. What is shown is unchanged.";
+    return `Your Worbus Server answered an error (${result.status})${result.error ? `: ${result.error}` : ''}. What is shown is unchanged.`;
 };
 
 /**
@@ -284,5 +292,5 @@ export const listeningSyncFailure = (result: {
     status: number;
 }): { message: string; older: boolean } =>
     result.status === 404 || result.status === 405
-        ? { message: 'This lb-bot has no listening history yet.', older: true }
-        : { message: result.error || 'lb-bot did not accept the request.', older: false };
+        ? { message: 'Your Worbus Server needs an update to show listening history.', older: true }
+        : { message: result.error || 'Your Worbus Server refused that.', older: false };

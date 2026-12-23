@@ -305,7 +305,7 @@ const useCountWords = (
     if (data.kind === 'seedUnknown') {
         return {
             blocks: true,
-            line: 'AudioMuse has not analysed these artists yet.',
+            line: "These artists haven't been analysed yet.",
             muted: false,
         };
     }

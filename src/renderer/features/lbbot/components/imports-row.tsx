@@ -14,7 +14,7 @@ import { isPrivateAddress } from '/@/shared/utils/hub-addresses';
 
 /**
  * Worbus P4 (design §6.5): "N imports need you", the albums lb-bot could not finish filing, with
- * Open in lb-bot at the page's list. No import actions here; the page has them. Away from home
+ * Open the server page at the page's list. No import actions here; the page has them. Away from home
  * with no `webUrl` there is nowhere to open, and the line says so instead of offering a button.
  * The button is a `_blank` link, which main hands to the system browser (`setWindowOpenHandler`).
  */

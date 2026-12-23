@@ -118,10 +118,10 @@ const AlbumMatchBody = ({
             <div data-match-stage="unsupported">
                 <Text isMuted size="sm">
                     {!available
-                        ? 'lb-bot is not reachable, so nothing can be changed right now.'
+                        ? "Can't reach your Worbus Server, so nothing can be changed right now."
                         : !allows(roles, 'albumMatch')
                           ? 'Only an admin of this server can change this.'
-                          : 'This lb-bot is older and cannot change albums yet.'}
+                          : 'Your Worbus Server needs an update to change albums.'}
                 </Text>
             </div>
         );
@@ -205,7 +205,9 @@ const JobView = ({
                 </Text>
             )}
             {phase === 'failed' && <FailedLine message={outcomeSentence(kind, row)} />}
-            {phase === 'gone' && <FailedLine message="lb-bot no longer has this change." />}
+            {phase === 'gone' && (
+                <FailedLine message="Your Worbus Server no longer has this change." />
+            )}
             {phase === 'timeout' && <StillWorking section="albums" />}
             {/* Whenever the row failed or carries any problem, for both kinds: lb-bot's
                 reasons say what a second Undo will do. */}

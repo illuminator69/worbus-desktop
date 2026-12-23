@@ -135,11 +135,11 @@ test('summarizePreview: nothing to change is a real answer, not a missing one', 
 test('commitSentence is the one fixed sentence before apply, singular and plural', () => {
     assert.equal(
         commitSentence(12),
-        'lb-bot rewrites the tags of 12 files and keeps the previous ones, so this can be undone.',
+        'Worbus rewrites the tags of 12 files and keeps the previous ones, so this can be undone.',
     );
     assert.equal(
         commitSentence(1),
-        'lb-bot rewrites the tags of 1 file and keeps the previous ones, so this can be undone.',
+        'Worbus rewrites the tags of 1 file and keeps the previous ones, so this can be undone.',
     );
 });
 
@@ -172,10 +172,7 @@ const bad = (status: number, code = '') => ({ code, ok: false as const, status }
 test('constants: 2 s interval, 3 minute give-up, the contract sentence', () => {
     assert.equal(POLL_INTERVAL_MS, 2000);
     assert.equal(GIVE_UP_MS, 180_000);
-    assert.equal(
-        STILL_WORKING,
-        'lb-bot is still working. The result will show on the Library Matches page.',
-    );
+    assert.equal(STILL_WORKING, 'Still working. The result will show on the Library Matches page.');
 });
 
 test('apply poll: applying keeps going and carries the progress', () => {
@@ -327,16 +324,16 @@ test('describeAlbumFailure: a 502 without retryable is the hub saying busy - als
 });
 
 test('describeAlbumFailure: status 0 (no hub) says so', () => {
-    const f = describeAlbumFailure({ error: 'Could not reach the hub.', status: 0 });
+    const f = describeAlbumFailure({ error: "Can't reach your Worbus Server.", status: 0 });
     assert.equal(f.kind, 'retry');
-    assert.equal(f.message, 'Could not reach the hub.');
+    assert.equal(f.message, "Can't reach your Worbus Server.");
 });
 
 // --- outcome ---------------------------------------------------------------
 
 test('outcomeSentence: applied states what was written, nothing about favourites', () => {
     const text = outcomeSentence('apply', row('applied', { done: 10, total: 10 }));
-    assert.equal(text, 'lb-bot wrote the tags of 10 files.');
+    assert.equal(text, 'Wrote the tags of 10 files.');
     assert.doesNotMatch(text, /favou?rite|rating|play count/i);
 });
 
@@ -350,14 +347,14 @@ test('outcomeSentence: problems are counted by problems, not by files (X9) - the
         }),
     );
     // 12 of 12 files were written; the cover problem is not "a file that could not be written".
-    assert.equal(text, 'lb-bot wrote the tags of 12 files.');
+    assert.equal(text, 'Wrote the tags of 12 files.');
     assert.equal(problemsHeading(1), '1 problem');
     assert.equal(problemsHeading(3), '3 problems');
 });
 
 test('outcomeSentence: failed and removed', () => {
-    assert.match(outcomeSentence('apply', row('failed', { done: 2, total: 10 })), /did not finish/);
-    assert.equal(outcomeSentence('remove', null), 'lb-bot put the album back as it was.');
+    assert.match(outcomeSentence('apply', row('failed', { done: 2, total: 10 })), /didn't finish/);
+    assert.equal(outcomeSentence('remove', null), 'The album is back as it was.');
 });
 
 test('an undo never claims tags came back: it may have been the cover alone (B-676)', () => {
@@ -620,7 +617,7 @@ test('X4: the writes are over when done + failures reach total and the state is 
 test('X4: while waiting the surface says so and draws no determinate bar', () => {
     const waiting = jobProgress('apply', row('applying', { done: 11, total: 11 }));
     assert.equal(waiting.bar, false);
-    assert.match(waiting.text, /waiting for Navidrome/);
+    assert.match(waiting.text, /Waiting for Navidrome/);
     assert.match(waiting.text, /up to a minute/);
     assert.doesNotMatch(waiting.text, /11\/11|11 of 11/);
     const writing = jobProgress('apply', row('applying', { done: 4, total: 11 }));

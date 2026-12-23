@@ -150,7 +150,7 @@ test('describeOverrideFailure: a code-less 404 and a 405 both mean an older lb-b
         const f = describeOverrideFailure(
             fail(status, { error: 'The method is not allowed for the requested URL.' }),
         );
-        assert.match(f.message, /older/i);
+        assert.match(f.message, /needs an update/i);
         assert.doesNotMatch(f.message, /not allowed/i);
         assert.equal(f.status, status);
     }
@@ -176,7 +176,7 @@ test("describeOverrideFailure: 409 busy, and a retryable 502 relays lb-bot's own
 
 test("describeOverrideFailure: anything else shows lb-bot's error, else a generic sentence", () => {
     assert.equal(describeOverrideFailure(fail(400, { error: 'bad mbid' })).message, 'bad mbid');
-    assert.match(describeOverrideFailure(fail(500)).message, /did not accept/i);
+    assert.match(describeOverrideFailure(fail(500)).message, /Your Worbus Server refused that/);
 });
 
 test('isNavidromeArtistId: the virtual mb: id is not a Navidrome id', () => {

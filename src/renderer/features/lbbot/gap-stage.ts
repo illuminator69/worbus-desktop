@@ -243,7 +243,7 @@ export const missingTracks = (gap: Pick<LbBotGap, 'tracks'>): LbBotGapTrack[] =>
 
 /**
  * B-231, ruling (a): a pending match. lb-bot's `needs_match` bucket for a gap: `picking` with some
- * track `downloaded`, and not a stalled placement. PROTOCOL §15.2: the box makes Open in lb-bot
+ * track `downloaded`, and not a stalled placement. PROTOCOL §15.2: the box makes Open the server page
  * prominent (this predicate says when) and still offers search, fetch and Auto for the tracks
  * `gapTracksToFetch` names. Worbus for Android's `GapStage.kt` keeps the same rule.
  */

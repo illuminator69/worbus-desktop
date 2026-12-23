@@ -36,7 +36,8 @@ export const useMixActions = () => {
 
     const notConnected = () => {
         toast.error({
-            message: 'Not connected to your hub — mixes are stored there, so this cannot be saved.',
+            message:
+                "Not connected to your Worbus Server, where mixes are stored, so this can't be saved.",
         });
         return false;
     };
@@ -129,7 +130,7 @@ export const useMixRunner = () => {
             // happening. The row stays - it can still be renamed and deleted.
             if (!isKnownMixKind(mix.kind)) {
                 toast.error({
-                    message: `"${mix.name}" was made with a newer version of navi-connect - this build does not know how to build a "${mix.kind}" mix.`,
+                    message: `"${mix.name}" was made with a newer version of Worbus. This one can't build it.`,
                 });
                 return null;
             }

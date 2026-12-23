@@ -139,7 +139,7 @@ export const landingToast = (input: {
     row: LbBotAlbumOverrideRow | null;
 }): LandingToast =>
     landingSentence({
-        gone: 'lb-bot no longer has this change.',
+        gone: 'Your Worbus Server no longer has this change.',
         name: input.album || 'The album',
         note: input.phase === 'settled' ? landingNote(input.kind, input.row?.albumId ?? '') : null,
         outcome: outcomeSentence(input.kind, input.row),

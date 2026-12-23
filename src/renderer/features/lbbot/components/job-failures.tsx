@@ -67,7 +67,7 @@ export const JobFailures = ({
 };
 
 /**
- * X3: "lb-bot is still working. The result will show on the Library Matches page."
+ * X3: "Still working. The result will show on the Library Matches page."
  * with the page's name as the link that goes there.
  * B-406 review L3: open on the section where the result shows (the page now opens on To fix
  * while lb-bot has something to fix).

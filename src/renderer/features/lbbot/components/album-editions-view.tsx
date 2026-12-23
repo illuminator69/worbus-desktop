@@ -342,8 +342,8 @@ export const AlbumEditionsView = ({
                 )}
                 {lookupDeclined && (
                     <Text isMuted size="sm">
-                        lb-bot does not know this album’s release group, so it cannot list its
-                        editions. Paste a MusicBrainz release id or a musicbrainz.org/release/…
+                        This album’s MusicBrainz release group isn’t known, so its editions can’t be
+                        listed. Paste a MusicBrainz release ID or a musicbrainz.org/release/…
                         address below instead.
                     </Text>
                 )}
@@ -357,7 +357,7 @@ export const AlbumEditionsView = ({
                 )}
                 {editionsFailed && (
                     <FailedLine
-                        message="lb-bot could not read this album’s editions from MusicBrainz."
+                        message="This album’s editions couldn’t be read from MusicBrainz."
                         onRetry={() => void editions.refetch()}
                     />
                 )}

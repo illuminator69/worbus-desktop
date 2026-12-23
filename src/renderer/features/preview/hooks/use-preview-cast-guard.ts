@@ -28,5 +28,5 @@ export const usePreviewCastBlocked = (): null | string => {
 
     if (previewCastable) return null;
     if (!hasPreviewTrack(localQueue) && !hasPreviewTrack(remoteQueue)) return null;
-    return 'Previews cannot be cast — your hub has no public preview URL, so the speaker could not fetch them.';
+    return "Previews can't be cast: your Worbus Server has no public preview address, so the speaker couldn't fetch them.";
 };

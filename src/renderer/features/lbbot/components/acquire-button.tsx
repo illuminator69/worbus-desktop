@@ -35,9 +35,9 @@ const REVIEW_MESSAGE: Record<Extract<AcquireOutcome, { kind: 'review' }>['reason
     noSources: 'Nobody is sharing this one right now.',
     otherVersions:
         "The best source's files are named as other versions of the album's tracks - have a look.",
-    unavailable: 'lb-bot would not answer.',
-    uncertainMatch: "lb-bot isn't sure the best source is the right record — have a look.",
-    unverifiedArtist: "lb-bot couldn't verify the artist on the best source — have a look.",
+    unavailable: "Your Worbus Server didn't answer.",
+    uncertainMatch: 'The best source may not be the right record. Have a look.',
+    unverifiedArtist: "The artist on the best source couldn't be checked. Have a look.",
     wrongFormat: "The best source isn't lossless — here's what is on offer.",
 };
 
@@ -89,7 +89,7 @@ export const AcquireButton = ({ artist, className, onReview, rgid, title }: Acqu
                     // its gate; it is not an error to toast.
                     if (isLbRefusal(outcome.result.code)) return;
                     toast.error({
-                        message: outcome.result.error || 'lb-bot would not take that request.',
+                        message: outcome.result.error || 'Your Worbus Server refused that.',
                     });
                     onReview();
                     return;

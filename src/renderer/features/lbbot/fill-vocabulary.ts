@@ -104,7 +104,7 @@ export const SHORT_STATE: Partial<Record<LbBotFillState, string>> = {
 export const EXPLAIN_SERVER_PAGE_AWAY = 'Open the server page on your home network to sort it out.';
 
 export const EXPLAIN_NO_ACTION =
-    'Asking again would hit the same problem — this one needs fixing in lb-bot.';
+    'Asking again would hit the same problem. This one needs fixing on the server page.';
 
 /** How long a row may go unanswered before it says so, in consecutive ticks. */
 export const UNREACHABLE_AFTER_ERRORS = 2;
@@ -186,7 +186,7 @@ export const describeFill = (
         }
         if (row.lastErrorTicks >= UNREACHABLE_AFTER_ERRORS && row.lastCheckedAt) {
             sublines.push(
-                `Can't reach lb-bot — last checked ${seconds(now - row.lastCheckedAt)}s ago`,
+                `Can't reach your Worbus Server. Last checked ${seconds(now - row.lastCheckedAt)}s ago`,
             );
         }
         if (row.cancellable) buttons.push('cancel');
@@ -229,7 +229,7 @@ export const describeFill = (
             // `failDetail` sentence (set in `applyGapSummary`), never the
             // raw `stalled_placement` token.
             if (row.state === 'needs_match' || (row.isGap && row.stalledPlacement)) {
-                headline = 'Downloaded, but needs sorting out in lb-bot';
+                headline = 'Downloaded, but needs sorting out on the server page';
                 if (row.reason) sublines.push(row.reason);
                 buttons.push('openServerPage');
                 if (!serverPage) explain = EXPLAIN_SERVER_PAGE_AWAY;

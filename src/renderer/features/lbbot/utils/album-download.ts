@@ -57,7 +57,7 @@ export const allFilesConfirmation = (input: {
     }
     return {
         kind: 'tracksOnly',
-        text: "lb-bot is downloading the album's tracks only — it did not take “all files” (the hub may be older)",
+        text: "Only the album's tracks are downloading. Your Worbus Server needs an update to take all files",
     };
 };
 

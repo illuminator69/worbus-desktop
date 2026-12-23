@@ -29,27 +29,20 @@ test('describe_downloads_off', () => {
 test('describe_signin_required', () => {
     assert.equal(
         describeFailure(401, { code: 'signin_required' }),
-        "lb-bot refused this hub. Update the hub, or check that its HUB_TOKEN matches lb-bot's LB_BOT_HUB_TOKEN.",
+        'Your Worbus Server refused that. It may need an update.',
     );
     // A 401 without the code (the hub's own token check) is not lb-bot's refusal.
     assert.equal(describeFailure(401, null), 'Request failed (401)');
 });
 
 test('describe_unchanged_branches', () => {
-    assert.equal(
-        describeFailure(405, null),
-        'This lb-bot is older than the hub and does not have that route yet.',
-    );
-    assert.equal(
-        describeFailure(404, null),
-        'This hub does not know that route — restart the hub to pick up its newer lb-bot features.',
-    );
+    assert.equal(describeFailure(405, null), 'Your Worbus Server needs an update to do that.');
+    assert.equal(describeFailure(404, null), 'Your Worbus Server needs an update to do that.');
     assert.equal(
         describeFailure(404, { code: 'unknown_mbid', error: 'No such artist.' }),
         'No such artist.',
     );
-    const busy =
-        'lb-bot is busy or unreachable. It handles one request at a time while searching; try again in a moment.';
+    const busy = "Your Worbus Server is busy or can't be reached. Try again in a moment.";
     assert.equal(describeFailure(502, { error: 'lb-bot unreachable' }), busy);
     assert.equal(describeFailure(504, null), busy);
     assert.equal(
@@ -59,7 +52,7 @@ test('describe_unchanged_branches', () => {
         }),
         'MusicBrainz is down; nothing was stored.',
     );
-    assert.equal(describeFailure(0, null), 'Could not reach the hub.');
+    assert.equal(describeFailure(0, null), "Can't reach your Worbus Server.");
     assert.equal(describeFailure(500, { error: 'boom' }), 'boom');
     assert.equal(describeFailure(500, null), 'Request failed (500)');
 });

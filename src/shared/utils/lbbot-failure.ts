@@ -1,7 +1,7 @@
 /**
  * The sentence a failed lb-bot request shows, and which failures are lb-bot P1's refusals.
  * Pure and import-free (tested by `lbbot-failure.harness.ts`); moved out of the main lb-bot
- * client unchanged, so its old sentences are byte-for-byte what they were.
+ * client. A person reads these, so they name one thing, the Worbus Server, never its parts.
  */
 
 /** The two refusals the main client tells the renderer about (`lbbot-refusal`). */
@@ -71,7 +71,7 @@ export const describeFailure = (status: number, body: Json | null): string => {
         return "This Worbus Server's library tools are too old for signed-in users.";
     }
     if (refusal === 'signin_required') {
-        return "lb-bot refused this hub. Update the hub, or check that its HUB_TOKEN matches lb-bot's LB_BOT_HUB_TOKEN.";
+        return 'Your Worbus Server refused that. It may need an update.';
     }
     const upstream = typeof body?.error === 'string' ? body.error : '';
     // lb-bot's own 404 (I-019: `unknown_mbid`, `no_override`) carries a `code`; the
@@ -83,15 +83,15 @@ export const describeFailure = (status: number, body: Json | null): string => {
     // is not allowed" (its catch-all route is GET-only), where an unknown GET is
     // a 404. Same condition; never relay the raw text.
     if (status === 405) {
-        return 'This lb-bot is older than the hub and does not have that route yet.';
+        return 'Your Worbus Server needs an update to do that.';
     }
     if (status === 404) {
-        return 'This hub does not know that route — restart the hub to pick up its newer lb-bot features.';
+        return 'Your Worbus Server needs an update to do that.';
     }
     if (status === 502 || status === 504) {
-        return 'lb-bot is busy or unreachable. It handles one request at a time while searching; try again in a moment.';
+        return "Your Worbus Server is busy or can't be reached. Try again in a moment.";
     }
-    if (status === 0) return 'Could not reach the hub.';
+    if (status === 0) return "Can't reach your Worbus Server.";
     return upstream || `Request failed (${status})`;
 };
 

@@ -203,7 +203,7 @@ test('the_toast_says_what_happened_with_its_tone', () => {
 
     const done = say('apply', 'settled', row());
     assert.equal(done.tone, 'success');
-    assert.match(done.text, /^Bloom: lb-bot wrote the tags of 12 files\./);
+    assert.match(done.text, /^Bloom: Wrote the tags of 12 files\./);
     assert.match(done.text, UNDO);
     assert.doesNotMatch(done.text, /problem/);
 
@@ -215,7 +215,7 @@ test('the_toast_says_what_happened_with_its_tone', () => {
 
     const failed = say('apply', 'failed', row({ done: 3, failures: [FAILURE], state: 'failed' }));
     assert.equal(failed.tone, 'error');
-    assert.match(failed.text, /did not finish writing the tags \(3 of 12 files written\)/);
+    assert.match(failed.text, /Writing the tags didn't finish \(3 of 12 files written\)/);
     assert.match(failed.text, UNDO);
 
     const gone = say('apply', 'gone', row());
@@ -225,14 +225,14 @@ test('the_toast_says_what_happened_with_its_tone', () => {
 
     const quiet = say('apply', 'timeout', row({ state: 'applying' }));
     assert.equal(quiet.tone, 'info');
-    assert.match(quiet.text, /still working/);
-    assert.doesNotMatch(quiet.text, /wrote the tags/);
+    assert.match(quiet.text, /Still working/);
+    assert.doesNotMatch(quiet.text, /wrote the tags/i);
     assert.doesNotMatch(quiet.text, UNDO);
 
     // An undo that ended has nothing left to undo; one that failed does.
     const undone = say('remove', 'settled', null);
     assert.equal(undone.tone, 'success');
-    assert.match(undone.text, /put the album back as it was/);
+    assert.match(undone.text, /The album is back as it was/);
     assert.doesNotMatch(undone.text, UNDO);
     assert.match(say('remove', 'failed', row({ state: 'failed' })).text, UNDO);
 

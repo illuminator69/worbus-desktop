@@ -117,7 +117,7 @@ export const describeOverrideFailure = (result: {
         return { ...base, message: 'There is no override to remove.' };
     }
     if (result.status === 405 || (result.status === 404 && !result.code)) {
-        return { ...base, message: 'This lb-bot is older and cannot store overrides yet.' };
+        return { ...base, message: 'Your Worbus Server needs an update to save matches.' };
     }
     if (result.status === 502 && result.retryable) {
         // lb-bot's own words: the cause is MusicBrainz for a set and may be
@@ -129,7 +129,7 @@ export const describeOverrideFailure = (result: {
             message: `${(result.error ?? '').replace(/[\s.;]+$/, '')}. Try again.`,
         };
     }
-    return { ...base, message: result.error || 'lb-bot did not accept that.' };
+    return { ...base, message: result.error || 'Your Worbus Server refused that.' };
 };
 
 /**

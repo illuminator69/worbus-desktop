@@ -133,7 +133,7 @@ test('the_section_moved_and_says_what_it_counts', () => {
     const en = JSON.parse(read('src/i18n/locales/en.json'));
     // The badge's own words, on hover and to a screen reader.
     assert.equal(en.page.sidebar.badge.activity_other, '{{count}} downloads need you');
-    assert.equal(en.page.sidebar.badge.libraryMatches_other, '{{count}} to fix in lb-bot');
+    assert.equal(en.page.sidebar.badge.libraryMatches_other, '{{count}} to fix');
     // The section names its two parts; Activity says where they went.
     assert.equal(en.naviConnect.toFix.imports_other, '{{count}} imports');
     assert.equal(en.naviConnect.toFix.folders_other, '{{count}} downloaded folders to file');

@@ -137,7 +137,7 @@ export const capabilityLines = (i: CapabilityInput): CapabilityLine[] => {
             id: 'library',
             text: i.libraryToolsTooOld
                 ? // R26: the cause, in the hub's own words - not a permission refusal.
-                  "Library tools: this server's lb-bot is too old for signed-in users"
+                  'Library tools: your Worbus Server needs an update for signed-in users'
                 : i.libraryToolsRefused
                   ? 'Library tools: the server refused this device'
                   : i.libraryTools
