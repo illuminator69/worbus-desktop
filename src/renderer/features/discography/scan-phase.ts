@@ -107,6 +107,42 @@ export const artistPageScan = (input: {
     return { fixMatch: false, line: phase === 'failed' ? 'scan' : 'notScanned' };
 };
 
+/** What one visit to an artist's page has seen, for the artist page's line. */
+export interface ArtistPageVisit {
+    /** A scan ran for an artist without a discography yet, or one MusicBrainz had not found. */
+    firstScan: boolean;
+    ndId: string;
+    sawUnresolved: boolean;
+}
+
+export const ARTIST_PAGE_VISIT_START: ArtistPageVisit = {
+    firstScan: false,
+    ndId: '',
+    sawUnresolved: false,
+};
+
+/** One render's step of the visit; another artist starts a new one. Idempotent. */
+export const artistPageVisit = (
+    visit: ArtistPageVisit,
+    input: { known: boolean; ndId: string; phase: ScanPhase; unresolved: boolean },
+): ArtistPageVisit => {
+    const from =
+        visit.ndId === input.ndId ? visit : { ...ARTIST_PAGE_VISIT_START, ndId: input.ndId };
+    const sawUnresolved = from.sawUnresolved || input.unresolved;
+    const firstScan =
+        from.firstScan || (input.phase === 'running' && (!input.known || sawUnresolved));
+    return { firstScan, ndId: input.ndId, sawUnresolved };
+};
+
+/**
+ * `known` as the artist page's line needs it: a first scan stays one until its record says it ended.
+ * lb-bot's rows arrive a moment before that; and an artist nobody had found is known all along (lb-bot
+ * calls them indexed), also after a match was picked, when the server no longer says unresolved. The
+ * line would fold away and open again for the result.
+ */
+export const knownBefore = (visit: ArtistPageVisit, known: boolean, phase: ScanPhase): boolean =>
+    known && !(visit.firstScan && phase === 'running');
+
 /** The poll while a scan runs: every 3 s for a P1 peer (its lb-bot sends counts), else 5 s. */
 export const scanPollMs = (phase: ScanPhase, p1Peer = false): null | number =>
     phase === 'running' ? (p1Peer ? 3000 : 5000) : null;
@@ -221,6 +257,8 @@ const describeScan = (scannedAtMs: number, nowMs: number): string => {
 export const scanLine = (
     phase: ScanPhase,
     input: {
+        /** The local copy still holds the rows from before the scan: it cannot say what was found. */
+        behind?: boolean;
         /** Worbus P1: the running scan sends counts, so the bar says them. */
         counted?: boolean;
         error: string;
@@ -236,6 +274,7 @@ export const scanLine = (
 ): string => {
     switch (phase) {
         case 'empty':
+            if (input.behind && input.justScanned) return 'Updated just now';
             return 'The scan found no releases for this artist. Scan again if that looks wrong.';
         case 'failed':
             return input.error || 'The discography scan failed.';

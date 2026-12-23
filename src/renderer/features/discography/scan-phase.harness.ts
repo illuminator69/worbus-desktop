@@ -3,8 +3,11 @@ import test from 'node:test';
 
 import { isOlderScanRefusal } from '../../../shared/utils/lbbot-failure.ts';
 import {
+    ARTIST_PAGE_VISIT_START,
     artistPageScan,
+    artistPageVisit,
     justScanned,
+    knownBefore,
     nextScanVisit,
     SCAN_VISIT_START,
     SCAN_WAIT_MS,
@@ -488,4 +491,62 @@ test('an artist that cannot be scanned gets Fix match or nothing, never a dead s
     assert.deepEqual(page({ canMatch: false, scannable: false }), { fixMatch: false, line: null });
     // The server's own worker may scan it all the same: that is said.
     assert.equal(page({ phase: 'running', scannable: false }).line, 'scan');
+});
+
+test('after a match is picked for an artist nobody found, the line runs on to the result', () => {
+    // What the page reads, step by step: the local copy knows the artist throughout; the server says
+    // unresolved until the match is stored, and scans under the new id after it.
+    const steps: { justScanned?: boolean; phase: ScanPhase; unresolved: boolean }[] = [
+        { phase: 'unresolved', unresolved: true },
+        { phase: 'running', unresolved: true },
+        { phase: 'running', unresolved: false },
+        { justScanned: true, phase: 'idle', unresolved: false },
+    ];
+    let visit = ARTIST_PAGE_VISIT_START;
+    const lines = steps.map(({ justScanned: just = false, phase, unresolved }) => {
+        visit = artistPageVisit(visit, { known: true, ndId: 'a', phase, unresolved });
+        return page({
+            justScanned: just,
+            known: knownBefore(visit, true, phase),
+            phase,
+            unresolved,
+        }).line;
+    });
+    assert.deepEqual(lines, ['scan', 'scan', 'scan', 'result']);
+});
+
+test('a first scan stays one while its rows arrive before its record ends', () => {
+    let visit = artistPageVisit(ARTIST_PAGE_VISIT_START, {
+        known: false,
+        ndId: 'a',
+        phase: 'running',
+        unresolved: false,
+    });
+    visit = artistPageVisit(visit, { known: true, ndId: 'a', phase: 'running', unresolved: false });
+    assert.equal(
+        page({ known: knownBefore(visit, true, 'running'), phase: 'running' }).line,
+        'scan',
+    );
+});
+
+test('another artist starts anew, and an artist scanned before says nothing', () => {
+    const seen = artistPageVisit(ARTIST_PAGE_VISIT_START, {
+        known: true,
+        ndId: 'a',
+        phase: 'unresolved',
+        unresolved: true,
+    });
+    const next = artistPageVisit(seen, {
+        known: true,
+        ndId: 'b',
+        phase: 'running',
+        unresolved: false,
+    });
+    assert.equal(page({ known: knownBefore(next, true, 'running'), phase: 'running' }).line, null);
+});
+
+test('while the local copy is behind a finished scan, nothing is said to be missing from it', () => {
+    const input = { error: '', justScanned: true, nowMs: NOW, scannedAtMs: null, stale: false };
+    assert.equal(scanLine('empty', { ...input, behind: true }), 'Updated just now');
+    assert.match(scanLine('empty', { ...input, behind: false }), /found no releases/);
 });

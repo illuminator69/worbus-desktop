@@ -136,6 +136,7 @@ export const useArtistScan = (args: {
         setVisit({ ndId, visit: nextVisit });
     }
 
+    const behind = (data?.scannedAt ?? 0) < (network?.scannedAt ?? 0);
     const finished = justScanned(nextVisit, { p1Peer, phase, scannedAtMs });
 
     useEffect(() => {
@@ -160,13 +161,14 @@ export const useArtistScan = (args: {
 
     return {
         available,
-        behind: (data?.scannedAt ?? 0) < (network?.scannedAt ?? 0),
+        behind,
         busy: phase === 'running',
         canMatch: overrides,
         counts,
         indexArtist,
         justScanned: finished,
         line: scanLine(phase, {
+            behind,
             counted: counts !== null,
             error: scan?.error ?? '',
             justScanned: finished,

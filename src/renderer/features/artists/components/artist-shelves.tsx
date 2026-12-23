@@ -47,7 +47,13 @@ import {
 } from '/@/renderer/features/discography/hooks/use-artist-scan';
 import { useDiscographyItems } from '/@/renderer/features/discography/hooks/use-discography-items';
 import { type ReleaseKind } from '/@/renderer/features/discography/release-kind';
-import { type ArtistPageLine, artistPageScan } from '/@/renderer/features/discography/scan-phase';
+import {
+    ARTIST_PAGE_VISIT_START,
+    type ArtistPageLine,
+    artistPageScan,
+    artistPageVisit,
+    knownBefore,
+} from '/@/renderer/features/discography/scan-phase';
 import { ArtistMatchBox } from '/@/renderer/features/lbbot/components/artist-match-box';
 import { Fold } from '/@/renderer/features/motion/fold';
 import { HoldWhile } from '/@/renderer/features/motion/hold-while';
@@ -167,14 +173,25 @@ export const ArtistShelves = ({
             : discographyPath;
     const missingPath = `${discographyPath}?${writeView({ ...DEFAULT_VIEW, own: 'missing' }, new URLSearchParams())}`;
 
-    // lb-bot's rows arrive (`known`) a moment before its record says the scan ended: a first scan
-    // stays a first scan until then, or its line would fold away and open again for the result.
-    const [firstScan, setFirstScan] = useState(false);
-    if (scan.phase === 'running' && !known && !firstScan) setFirstScan(true);
+    // Stepped during render (it converges: the same input twice changes nothing).
+    const [lastVisit, setVisit] = useState(ARTIST_PAGE_VISIT_START);
+    const visit = artistPageVisit(lastVisit, {
+        known,
+        ndId,
+        phase: scan.phase,
+        unresolved: scan.unresolved,
+    });
+    if (
+        visit.ndId !== lastVisit.ndId ||
+        visit.firstScan !== lastVisit.firstScan ||
+        visit.sawUnresolved !== lastVisit.sawUnresolved
+    ) {
+        setVisit(visit);
+    }
     const page = artistPageScan({
         canMatch: scan.canMatch,
         justScanned: scan.justScanned,
-        known: known && !(firstScan && scan.phase === 'running'),
+        known: knownBefore(visit, known, scan.phase),
         // A failed read is no answer: nothing is said about an artist it says nothing of.
         phase: lbBotCanScan(discography.data) ? scan.phase : 'unavailable',
         scannable: scan.scannable,
@@ -370,6 +387,9 @@ const ArtistScanLine = ({ line, match, missing, missingPath, scan }: ArtistScanL
                     >
                         {t('naviConnect.discography.artistScan.showThem')}
                     </Button>
+                ) : scan.phase === 'empty' && !scan.behind ? (
+                    // Its sentence says to scan again if that looks wrong.
+                    <RescanControl scan={scan} />
                 ) : null
             }
             line={counted ? found : scan.line}
