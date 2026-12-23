@@ -3,12 +3,14 @@ import { useTranslation } from 'react-i18next';
 import styles from './scan.module.css';
 
 import { type ArtistScan } from '/@/renderer/features/discography/hooks/use-artist-scan';
+import { useServerAway } from '/@/renderer/features/lbbot/hooks/use-server-away';
 import { Button } from '/@/shared/components/button/button';
 import { Icon } from '/@/shared/components/icon/icon';
 
 /** The one Rescan control, at the right end of the scan's line; its words are the scan's phase. */
 export const RescanControl = ({ scan }: { scan: ArtistScan }) => {
     const { t } = useTranslation();
+    const away = useServerAway();
     if (scan.phase === 'unavailable') return null;
     const running = scan.phase === 'running';
     const disabled = running || !scan.scannable || !scan.available;
@@ -36,7 +38,7 @@ export const RescanControl = ({ scan }: { scan: ArtistScan }) => {
                 !scan.scannable
                     ? t('naviConnect.discography.scan.unscannable')
                     : !scan.available
-                      ? t('naviConnect.discography.scan.lbbotDown')
+                      ? `${away}.`
                       : undefined
             }
             variant={scan.phase === 'never' ? 'filled' : 'default'}

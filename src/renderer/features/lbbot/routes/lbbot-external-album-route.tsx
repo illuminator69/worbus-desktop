@@ -27,6 +27,7 @@ import {
     useLbBotWishlist,
     useWishlistWho,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { useServerAway } from '/@/renderer/features/lbbot/hooks/use-server-away';
 import { Fold } from '/@/renderer/features/motion/fold';
 import { PlayClipsButton } from '/@/renderer/features/preview/components/preview-button';
 import { ClipPlayerProvider, type ClipTrack } from '/@/renderer/features/preview/use-clip-player';
@@ -115,6 +116,7 @@ const LbBotExternalAlbumRoute = () => {
     // included — so a call made then was never made again on this page. Gated,
     // it waits, and runs when lb-bot comes back.
     const available = useLbBotAvailable();
+    const away = useServerAway();
     useEffect(() => {
         if (!available || !discography.data?.indexed || indexedRow) return;
         // The link that got here carries the release's own metadata, which is
@@ -324,7 +326,7 @@ const LbBotExternalAlbumRoute = () => {
             >
                 {!rgid && <Text isMuted>{t('naviConnect.albumPage.noRgid')}</Text>}
                 {state === 'unconfigured' && (
-                    <Text isMuted>{t('naviConnect.albumPage.unconfigured')}</Text>
+                    <Text isMuted>{t('naviConnect.albumPage.unconfigured', { away })}</Text>
                 )}
                 {state === 'older' && <Text isMuted>{t('naviConnect.albumPage.older')}</Text>}
                 {state === 'loading' && <AlbumPageGhost />}

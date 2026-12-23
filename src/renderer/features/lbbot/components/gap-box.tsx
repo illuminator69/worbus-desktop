@@ -141,7 +141,7 @@ const NOTHING_HELD: ReadonlySet<string> = new Set();
  * | Cancel                                            | `active`'s Cancel request                     |
  * | Allow MP3 for this album                          | "Allow MP3 for this request" where lb-bot     |
  * |                                                   |   says it would help                          |
- * | Re-check album, Open the server page                    | `tracks`' quiet buttons; `attention`'s rows   |
+ * | Re-check album, Open the server page              | `tracks`' quiet buttons; `attention`'s rows   |
  * | the stalled-placement and awaiting-match lines    | `attention`, in lb-bot's words                |
  *
  * Which stage shows is `gapStage`'s (gap-stage.ts, every precedence a harness case). The box

@@ -17,6 +17,7 @@ import {
     useOverridesOlder,
     useOverridesSupported,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { useServerAway } from '/@/renderer/features/lbbot/hooks/use-server-away';
 import { useMirrorRefresh } from '/@/renderer/features/lbbot/hooks/use-sync-watch';
 import { libraryToFixCount } from '/@/renderer/features/lbbot/lb-page-link';
 import { sortOverrides } from '/@/renderer/features/lbbot/utils/lbbot-data';
@@ -52,6 +53,7 @@ import { Text } from '/@/shared/components/text/text';
 const LibraryMatchesRoute = () => {
     const { t } = useTranslation();
     const available = useLbBotAvailable();
+    const away = useServerAway();
     // Worbus P2: an admin's page; the route gate (below) keeps a non-admin off it.
     const overridesSupported = useOverridesSupported();
     const controls = useOverrideControls();
@@ -115,8 +117,7 @@ const LibraryMatchesRoute = () => {
             </Text>
             {!available && (
                 <Text isMuted size="sm">
-                    Can&apos;t reach your Worbus Server. What is listed below was saved by this app;
-                    changes need the server.
+                    {away}. What is listed below was saved by this app; changes need the server.
                 </Text>
             )}
             {hubMatchesLine(overridesSupported, counts.toFix !== null) && (
@@ -129,9 +130,7 @@ const LibraryMatchesRoute = () => {
                 <>
                     {list.isError ? (
                         <Text isMuted>
-                            {!available
-                                ? "Can't reach your Worbus Server."
-                                : 'Could not load the matches.'}
+                            {!available ? `${away}.` : 'Could not load the matches.'}
                         </Text>
                     ) : (
                         <Spinner container />

@@ -8,6 +8,7 @@ import { DiscoverRow } from '/@/renderer/features/discover/components/discover-r
 import { DiscoverTile } from '/@/renderer/features/discover/components/discover-tile';
 import { MissingAlbumTile } from '/@/renderer/features/lbbot/components/missing-album-tile';
 import { caaCoverUrl, useOpenLbBotArtist } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { useServerAway } from '/@/renderer/features/lbbot/hooks/use-server-away';
 import { useActiveFill } from '/@/renderer/features/lbbot/stores/active-fills.store';
 import {
     artistLinkPath,
@@ -671,6 +672,7 @@ export const UnownedSection = ({
     read: ReadState;
     rows: LbBotUnownedRow[] | undefined;
 }) => {
+    const away = useServerAway();
     // B-407: an artist lb-bot did not match is looked up in the library by name (B-313's rule).
     const { isPending: pendingArtist, open: openArtist } = useOpenLbBotArtist();
     const openMenu = useLibraryContextMenu();
@@ -738,7 +740,7 @@ export const UnownedSection = ({
                 emptyText="Nothing here for this period."
                 onRetry={onRetry}
                 read={read}
-                unreachableText="Can't reach your Worbus Server, so this list can't be read."
+                unreachableText={`${away}, so this list can't be read.`}
             />
             <DiscoverRow
                 because={`The ${kind === 'album' ? 'albums' : 'artists'} you played most ${periodPhrase(period)} that your library does not hold. Albums and artists only, not single songs.`}
@@ -780,6 +782,7 @@ export const RecentSection = ({
     read: ReadState;
     rows: LbBotRecentRow[];
 }) => {
+    const away = useServerAway();
     const openMenu = useHistoryContextMenu();
     // B-407: an artist lb-bot did not match is looked up in the library by name (B-313's rule).
     const artistLink = useOpenLbBotArtist();
@@ -789,7 +792,7 @@ export const RecentSection = ({
                 emptyText="No plays yet."
                 onRetry={onRetry}
                 read={read}
-                unreachableText="Can't reach your Worbus Server, so recent plays can't be read."
+                unreachableText={`${away}, so recent plays can't be read.`}
             />
             <div className={styles.history}>
                 {rows.map((row, index) => {

@@ -17,6 +17,7 @@ import {
     useLbBotAvailable,
     useLbBotDiscography,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { useServerAway } from '/@/renderer/features/lbbot/hooks/use-server-away';
 import { ForkDetailPage } from '/@/renderer/features/shared/components/fork-detail-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import { AppRoute } from '/@/renderer/router/routes';
@@ -43,6 +44,7 @@ const LbBotExternalArtistRoute = () => {
     const { t } = useTranslation();
     const ndId = `mb:${artistMbid}`;
     const available = useLbBotAvailable();
+    const away = useServerAway();
     // From the local index mirror when lb-bot has indexed this artist — looked up
     // by the MBID first, exactly as lb-bot's own read does for an `mb:` id — so
     // an artist scanned once renders at once, offline included. The network
@@ -124,9 +126,7 @@ const LbBotExternalArtistRoute = () => {
                 already on screen is the one thing this sentence
                 would contradict. */}
             {!available && !discography.data && (
-                <Text isMuted>
-                    Can&apos;t reach your Worbus Server, so this discography can&apos;t be shown.
-                </Text>
+                <Text isMuted>{away}, so this discography can&apos;t be shown.</Text>
             )}
 
             {loading && <Spinner container />}

@@ -37,7 +37,7 @@ export const soundRowShown = (reason: ClapReason | undefined): boolean =>
 export const REASON_TEXT: Record<Exclude<ClapReason, 'not-configured' | 'ok'>, string> = {
     'clap-off': 'Unavailable: sound search is switched off',
     'hub-unreachable': "Unavailable: can't reach your Worbus Server",
-    'not-analyzed': "Unavailable: your library hasn't been analyzed yet",
+    'not-analyzed': "Unavailable: your library hasn't been analyzed by AudioMuse yet",
     unreachable: "Unavailable: sound search isn't answering",
 };
 

@@ -15,6 +15,7 @@ import {
     useListeningSupported,
     useListeningUnowned,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { useServerAway } from '/@/renderer/features/lbbot/hooks/use-server-away';
 import { useListeningSync } from '/@/renderer/features/lbbot/hooks/use-sync-watch';
 import {
     DailyChart,
@@ -117,6 +118,7 @@ const ListeningRoute = () => {
     const [unownedKind, setUnownedKind] = useState<'album' | 'artist'>('album');
 
     const available = useLbBotAvailable();
+    const away = useServerAway();
     const supported = useListeningSupported();
     const statusQuery = useListeningStatus();
     // A body persisted before years carries none: no year choices, never an error. The running year
@@ -244,7 +246,7 @@ const ListeningRoute = () => {
                         {!statusBlock && (
                             <Text isMuted size="sm">
                                 {!available
-                                    ? "Can't reach your Worbus Server."
+                                    ? `${away}.`
                                     : statusQuery.isError
                                       ? 'Could not read the listening status.'
                                       : 'Loading…'}
@@ -270,15 +272,12 @@ const ListeningRoute = () => {
                 ) : null}
 
                 {!supported && !available && !summary && (
-                    <Text isMuted>
-                        Can&apos;t reach your Worbus Server, so there is no listening history to
-                        read.
-                    </Text>
+                    <Text isMuted>{away}, so there is no listening history to read.</Text>
                 )}
 
                 {!available && summary && (
                     <Text isMuted size="sm">
-                        Can&apos;t reach your Worbus Server. Showing the last numbers it gave.
+                        {away}. Showing the last numbers it gave.
                     </Text>
                 )}
 

@@ -26,7 +26,7 @@ import { LbBotFollow, LbBotFollows, LbBotFollowType } from '/@/shared/types/lbbo
 
 /**
  * Follow an artist (I-007): the artist pages' Follow control. "Follow" follows at once with
- * The server's defaults (Albums and EPs, not adding by itself); "Following" opens a menu with the
+ * the server's defaults (Albums and EPs, not adding by itself); "Following" opens a menu with the
  * types, the switch and its line (by `autoMeans`; off with the server-stop sentence while
  * `autoAddOn` is false) and Unfollow.
  *

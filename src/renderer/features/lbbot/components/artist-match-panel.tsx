@@ -14,6 +14,7 @@ import {
     useLbBotAvailable,
     useOverrideControls,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { useServerAway } from '/@/renderer/features/lbbot/hooks/use-server-away';
 import {
     describeOverrideFailure,
     parseMbidInput,
@@ -84,6 +85,7 @@ export const ArtistMatchPanel = ({
     // "Show all" is for one search's answer: another term starts from the first few again.
     const [showAllFor, setShowAllFor] = useState<null | string>(null);
     const available = useLbBotAvailable();
+    const away = useServerAway();
     const controls = useOverrideControls();
     // Worbus P2 (review M6): a demotion while this is open hides the controls; say why.
     const roles = useHubRoles();
@@ -145,7 +147,7 @@ export const ArtistMatchPanel = ({
             {(!available || !controls) && (
                 <Text isMuted size="sm">
                     {!available
-                        ? "Can't reach your Worbus Server, so nothing can be searched or changed right now."
+                        ? `${away}, so nothing can be searched or changed right now.`
                         : !allows(roles, 'artistMatch')
                           ? 'Only an admin of this server can change this.'
                           : 'Your Worbus Server needs an update to save matches.'}

@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { capabilityLines } from '../settings/components/server/server-status.ts';
+import { serverAway } from './server-away.ts';
+
+/**
+ * "Can't reach your Worbus Server" is said only when it is true.
+ *
+ *     node --test src/renderer/features/lbbot/server-away.harness.ts
+ */
+
+const root = fileURLToPath(new URL('../../../..', import.meta.url));
+const read = (file: string) => readFileSync(root + file, 'utf8');
+const words = JSON.parse(read('src/i18n/locales/en.json')).naviConnect.serverAway;
+
+test('a connected server that is too old or refuses is not called unreachable', () => {
+    const at = (lbRefused: boolean, lbTooOld: boolean, connected = true) =>
+        serverAway({ connected, lbRefused, lbTooOld });
+    assert.equal(at(false, false), 'unreachable');
+    assert.equal(at(false, true), 'tooOld');
+    assert.equal(at(true, false), 'refused');
+    // The order Settings has.
+    assert.equal(at(true, true), 'tooOld');
+    // The connection is gone: its flags say nothing of now.
+    assert.equal(at(true, true, false), 'unreachable');
+});
+
+test('the pages and Settings say the same thing of the same state', () => {
+    const settings = (over: object) =>
+        capabilityLines({
+            clap: undefined,
+            libraryTools: false,
+            libraryToolsRefused: false,
+            speakers: 0,
+            stations: 'pending',
+            ...over,
+        })[0].text.toLowerCase();
+    assert.match(settings({ libraryToolsTooOld: true }), /needs an update for signed-in users/);
+    assert.match(words.tooOld, /needs an update for signed-in users$/);
+    assert.match(settings({ libraryToolsRefused: true }), /refused this device/);
+    assert.match(words.refused, /refused this device$/);
+});
+
+test('no page writes the sentence itself', () => {
+    const files = execFileSync('git', ['ls-files', 'src/renderer/features'], {
+        cwd: root,
+        encoding: 'utf8',
+    })
+        .split('\n')
+        .filter((file) => file.endsWith('.tsx'));
+    const own = files.filter((file) => /Can('|&apos;)t reach your Worbus Server/.test(read(file)));
+    assert.deepEqual(own, []);
+});

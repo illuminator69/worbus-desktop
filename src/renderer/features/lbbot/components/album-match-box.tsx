@@ -19,6 +19,7 @@ import {
     useAlbumOverrideControls,
     useLbBotAvailable,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { useServerAway } from '/@/renderer/features/lbbot/hooks/use-server-away';
 import {
     type AlbumJobKind,
     isRunning,
@@ -91,6 +92,7 @@ const AlbumMatchBody = ({
     view: 'cover' | 'match';
 }) => {
     const available = useLbBotAvailable();
+    const away = useServerAway();
     const controls = useAlbumOverrideControls();
     // Worbus P2: a demotion while the box is open hides the controls; say why.
     const roles = useHubRoles();
@@ -118,7 +120,7 @@ const AlbumMatchBody = ({
             <div data-match-stage="unsupported">
                 <Text isMuted size="sm">
                     {!available
-                        ? "Can't reach your Worbus Server, so nothing can be changed right now."
+                        ? `${away}, so nothing can be changed right now.`
                         : !allows(roles, 'albumMatch')
                           ? 'Only an admin of this server can change this.'
                           : 'Your Worbus Server needs an update to change albums.'}

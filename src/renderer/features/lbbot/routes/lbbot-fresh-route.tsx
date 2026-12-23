@@ -13,6 +13,7 @@ import {
     useLbBotFreshReleases,
     useOpenLbBotArtist,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { useServerAway } from '/@/renderer/features/lbbot/hooks/use-server-away';
 import {
     FreshScope,
     FreshSort,
@@ -172,6 +173,7 @@ const LbBotFreshRoute = () => {
     const navigate = useNavigate();
 
     const available = useLbBotAvailable();
+    const away = useServerAway();
     const query = useLbBotFreshReleases(days);
     // `keepPreviousData` holds the previous window's answer while the new one
     // loads. It is not this window's answer, so nothing below may describe it as
@@ -311,9 +313,7 @@ const LbBotFreshRoute = () => {
                 shown while lb-bot is unreachable, and this sentence is the
                 one thing it would contradict. */}
             {!available && !data && (
-                <Text isMuted>
-                    Can&apos;t reach your Worbus Server, so new releases can&apos;t be shown.
-                </Text>
+                <Text isMuted>{away}, so new releases can&apos;t be shown.</Text>
             )}
 
             {available && !loading && !data && (

@@ -5,6 +5,7 @@ import styles from './scan.module.css';
 
 import { RescanControl } from '/@/renderer/features/discography/components/rescan-control';
 import { type ArtistScan } from '/@/renderer/features/discography/hooks/use-artist-scan';
+import { useServerAway } from '/@/renderer/features/lbbot/hooks/use-server-away';
 import { openerOf, usePageBoxOpen } from '/@/renderer/features/page-box/page-box';
 import { pageBoxes } from '/@/renderer/features/page-box/page-boxes';
 import { Button } from '/@/shared/components/button/button';
@@ -33,7 +34,8 @@ export const ScanBar = ({
 }) => {
     const { t } = useTranslation();
     if (!scan.line && !match && scan.phase === 'unavailable') return null;
-    const failed = scan.phase === 'failed';
+    // The caller's own sentence is no failure, whatever the last scan did.
+    const failed = scan.phase === 'failed' && line === undefined;
     const running = scan.phase === 'running';
     return (
         <div className={styles.status} data-scan-status={scan.phase} data-steady={!failed}>
@@ -85,6 +87,7 @@ export const ScanBar = ({
 
 const FixMatch = ({ available, boxKey }: { available: boolean; boxKey: string }) => {
     const { t } = useTranslation();
+    const away = useServerAway();
     const open = usePageBoxOpen(boxKey);
     return (
         <Button
@@ -98,7 +101,7 @@ const FixMatch = ({ available, boxKey }: { available: boolean; boxKey: string })
                     : pageBoxes.open(boxKey, openerOf(event.currentTarget))
             }
             size="compact-sm"
-            title={available ? undefined : t('naviConnect.discography.scan.lbbotDown')}
+            title={available ? undefined : `${away}.`}
             variant="default"
         >
             {t('naviConnect.matchBox.fixMatch')}

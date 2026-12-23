@@ -1952,7 +1952,7 @@
             "tracks_one": "{{count}} track",
             "tracks_other": "{{count}} tracks",
             "tryAgain": "Try again",
-            "unconfigured": "Can't reach your Worbus Server, so this album can't be shown.",
+            "unconfigured": "{{away}}, so this album can't be shown.",
             "trackMissing": "Missing"
         },
         "clips": {
@@ -2067,7 +2067,6 @@
                     "unresolved": "Retry scan"
                 },
                 "ghostLabel": "Discography loading",
-                "lbbotDown": "Can't reach your Worbus Server.",
                 "unscannable": "Worbus needs this artist's MusicBrainz ID and name to scan."
             },
             "showAll": "Show all",
@@ -2212,7 +2211,7 @@
             "rebuiltEachTime": "Rebuilt fresh each time you play it"
         },
         "mixes": {
-            "audioMuseTooOld": "This server's sound analysis is too old for your listening mix. It needs version {{need}} or later.",
+            "audioMuseTooOld": "AudioMuse on this server is too old for your listening mix. It needs version {{need}} or later.",
             "empty": "No mixes yet. A mix stores the recipe - the source, the seed and the mood - rather than a fixed tracklist, so it is built again each time you play it. Start something playing and press New mix.",
             "fingerprintRefused": "The server refused to build your listening mix.",
             "new": "New mix",
@@ -2383,6 +2382,11 @@
             "title": "Wishlist",
             "waitingFirst": "Waiting for the first re-search"
         },
+        "serverAway": {
+            "refused": "Your Worbus Server refused this device",
+            "tooOld": "Your Worbus Server needs an update for signed-in users",
+            "unreachable": "Can't reach your Worbus Server"
+        },
         "search": {
             "placeholder": "Search songs, albums, artists",
             "clear": "Clear search",
@@ -2434,7 +2438,7 @@
             "soundTitle": "Search by sound",
             "soundRow": "Search by sound: “{{query}}”",
             "soundSub": "Songs that sound like this",
-            "soundNotAnalyzed": "Unavailable: your library hasn't been analyzed yet",
+            "soundNotAnalyzed": "Unavailable: your library hasn't been analyzed by AudioMuse yet",
             "soundHubDown": "Unavailable: can't reach your Worbus Server",
             "soundUnreachable": "Unavailable: sound search isn't answering",
             "soundOff": "Unavailable: sound search is switched off",
