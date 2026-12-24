@@ -212,7 +212,9 @@ export const BrowseRow = ({
                         (preview && feed === 'chart') || !album.releaseOwned ? (
                             <>
                                 {preview && feed === 'chart' && <RankChip rank={index + 1} />}
-                                {!album.releaseOwned && <OwnershipBadge owned={false} />}
+                                {!album.releaseOwned && (
+                                    <OwnershipBadge owned={false} rgid={album.rgid} />
+                                )}
                             </>
                         ) : undefined
                     }

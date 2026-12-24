@@ -3,6 +3,7 @@ import { generatePath, useNavigate } from 'react-router';
 
 import styles from './lbbot-fresh-route.module.css';
 
+import { FillBadge, OwnershipBadge } from '/@/renderer/features/browse/components/ownership-badge';
 import { DiscoverTile } from '/@/renderer/features/discover/components/discover-tile';
 import { FreshAcquire } from '/@/renderer/features/discover/components/fresh-acquire';
 import { SizedLabel } from '/@/renderer/features/lbbot/components/follow-control';
@@ -127,11 +128,12 @@ const FreshTile = ({ release }: { release: LbBotFreshRelease }) => {
             action={<FreshAcquire release={release} />}
             badge={
                 release.releaseOwned ? (
-                    <Badge className={styles.badge} size="xs">
-                        In your library
-                    </Badge>
-                ) : undefined
+                    <OwnershipBadge owned />
+                ) : (
+                    <FillBadge rgid={release.releaseGroupMbid} />
+                )
             }
+            badgePlacement="corners"
             caption={[release.releaseDate, release.secondaryType || release.type]
                 .filter(Boolean)
                 .join(' · ')}

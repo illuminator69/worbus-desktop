@@ -100,7 +100,9 @@ export const FreshRow = ({
                         <DiscoverTile
                             action={<FreshAcquire release={release} />}
                             badge={
-                                release.releaseOwned ? undefined : <OwnershipBadge owned={false} />
+                                release.releaseOwned ? undefined : (
+                                    <OwnershipBadge owned={false} rgid={release.releaseGroupMbid} />
+                                )
                             }
                             badgePlacement="corners"
                             imageUrl={freshCoverUrl(release)}

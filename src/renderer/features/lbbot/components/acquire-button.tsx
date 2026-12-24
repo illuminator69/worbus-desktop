@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
@@ -7,6 +7,10 @@ import {
     useAcquireAlbum,
     useLbBotDownloadsShown,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import {
+    useActiveFillsStore,
+    useTileFill,
+} from '/@/renderer/features/lbbot/stores/active-fills.store';
 import { AppRoute } from '/@/renderer/router/routes';
 import { openAppPath } from '/@/renderer/utils/open-app-path';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
@@ -62,7 +66,9 @@ export const AcquireButton = ({
     const { t } = useTranslation();
     const navigate = useNavigate();
     const acquire = useAcquireAlbum();
-    const [busy, setBusy] = useState(false);
+    // Pressed on any tile of this release and not answered yet; then the tile's pill has its state.
+    const asking = useActiveFillsStore((state) => !!state.asking[rgid]);
+    const running = useTileFill(rgid)?.running === true && !asking;
     // Worbus P1: with downloading off there is nothing to get; the tile keeps its pill.
     const downloadsShown = useLbBotDownloadsShown();
 
@@ -99,17 +105,16 @@ export const AcquireButton = ({
         <ActionIcon
             aria-label={`Get ${title || 'this album'}`}
             className={className}
-            disabled={busy}
+            disabled={asking || running}
             icon="download"
-            loading={busy}
+            loading={asking}
             onClick={async (event) => {
                 // The tile behind this is a link to the album's own page; a tap
                 // on the control is not a tap on the tile.
                 event.stopPropagation();
                 event.preventDefault();
-                setBusy(true);
                 const outcome = await acquire({ artist, rgid, title });
-                setBusy(false);
+                if (outcome.kind === 'running') return;
                 // A stale "on" answered by a 409: the button goes with the mode; said once, plainly.
                 if (outcome.kind === 'off') {
                     toast.show({ message: t('naviConnect.albumPage.downloadsOff') });
@@ -146,6 +151,8 @@ export const AcquireButton = ({
             }}
             size="compact-sm"
             stopsPropagation
+            // Out of sight, in its place: beside a row's words nothing moves when it goes.
+            style={running ? { visibility: 'hidden' } : undefined}
             tooltip={{ label: 'Get this album' }}
             variant="subtle"
         />

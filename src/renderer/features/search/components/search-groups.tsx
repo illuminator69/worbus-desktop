@@ -6,6 +6,7 @@ import styles from './search-page.module.css';
 
 import { DiscoverTile } from '/@/renderer/features/discover/components/discover-tile';
 import { AcquireButton } from '/@/renderer/features/lbbot/components/acquire-button';
+import { useTileFill } from '/@/renderer/features/lbbot/stores/active-fills.store';
 import { itemTypeOf, RowActions } from '/@/renderer/features/search/components/row-actions';
 import { RowImage } from '/@/renderer/features/search/components/row-image';
 import { type SearchData } from '/@/renderer/features/search/hooks/use-search-data';
@@ -78,8 +79,11 @@ const rowLines = (
 
 const BadgePill = ({ row }: { row: Row }) => {
     const { t } = useTranslation();
+    // An album being downloaded says that instead, as its tile does elsewhere.
+    const fill = useTileFill(row.kind === 'album' ? (row.rgid ?? '') : '');
     if (!row.badge) return null;
-    return <span className={styles.badge}>{t(BADGE_KEY[row.badge])}</span>;
+    const word = row.badge === 'notInLibrary' ? fill?.word : undefined;
+    return <span className={styles.badge}>{word ?? t(BADGE_KEY[row.badge])}</span>;
 };
 
 const SongTail = ({ song }: { song: Song }) => {

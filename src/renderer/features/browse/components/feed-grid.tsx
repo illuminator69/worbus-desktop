@@ -80,7 +80,9 @@ export const FeedGrid = <T extends FeedAlbum>({
                         rank !== null || badge !== 'inLibrary' ? (
                             <>
                                 {rank !== null && <RankChip rank={rank} />}
-                                {badge !== 'inLibrary' && <OwnershipBadge owned={false} />}
+                                {badge !== 'inLibrary' && (
+                                    <OwnershipBadge owned={false} rgid={album.rgid} />
+                                )}
                             </>
                         ) : undefined
                     }

@@ -21,3 +21,12 @@
     min-width: 1.5em;
     text-align: center;
 }
+
+/* A download under way, in the accent, with how far it is along the pill's foot. */
+.pill[data-fill='running'] {
+    background-image: linear-gradient(var(--theme-colors-primary), var(--theme-colors-primary));
+    background-repeat: no-repeat;
+    background-position: left bottom;
+    background-size: var(--fill, 0%) 2px;
+    transition: background-size 0.3s ease;
+}

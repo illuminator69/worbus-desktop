@@ -44,6 +44,8 @@ test('every_feed_surface_draws_the_shared_badge', () => {
         'src/renderer/features/discover/components/browse-row.tsx',
         'src/renderer/features/discover/components/fresh-row.tsx',
         'src/renderer/features/discover/components/stack-cards.tsx',
+        // Walk, 2026-12-24: a badge of its own, in capitals, along the cover's foot.
+        'src/renderer/features/lbbot/routes/lbbot-fresh-route.tsx',
     ]) {
         assert.match(read(file), /components\/ownership-badge'/, `${file} imports ownership-badge`);
     }

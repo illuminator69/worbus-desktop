@@ -157,7 +157,7 @@ export const StackCards = ({
                                     </Text>
                                     {e.target.kind !== 'artist' && e.action === 'get' && (
                                         <span className={styles.pill}>
-                                            <OwnershipBadge owned={false} />
+                                            <OwnershipBadge owned={false} rgid={rgid} />
                                         </span>
                                     )}
                                 </span>

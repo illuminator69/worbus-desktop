@@ -115,8 +115,6 @@ import {
     useMirrorShown,
 } from '/@/renderer/features/lbbot/index-mirror/index-mirror';
 import {
-    ActiveFill,
-    useActiveFill,
     useActiveFillsStore,
     useActiveGap,
 } from '/@/renderer/features/lbbot/stores/active-fills.store';
@@ -2575,10 +2573,12 @@ export type AcquireOutcome =
     | { format: string; kind: 'started'; peer: string; result: LbBotDownloadResult }
     /** Worbus P1: lb-bot's downloading is off (known, or a 409 `downloads_off` just said so). */
     | { kind: 'off' }
+    /** Already asked for or under way: nothing was started, and the tile says so. */
     | {
           kind: 'review';
           reason: 'noSources' | 'unavailable' | OneTapReview;
-      };
+      }
+    | { kind: 'running' };
 
 /**
  * Acquire an unowned album in one gesture — reviewed, not blind.
@@ -2627,6 +2627,65 @@ export const defaultEdition = (
     };
 };
 
+/** {@link useAcquireAlbum}'s one look and, when there is nothing to decide, its download. */
+const acquireAlbum = async (
+    queryClient: QueryClient,
+    release: { artist?: string; rgid: string; title?: string },
+): Promise<AcquireOutcome> => {
+    // The editions read is `useLbBotAlbumReleases`' own query, so it
+    // is usually cached (and persisted) already; fail-soft to lb-bot's
+    // own resolution, exactly as the picker does with no editions.
+    const detail = await queryClient.fetchQuery<LbBotReleaseDetail | null>({
+        gcTime: Infinity,
+        queryFn: () => lbBot!.albumReleases(release.rgid),
+        queryKey: ['lbbot', 'album-releases', release.rgid],
+        staleTime: staleUnlessAnswered(Infinity),
+    });
+    const edition = defaultEdition(detail, release);
+    const answer = await queryClient.fetchQuery<LbBotResult<LbBotGapSource[]>>({
+        // `useLbBotAlbumSources`' own, so a "review" answer's picker
+        // finds this 30-90 s slskd search still cached rather than
+        // repeating it once the 20 s default has dropped it.
+        gcTime: 5 * 60 * 1000,
+        queryFn: () => lbBot!.albumSources(release.rgid, edition),
+        queryKey: ['lbbot', 'album-sources', release.rgid, edition?.releaseMbid ?? ''],
+        staleTime: 60 * 1000,
+    });
+    // A stale "on" (an older hub, the first seconds after a restart): the 409 is the answer,
+    // not "lb-bot would not answer". Applied here, whether or not the refusal event came
+    // first, so every surface is off by the time the caller reads `off`.
+    if (answer) withRefusal(answer);
+    if (answer && !answer.ok && answer.code === 'downloads_off') return { kind: 'off' };
+    const sources = answer?.ok ? (answer.data ?? []) : null;
+    if (!sources) return { kind: 'review', reason: 'unavailable' };
+
+    const top = sources[0];
+    if (!top) return { kind: 'review', reason: 'noSources' };
+    // B-019 (ruling R4): the server already refuses to mark an unverified row
+    // `recommended`, but this path never READ `recommended` either - it went straight
+    // from `sources[0]` to posting the download. Each term is checked directly
+    // (`oneTapReview`), so this holds even if the server's own guard ever slips; B-650: a
+    // row named as other versions, or one lb-bot did not check, is never taken.
+    const quality = useActiveFillsStore.getState().preferredQuality;
+    const review = oneTapReview(top, quality);
+    if (review) return { kind: 'review', reason: review };
+
+    // Started from the album's page while this one was looking.
+    const fill = useActiveFillsStore.getState().fills[release.rgid];
+    if (fill && !fill.settled) return { kind: 'running' };
+
+    const result = await startAlbumDownload(
+        release.rgid,
+        quality,
+        { folder: top.folder, peer: top.peer },
+        undefined,
+        undefined,
+        { album: release.title, artist: release.artist },
+    );
+    if (!result.ok && result.code === 'downloads_off') return { kind: 'off' };
+    return { format: top.format, kind: 'started', peer: top.peer, result };
+};
+
 export const useAcquireAlbum = () => {
     const queryClient = useQueryClient();
     return useCallback(
@@ -2637,55 +2696,13 @@ export const useAcquireAlbum = () => {
         }): Promise<AcquireOutcome> => {
             if (!lbBot || !release.rgid) return { kind: 'review', reason: 'unavailable' };
             if (downloadsOffNow()) return { kind: 'off' };
-
-            // The editions read is `useLbBotAlbumReleases`' own query, so it
-            // is usually cached (and persisted) already; fail-soft to lb-bot's
-            // own resolution, exactly as the picker does with no editions.
-            const detail = await queryClient.fetchQuery<LbBotReleaseDetail | null>({
-                gcTime: Infinity,
-                queryFn: () => lbBot!.albumReleases(release.rgid),
-                queryKey: ['lbbot', 'album-releases', release.rgid],
-                staleTime: staleUnlessAnswered(Infinity),
-            });
-            const edition = defaultEdition(detail, release);
-            const answer = await queryClient.fetchQuery<LbBotResult<LbBotGapSource[]>>({
-                // `useLbBotAlbumSources`' own, so a "review" answer's picker
-                // finds this 30-90 s slskd search still cached rather than
-                // repeating it once the 20 s default has dropped it.
-                gcTime: 5 * 60 * 1000,
-                queryFn: () => lbBot!.albumSources(release.rgid, edition),
-                queryKey: ['lbbot', 'album-sources', release.rgid, edition?.releaseMbid ?? ''],
-                staleTime: 60 * 1000,
-            });
-            // A stale "on" (an older hub, the first seconds after a restart): the 409 is the answer,
-            // not "lb-bot would not answer". Applied here, whether or not the refusal event came
-            // first, so every surface is off by the time the caller reads `off`.
-            if (answer) withRefusal(answer);
-            if (answer && !answer.ok && answer.code === 'downloads_off') return { kind: 'off' };
-            const sources = answer?.ok ? (answer.data ?? []) : null;
-            if (!sources) return { kind: 'review', reason: 'unavailable' };
-
-            const top = sources[0];
-            if (!top) return { kind: 'review', reason: 'noSources' };
-            // B-019 (ruling R4): the server already refuses to mark an unverified row
-            // `recommended`, but this path never READ `recommended` either - it went straight
-            // from `sources[0]` to posting the download. Each term is checked directly
-            // (`oneTapReview`), so this holds even if the server's own guard ever slips; B-650: a
-            // row named as other versions, or one lb-bot did not check, is never taken.
-            const quality = useActiveFillsStore.getState().preferredQuality;
-            const review = oneTapReview(top, quality);
-            if (review) return { kind: 'review', reason: review };
-
-            const result = await startAlbumDownload(
-                release.rgid,
-                quality,
-                { folder: top.folder, peer: top.peer },
-                undefined,
-                undefined,
-                { album: release.title, artist: release.artist },
-            );
-            if (!result.ok && result.code === 'downloads_off') return { kind: 'off' };
-            return { format: top.format, kind: 'started', peer: top.peer, result };
+            const { ask, asked } = useActiveFillsStore.getState().actions;
+            if (!ask(release.rgid)) return { kind: 'running' };
+            try {
+                return await acquireAlbum(queryClient, release);
+            } finally {
+                asked(release.rgid);
+            }
         },
         [queryClient],
     );
@@ -2779,22 +2796,6 @@ export interface LbBotLibraryLanding {
     ndAlbumIds?: string[];
     ndArtistId?: string;
 }
-
-/**
- * One tile's fill, from the ledger. The ledger watcher keeps it live; this
- * costs nothing for a release nobody started, which is nearly all of them.
- * The second argument is kept for call-site compatibility — the page refresh
- * on landing is now the watcher's job, whichever page is open.
- */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept for call-site compatibility
-export const useWatchedFill = (rgid: string, _ndArtistId?: string): ActiveFill | undefined => {
-    const fill = useActiveFill(rgid);
-    return fill && !fill.settled
-        ? fill
-        : fill?.settled && fill.outcome === 'done'
-          ? undefined
-          : fill;
-};
 
 export const allowMp3ForAlbum = async (groupId: string): Promise<boolean> =>
     lbBot ? lbBot.allowMp3(groupId, true) : false;

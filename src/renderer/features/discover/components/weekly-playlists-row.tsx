@@ -119,7 +119,7 @@ export const WeeklyPlaylistsRow = ({ title }: { title: string }) => {
                                     />
                                 ) : undefined
                             }
-                            badge={<OwnershipBadge owned={false} />}
+                            badge={<OwnershipBadge owned={false} rgid={album.rgid} />}
                             badgePlacement="corners"
                             imageUrl={album.coverUrl}
                             isUnowned

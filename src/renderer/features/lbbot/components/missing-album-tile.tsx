@@ -9,13 +9,12 @@ import { popularLine } from '/@/renderer/features/discography/popular-line';
 import discoverStyles from '/@/renderer/features/discover/components/discover-row.module.css';
 import { DiscoverTile } from '/@/renderer/features/discover/components/discover-tile';
 import { AcquireButton } from '/@/renderer/features/lbbot/components/acquire-button';
-import { SHORT_STATE } from '/@/renderer/features/lbbot/fill-vocabulary';
-import { caaCoverUrl, useWatchedFill } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { caaCoverUrl } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { useTileFill } from '/@/renderer/features/lbbot/stores/active-fills.store';
 import { externalAlbumPathFor } from '/@/renderer/features/lbbot/utils/external-paths';
 import { AppRoute } from '/@/renderer/router/routes';
 import { Progress } from '/@/shared/components/progress/progress';
 import { LibraryItem } from '/@/shared/types/domain-types';
-import { LbBotFillState } from '/@/shared/types/lbbot-types';
 
 interface MissingAlbumTileProps {
     /** A Navidrome album lb-bot's row names that the page's list has not caught up with. */
@@ -53,9 +52,7 @@ export const MissingAlbumTile = ({
     const navigate = useNavigate();
     // From the ledger, which the app-root watcher keeps live: a fill that failed while this page was
     // closed still shows, and a settled one keeps its word until dismissed.
-    const fill = useWatchedFill(rgid, ndArtistId);
-    const fillState = fill ? ((fill.state || 'searching') as LbBotFillState) : null;
-    const fillWord = fillState ? SHORT_STATE[fillState] : undefined;
+    const fill = useTileFill(rgid);
     const percent = fill?.percent ?? 0;
     // B-169: the album's own page (About first, Find sources), with the hints this tile has.
     const albumPage = externalAlbumPathFor({
@@ -67,18 +64,17 @@ export const MissingAlbumTile = ({
         year: year ? String(year) : undefined,
     });
 
-    const pill = fillWord ? (
-        <ReleasePill tone={fillState === 'failed' ? 'failed' : 'active'}>{fillWord}</ReleasePill>
+    const pill = fill ? (
+        <ReleasePill tone={fill.failed ? 'failed' : 'active'}>{fill.word}</ReleasePill>
     ) : (
         <ReleasePill tone={ownership}>{t(`naviConnect.discography.pill.${ownership}`)}</ReleasePill>
     );
 
     return (
         <DiscoverTile
-            // Only on a row that is genuinely absent: an owned row opens the album, and a fill in
-            // flight has its own progress on the cover.
+            // Only on a row that is genuinely absent: an owned row opens the album.
             action={
-                !albumId && ownership === 'missing' && (!fill || fill.settled) ? (
+                !albumId && ownership === 'missing' ? (
                     <AcquireButton
                         albumPath={albumPage}
                         artist={artistName}
@@ -91,7 +87,7 @@ export const MissingAlbumTile = ({
             badge={
                 <>
                     {pill}
-                    {fill && !fill.settled && percent > 0 && percent < 100 && (
+                    {percent > 0 && percent < 100 && (
                         <Progress className={styles.progress} size="xs" value={percent} />
                     )}
                 </>

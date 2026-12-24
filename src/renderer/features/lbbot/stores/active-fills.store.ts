@@ -9,6 +9,8 @@ import type {
     LbBotResolvedEdition,
 } from '../../../../shared/types/lbbot-types.ts';
 
+import { type TileFill, tileFill } from '../utils/tile-fill.ts';
+
 /**
  * The fill ledger: every download this client has asked lb-bot for, in flight and
  * finished, keyed by release-group id (or review-group id for a gap).
@@ -199,6 +201,10 @@ export interface SettleInfo {
 
 interface ActiveFillsState {
     actions: {
+        /** Get was pressed: true when it may ask, false while the release is asked for or under way. */
+        ask: (rgid: string) => boolean;
+        /** ...and the ask is over, whatever came of it. */
+        asked: (rgid: string) => void;
         clear: () => void;
         describe: (key: string, info: Partial<ActiveFill & ActiveGap>) => void;
         /** Forget one finished row, and remember its request as dismissed here: Need you lists
@@ -222,6 +228,9 @@ interface ActiveFillsState {
         ) => void;
         startGap: (groupId: string, meta?: Partial<ActiveGap>) => void;
     };
+    /** Releases whose sources are being looked up for a Get (up to 90 s): no row of theirs exists
+     *  yet. Not persisted: a press does not outlive the app. */
+    asking: Record<string, true>;
     /** Requests dismissed on this device (Need you, review M1). */
     dismissed: DismissedRequest[];
     fills: Record<string, ActiveFill>;
@@ -267,9 +276,21 @@ const pruneDismissed = (rows: DismissedRequest[]): DismissedRequest[] => {
 
 export const useActiveFillsStore = create<ActiveFillsState>()(
     persist(
-        (set) => ({
+        (set, get) => ({
             actions: {
-                clear: () => set({ dismissed: [], fills: {}, gaps: {} }),
+                ask: (rgid) => {
+                    const { asking, fills } = get();
+                    if (asking[rgid] || (fills[rgid] && !fills[rgid].settled)) return false;
+                    set({ asking: { ...asking, [rgid]: true } });
+                    return true;
+                },
+                asked: (rgid) =>
+                    set((state) => {
+                        const asking = { ...state.asking };
+                        delete asking[rgid];
+                        return { asking };
+                    }),
+                clear: () => set({ asking: {}, dismissed: [], fills: {}, gaps: {} }),
                 /** Fold in whatever the latest poll learned — title, artist, last state.
                  *  Never blanks a field it has no answer for: a poll that returns
                  *  `unknown` still knows less than the tap that started the fill.
@@ -505,6 +526,7 @@ export const useActiveFillsStore = create<ActiveFillsState>()(
                         },
                     })),
             },
+            asking: {},
             dismissed: [],
             fills: {},
             gaps: {},
@@ -542,6 +564,13 @@ export const useActiveFillsStore = create<ActiveFillsState>()(
 
 export const useActiveFill = (rgid: string): ActiveFill | undefined =>
     useActiveFillsStore((state) => state.fills[rgid]);
+
+/** What a tile says of its release's download (`tileFill`). */
+export const useTileFill = (rgid: string): null | TileFill => {
+    const fill = useActiveFill(rgid);
+    const asked = useActiveFillsStore((state) => !!state.asking[rgid]);
+    return tileFill(fill, asked);
+};
 
 export const useActiveGap = (groupId: string): ActiveGap | undefined =>
     useActiveFillsStore((state) => state.gaps[groupId]);
