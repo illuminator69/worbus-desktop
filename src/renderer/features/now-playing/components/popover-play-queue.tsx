@@ -9,6 +9,7 @@ import {
     QueueSheetTab,
     QueueSheetTabs,
 } from '/@/renderer/features/now-playing/components/queue-sheet-tabs';
+import { useOffsetAboveBar } from '/@/renderer/features/player/hooks/use-offset-above-bar';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Popover } from '/@/shared/components/popover/popover';
 import { Stack } from '/@/shared/components/stack/stack';
@@ -33,13 +34,15 @@ export const PopoverPlayQueue = ({
     const [internalOpened, internalHandlers] = useDisclosure(false);
 
     const opened = controlledOpened !== undefined ? controlledOpened : internalOpened;
+    const button = useRef<HTMLButtonElement>(null);
+    const offset = useOffsetAboveBar(opened, button);
     const handleClose = onClose ? onClose : internalHandlers.close;
     const handleToggle = onToggle ? onToggle : internalHandlers.toggle;
 
     return (
         <Popover
             arrowSize={24}
-            offset={12}
+            offset={offset}
             onClose={handleClose}
             opened={opened}
             position="top"
@@ -55,6 +58,7 @@ export const PopoverPlayQueue = ({
                         size: 'lg',
                     }}
                     onClick={handleToggle}
+                    ref={button}
                     size="sm"
                     tooltip={{
                         label: t('player.viewQueue'),

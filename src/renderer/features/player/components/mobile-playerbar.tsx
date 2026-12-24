@@ -8,6 +8,7 @@ import styles from './mobile-playerbar.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
+import { MoreControl } from '/@/renderer/features/player/components/more-control';
 import { MainPlayButton, PlayerButton } from '/@/renderer/features/player/components/player-button';
 import { RadioMetadataDisplay } from '/@/renderer/features/player/components/radio-metadata-display';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
@@ -260,6 +261,9 @@ export const MobilePlayerbar = () => {
                     }}
                     variant="tertiary"
                 />
+                {/* The bar's right cluster is not drawn here: the equalizer, the sleep timer and the
+                    rest of its menu have no other way in. */}
+                <MoreControl />
             </div>
         </div>
     );

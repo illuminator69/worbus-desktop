@@ -16,6 +16,7 @@ import {
 } from '/@/renderer/features/player/components/sleep-timer-panel';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { useDlnaCast } from '/@/renderer/features/player/hooks/use-dlna-cast';
+import { useOffsetAboveBar } from '/@/renderer/features/player/hooks/use-offset-above-bar';
 import { MoreItemId, moreMenuItems } from '/@/renderer/features/player/utils/more-menu-items';
 import { toggleLyrics } from '/@/renderer/features/player/utils/toggle-lyrics';
 import {
@@ -54,7 +55,7 @@ const WIDTHS: Record<View, { maw?: number; miw: number | string }> = {
     // All twelve bands side by side, or the window's width when that is less.
     equaliser: { maw: 720, miw: 'min(720px, calc(100vw - 16px))' },
     list: { miw: 240 },
-    playbackOptions: { maw: 720, miw: 540 },
+    playbackOptions: { maw: 720, miw: 'min(540px, calc(100vw - 16px))' },
     sleepTimer: { maw: 480, miw: 320 },
 };
 
@@ -76,6 +77,7 @@ export const MoreControl = () => {
     // that side. Null when More has just opened: the popover's own transition covers that.
     const [direction, setDirection] = useState<'back' | 'forward' | null>(null);
     const button = useRef<HTMLButtonElement>(null);
+    const offset = useOffsetAboveBar(opened, button);
     const body = useRef<HTMLDivElement>(null);
     // The panel last opened: the row the focus goes back to.
     const lastPanel = useRef<null | PanelId>(null);
@@ -138,6 +140,17 @@ export const MoreControl = () => {
         return () => window.removeEventListener('keydown', onKey, true);
     }, [opened, setView, view]);
 
+    // A panel is wide enough to lie where messages come: they come at the top while it is open
+    // (toast.module.css).
+    const panelOpen = opened && view !== 'list';
+    useEffect(() => {
+        if (!panelOpen) return undefined;
+        document.documentElement.dataset.playerPanel = '';
+        return () => {
+            delete document.documentElement.dataset.playerPanel;
+        };
+    }, [panelOpen]);
+
     const labels: Record<MoreItemId, string> = {
         autoDj: t('setting.autoDJ'),
         dlna: t('player.castToTv'),
@@ -185,6 +198,7 @@ export const MoreControl = () => {
     return (
         <Popover
             closeOnEscape={false}
+            offset={offset}
             onChange={(next) => {
                 if (next) return setOpened(true);
                 // A click outside: a value being typed is kept, as leaving its field keeps it.

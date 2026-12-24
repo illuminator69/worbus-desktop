@@ -1,3 +1,12 @@
+/* Messages come at the window's foot. A panel of the player's menu lies there, its controls at its own
+   foot (the equalizer's bands), so while one is open they come at the top. */
+.messages {
+    :root[data-player-panel] & {
+        top: 48px;
+        bottom: auto;
+    }
+}
+
 .root {
     background-color: var(--theme-colors-surface);
 

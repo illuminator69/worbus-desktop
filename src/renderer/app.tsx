@@ -33,6 +33,7 @@ import { useCoverWash } from '/@/renderer/themes/cover/use-cover-wash';
 import { useAppTheme } from '/@/renderer/themes/use-app-theme';
 import { messageFocus } from '/@/shared/components/toast/message-focus';
 import { toast } from '/@/shared/components/toast/toast';
+import toastStyles from '/@/shared/components/toast/toast.module.css';
 import { setAskForPassword } from '/@/renderer/api/utils';
 import { askForPassword } from '/@/renderer/features/servers/utils/ask-for-password';
 import { openRestartRequiredToast } from '/@/renderer/features/settings/restart-toast';
@@ -130,6 +131,7 @@ const AppShell = memo(function AppShell() {
         <>
             <AppEffects />
             <Notifications
+                className={toastStyles.messages}
                 containerWidth="300px"
                 position="bottom-center"
                 styles={notificationStyles}
