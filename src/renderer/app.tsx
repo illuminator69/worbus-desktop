@@ -176,7 +176,7 @@ const LbBotFillAnnouncementsEffect = () => {
 /** The shortcut to a message's button (F8). From a text field and the search panel too: it types nothing. */
 const MessageKeyEffect = () => {
     const { focusMessage } = useHotkeyBindings();
-    useHotkeys(withPhysicalKeys([[focusMessage.hotkey, messageFocus.toNewest]]), [], true);
+    useHotkeys(withPhysicalKeys([[focusMessage.hotkey, messageFocus.next]]), [], true);
 
     return null;
 };

@@ -7,6 +7,7 @@ import styles from './row-play-control-popover.module.css';
 import { isTouchSelecting } from '/@/renderer/components/item-list/helpers/touch-select';
 import { isFingerOrPen } from '/@/renderer/components/item-list/helpers/touched';
 import { isTouchReordering } from '/@/renderer/components/item-list/item-table-list/touch-queue-reorder';
+import { inMessage } from '/@/shared/components/toast/message-focus';
 
 interface RowPlayControlPopoverProps {
     children: ReactNode;
@@ -116,9 +117,8 @@ export const RowPlayControlPopover = ({
         };
 
         const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') {
-                closeNow();
-            }
+            if (event.key !== 'Escape' || inMessage(event.target)) return;
+            closeNow();
         };
 
         window.addEventListener('scroll', closeNow, { capture: true, passive: true });

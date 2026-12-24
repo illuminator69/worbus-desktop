@@ -17,25 +17,28 @@ export type Holder = 'focus' | 'pointer';
 /**
  * A message's clock. It stands while the pointer or the focus is on the message, and begins again when
  * both have left. Mantine's own is not used: on opening it starts two timers and can stop only one, so
- * a message held by either still closed.
+ * a message held by either still closed. Stopped, it is closed for good.
  */
 export const createCloseClock = (ms: false | number, close: () => void) => {
     const holders = new Set<Holder>();
+    let closed = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const stop = () => clearTimeout(timer);
     const start = () => {
-        stop();
-        if (ms !== false && holders.size === 0) timer = setTimeout(close, ms);
+        clearTimeout(timer);
+        if (ms !== false && !closed && holders.size === 0) timer = setTimeout(close, ms);
     };
     return {
         hold: (by: Holder) => {
             holders.add(by);
-            stop();
+            clearTimeout(timer);
         },
         release: (by: Holder) => {
             if (holders.delete(by)) start();
         },
         start,
-        stop,
+        stop: () => {
+            closed = true;
+            clearTimeout(timer);
+        },
     };
 };

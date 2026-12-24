@@ -10,6 +10,7 @@ import { useDeviceControlState } from '/@/renderer/features/player/hooks/use-dev
 import { useHubMyDeviceId, useHubStore } from '/@/renderer/store';
 import chipStyles from '/@/shared/components/chip/chip.module.css';
 import { AppIconSelection, Icon } from '/@/shared/components/icon/icon';
+import { inMessage } from '/@/shared/components/toast/message-focus';
 import { Tooltip } from '/@/shared/components/tooltip/tooltip';
 
 interface Label {
@@ -60,7 +61,7 @@ export const DeviceControl = () => {
             box?.querySelector<HTMLButtonElement>('button:not(:disabled)')
         )?.focus();
         const onKey = (e: KeyboardEvent) => {
-            if (e.key !== 'Escape') return;
+            if (e.key !== 'Escape' || inMessage(e.target)) return;
             setOpen(false);
             iconRef.current?.focus();
         };

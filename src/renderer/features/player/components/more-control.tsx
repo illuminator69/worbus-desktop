@@ -26,6 +26,7 @@ import {
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { AppIconSelection, Icon } from '/@/shared/components/icon/icon';
 import { Popover } from '/@/shared/components/popover/popover';
+import { inMessage } from '/@/shared/components/toast/message-focus';
 
 type PanelId = Extract<
     MoreItemId,
@@ -123,7 +124,7 @@ export const MoreControl = () => {
     useEffect(() => {
         if (!opened) return undefined;
         const onKey = (e: KeyboardEvent) => {
-            if (e.key !== 'Escape') return;
+            if (e.key !== 'Escape' || inMessage(e.target)) return;
             // An open dropdown in a panel closes first. Asked while the key goes down (capture):
             // by the time it bubbles back here the dropdown has closed. (Mantine's aria-expanded is
             // still false the first time a dropdown is opened with the pointer.)

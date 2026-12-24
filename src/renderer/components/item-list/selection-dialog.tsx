@@ -24,6 +24,7 @@ import { Kbd } from '/@/shared/components/kbd/kbd';
 import { Popover } from '/@/shared/components/popover/popover';
 import { Table } from '/@/shared/components/table/table';
 import { Text } from '/@/shared/components/text/text';
+import { inMessage } from '/@/shared/components/toast/message-focus';
 
 const controls = [
     {
@@ -73,9 +74,9 @@ export const SelectionDialog = ({ internalState }: { internalState: ItemListStat
         if (!isTouchSelecting) return;
 
         const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape' || inMessage(event.target)) return;
             // An open menu or dialog takes this Escape for itself (seen before it closes: capture).
-            if (event.key !== 'Escape' || document.querySelector('[role="menu"], [role="dialog"]'))
-                return;
+            if (document.querySelector('[role="menu"], [role="dialog"]')) return;
             leaveTouchSelecting(internalState);
         };
         window.addEventListener('keydown', onKeyDown, { capture: true });
