@@ -114,6 +114,33 @@ test('B-397 review M-5: a failure sentence left on a re-queued row is not shown 
     }
 });
 
+// Review, 2026-12-24: such a row waited for a pick there was nothing to make.
+test('a gap nobody shares says so and can be searched again', () => {
+    const gap = (over: Record<string, unknown>) =>
+        describeFill(
+            row({
+                albumId: 'al',
+                isGap: true,
+                outcome: 'failed',
+                reason: REASON,
+                rgid: '',
+                settled: true,
+                state: 'picking',
+                ...over,
+            }),
+        );
+    const none = gap({ failureKind: 'no_source' });
+    assert.equal(none.headline, 'Nobody is sharing this one');
+    assert.deepEqual(none.sublines, [REASON]);
+    assert.deepEqual(none.buttons, ['retry', 'dismiss']);
+    // The wishlist is for a release, and "needs fixing on the server page" is not so.
+    assert.equal(none.explain, '');
+
+    const mp3 = gap({ failureKind: 'format_rejected', mp3WouldHelp: true });
+    assert.equal(mp3.headline, 'No copy in an allowed format');
+    assert.deepEqual(mp3.buttons, ['allowMp3', 'retry', 'dismiss']);
+});
+
 // ---- B-650 / S-161: a fill refused on names (contract C-8) ----------------------------------
 
 const REASON = 'The folder you picked holds other versions of the tracks.';

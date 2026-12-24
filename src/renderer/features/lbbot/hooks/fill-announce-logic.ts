@@ -1,5 +1,5 @@
 import type { FillOutcome } from '/@/renderer/features/lbbot/stores/active-fills.store';
-import type { LbBotGap } from '/@/shared/types/lbbot-types';
+import type { LbBotFailureKind, LbBotGap } from '/@/shared/types/lbbot-types';
 
 /**
  * B-026 (Worbus for desktop half): what `useFillAnnouncements` should say about a row that
@@ -70,6 +70,26 @@ export const announcementKindFor = (row: AnnounceRow): AnnounceKind | null => {
     if (row.stalledPlacement || row.state === 'needs_match') return 'needsSorting';
     return 'couldntGet';
 };
+
+const NOTIFICATION: Record<AnnounceKind, string> = {
+    couldntGet: "Download didn't work",
+    done: 'Download finished',
+    needsPick: 'Pick a source',
+    needsSorting: 'Needs sorting out',
+};
+
+/**
+ * Where a settled row is said: in a message in the app, and as a desktop notification with this title
+ * (main drops it while the window is in front). On the album's own page, which shows the sources, a
+ * pick needs no message; the notification stays, for a window in the back.
+ */
+export const sayingFor = (
+    kind: AnnounceKind,
+    onItsPage: boolean,
+): { inApp: boolean; notification: string } => ({
+    inApp: kind !== 'needsPick' || !onItsPage,
+    notification: NOTIFICATION[kind],
+});
 
 /** lb-bot's placement queue. */
 const PLACEMENT_PATH = '/#/downloads';
@@ -147,16 +167,28 @@ export const gapAwaitingMatch = (
  * an album fill's `needs_match` already use (see `announcementKindFor` and
  * `fill-vocabulary.ts`'s `needs_match` row) — `state` here is a ledger string,
  * not a `LbBotGapStatus`, exactly like `stalledPlacement`'s case reuses
- * `state: 'failed'` for a status lb-bot never reports for a gap. A `picking`
- * gap with no downloaded track stays `needsPick`, unchanged.
+ * `state: 'failed'` for a status lb-bot never reports for a gap.
+ *
+ * A search that found nothing leaves the group at `picking` too, with
+ * `noSourceReason` set: there is no pick to make, so it is a failure of the
+ * kind an album fill would name. Sources an earlier search found are still
+ * there to pick from.
  */
 export const gapSettleOutcome = (
-    gap: Pick<LbBotGap, 'sourceTask' | 'status' | 'tracks'>,
-): { outcome: FillOutcome; state: string } => {
-    if (gap.status === 'complete') return { outcome: 'done', state: gap.status };
-    if (gapAwaitingMatch(gap)) return { outcome: 'failed', state: 'needs_match' };
-    if (gap.status === 'picking') return { outcome: 'needsPick', state: gap.status };
-    return { outcome: 'failed', state: gap.status };
+    gap: Pick<
+        LbBotGap,
+        'mp3WouldHelp' | 'noSourceReason' | 'sourcesTotal' | 'sourceTask' | 'status' | 'tracks'
+    >,
+): { failureKind: LbBotFailureKind; outcome: FillOutcome; state: string } => {
+    const { status: state } = gap;
+    if (state === 'complete') return { failureKind: '', outcome: 'done', state };
+    if (gapAwaitingMatch(gap)) return { failureKind: '', outcome: 'failed', state: 'needs_match' };
+    if (state !== 'picking') return { failureKind: '', outcome: 'failed', state };
+    if (gap.noSourceReason && gap.sourcesTotal === 0) {
+        const failureKind = gap.mp3WouldHelp ? 'format_rejected' : 'no_source';
+        return { failureKind, outcome: 'failed', state };
+    }
+    return { failureKind: '', outcome: 'needsPick', state };
 };
 
 /**

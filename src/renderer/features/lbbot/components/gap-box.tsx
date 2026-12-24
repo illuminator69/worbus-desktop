@@ -307,6 +307,7 @@ const GapBox = ({
     const fill: GapFillRow | null = active
         ? {
               done: active.done ?? 0,
+              failureKind: active.failureKind,
               finishedAt: active.finishedAt ?? 0,
               mp3WouldHelp: active.mp3WouldHelp ?? false,
               outcome: active.outcome ?? (active.settled ? 'gaveUp' : 'running'),

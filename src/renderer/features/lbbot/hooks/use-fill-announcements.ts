@@ -7,6 +7,7 @@ import {
     announcementTargetFor,
     type AnnounceRow,
     type AnnounceTarget,
+    sayingFor,
 } from '/@/renderer/features/lbbot/hooks/fill-announce-logic';
 import { useServerPage } from '/@/renderer/features/lbbot/hooks/use-server-page';
 import {
@@ -80,8 +81,7 @@ const openerFor = (
  *
  * Only the outcomes worth interrupting for: `cancelled` is something the person just did, and
  * `gaveUp` means we stopped tracking, not that anything happened. A gap waiting for a source
- * (`needsPick`) says so once as the wait begins, unless its album's page, which shows the sources,
- * is the one on screen.
+ * (`needsPick`) says so once as the wait begins (`sayingFor`).
  */
 export const useFillAnnouncements = () => {
     // What each row's outcome was last time we looked. Seeded from the first
@@ -155,7 +155,7 @@ export const useFillAnnouncements = () => {
                 };
                 const kind = announcementKindFor(settled);
                 if (!kind) continue;
-                if (kind === 'needsPick' && onAlbumPage(settled.albumId)) continue;
+                const { inApp, notification } = sayingFor(kind, onAlbumPage(settled.albumId));
                 const action = openerFor(
                     announcementTargetFor(settled),
                     row,
@@ -165,11 +165,11 @@ export const useFillAnnouncements = () => {
                 if (kind === 'done') {
                     const message = i18n.t('naviConnect.messages.done', { name });
                     toast.success({ action, message });
-                    void lbBot?.notify('Download finished', message);
+                    void lbBot?.notify(notification, message);
                 } else if (kind === 'needsPick') {
                     const message = i18n.t('naviConnect.messages.needsPick', { name });
-                    toast.info({ action, message });
-                    void lbBot?.notify('Pick a source', message);
+                    if (inApp) toast.info({ action, message });
+                    void lbBot?.notify(notification, message);
                 } else if (kind === 'needsSorting') {
                     // The files downloaded but need a human in lb-bot's own workspace
                     // (a rename/move it can't do on its own) — this is not a failure,
@@ -181,7 +181,7 @@ export const useFillAnnouncements = () => {
                     // click handler just refocuses the window.
                     const message = i18n.t('naviConnect.messages.needsSorting', { name });
                     toast.info({ action, message });
-                    void lbBot?.notify('Needs sorting out', message);
+                    void lbBot?.notify(notification, message);
                 } else {
                     const message = i18n.t('naviConnect.messages.couldntGet', { name });
                     toast.error({
@@ -196,7 +196,7 @@ export const useFillAnnouncements = () => {
                               })
                             : message,
                     });
-                    void lbBot?.notify("Download didn't work", message);
+                    void lbBot?.notify(notification, message);
                 }
             }
 

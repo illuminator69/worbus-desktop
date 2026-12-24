@@ -343,6 +343,19 @@ test('aFailedFillShowsOverTheSourcesItWasRequestedFrom', () => {
     });
 });
 
+// Another device searched after this one's search found nothing: its sources are there to choose from.
+test('a search that found nothing does not hide the sources a later one found', () => {
+    const row = fill('failed', { failureKind: 'no_source', state: 'picking' });
+    const noSourceReason = 'Nobody had it';
+    assert.deepEqual(gapStage(input({ fill: row, gap: gap({ noSourceReason }) })), {
+        kind: 'failed',
+        mp3WouldHelp: false,
+        reason: noSourceReason,
+    });
+    const found = gap({ sources: [source()], sourcesTotal: 1, status: 'picking' });
+    assert.equal(gapStage(input({ fill: row, gap: found, view: 'sources' })).kind, 'choosing');
+});
+
 test('a failed fill with no sentence from lb-bot falls back to the ledger row, and offers MP3 from either', () => {
     const failed = gap({ status: 'failed' });
     assert.deepEqual(

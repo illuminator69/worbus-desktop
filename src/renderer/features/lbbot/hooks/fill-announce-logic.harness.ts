@@ -12,6 +12,7 @@ import {
     gapFailReason,
     gapSettleOutcome,
     mergeGapSummary,
+    sayingFor,
 } from './fill-announce-logic.ts';
 
 /**
@@ -75,16 +76,12 @@ test('a gap that waits for a source says so and opens its album', () => {
     assert.deepEqual(announcementTargetFor(waits), { kind: 'downloads' });
 });
 
-test('said once as the wait begins, and not to someone on that page', () => {
+test('said once, as the outcome changes', () => {
     const source = readFileSync(new URL('./use-fill-announcements.ts', import.meta.url), 'utf8');
     // The rows as they are at the start (a restart) are what has been said already, and a row whose
     // outcome is the one it had (a poll, a reconnect) says nothing.
     assert.match(source, /seen\.current = snapshot\(\);\s+return useActiveFillsStore\.subscribe/);
     assert.match(source, /if \(previous\.get\(row\.key\) === outcome\) continue;/);
-    assert.match(
-        source,
-        /if \(kind === 'needsPick' && onAlbumPage\(settled\.albumId\)\) continue;/,
-    );
 });
 
 test('gaveUp announces nothing here', () => {
@@ -227,44 +224,76 @@ test('a non-picking status is never awaiting a match', () => {
 // Q-031: the settle mapping `applyGapSummary` writes for a gap that just
 // stopped being busy.
 
+const settling = (over: Partial<Parameters<typeof gapSettleOutcome>[0]>) =>
+    gapSettleOutcome({
+        mp3WouldHelp: false,
+        noSourceReason: '',
+        sourcesTotal: 0,
+        sourceTask: null,
+        status: 'picking',
+        tracks: [{ downloadError: '', position: 1, state: 'missing', title: 'A' }],
+        ...over,
+    });
+
 test('a picking gap with a downloaded track settles failed/needs_match, not needsPick', () => {
-    assert.deepEqual(
-        gapSettleOutcome({
-            sourceTask: null,
-            status: 'picking',
-            tracks: [{ downloadError: '', position: 1, state: 'downloaded', title: 'A' }],
-        }),
-        { outcome: 'failed', state: 'needs_match' },
-    );
+    const tracks = [{ downloadError: '', position: 1, state: 'downloaded' as const, title: 'A' }];
+    const settled = { failureKind: '', outcome: 'failed', state: 'needs_match' };
+    assert.deepEqual(settling({ tracks }), settled);
+    // Also when the search for the rest found nothing: the files on disk come first.
+    assert.deepEqual(settling({ noSourceReason: 'nobody', tracks }), settled);
 });
 
-test('a picking gap with no downloaded track still settles needsPick — your move, unchanged', () => {
-    assert.deepEqual(
-        gapSettleOutcome({
-            sourceTask: null,
-            status: 'picking',
-            tracks: [{ downloadError: '', position: 1, state: 'picked', title: 'A' }],
-        }),
-        { outcome: 'needsPick', state: 'picking' },
-    );
+test('a picking gap with sources to choose from settles needsPick: your move', () => {
+    assert.deepEqual(settling({ sourcesTotal: 3 }), {
+        failureKind: '',
+        outcome: 'needsPick',
+        state: 'picking',
+    });
+});
+
+// Review, 2026-12-24: "needs you to pick a source" with none to pick.
+test('a search that found no source settles failed, with what kept it from one', () => {
+    const noSourceReason = '9 peer(s) offered 32 file(s), but none in FLAC, OPUS';
+    assert.deepEqual(settling({ noSourceReason }), {
+        failureKind: 'no_source',
+        outcome: 'failed',
+        state: 'picking',
+    });
+    assert.equal(settling({ mp3WouldHelp: true, noSourceReason }).failureKind, 'format_rejected');
+    // lb-bot keeps the list of an earlier search that did find some.
+    assert.equal(settling({ noSourceReason, sourcesTotal: 3 }).outcome, 'needsPick');
 });
 
 test('a complete gap settles done', () => {
-    assert.deepEqual(gapSettleOutcome({ sourceTask: null, status: 'complete', tracks: [] }), {
+    assert.deepEqual(settling({ status: 'complete', tracks: [] }), {
+        failureKind: '',
         outcome: 'done',
         state: 'complete',
     });
 });
 
 test('an ordinary failed gap settles failed with its own state, not needs_match', () => {
-    assert.deepEqual(
-        gapSettleOutcome({
-            sourceTask: null,
-            status: 'failed',
-            tracks: [{ downloadError: 'no peers', position: 1, state: 'failed', title: 'A' }],
-        }),
-        { outcome: 'failed', state: 'failed' },
-    );
+    assert.deepEqual(settling({ status: 'failed' }), {
+        failureKind: '',
+        outcome: 'failed',
+        state: 'failed',
+    });
+});
+
+// Review, 2026-12-24: on the album's page nothing was said at all, also with the app in the back.
+test('a pick on its own page is said only outside the app', () => {
+    assert.deepEqual(sayingFor('needsPick', true), {
+        inApp: false,
+        notification: 'Pick a source',
+    });
+    assert.deepEqual(sayingFor('needsPick', false), {
+        inApp: true,
+        notification: 'Pick a source',
+    });
+    assert.deepEqual(sayingFor('done', true), {
+        inApp: true,
+        notification: 'Download finished',
+    });
 });
 
 // B-044: the gap's "why" sentence — never the token, never a stale detail over

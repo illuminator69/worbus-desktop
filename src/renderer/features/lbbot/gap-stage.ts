@@ -40,6 +40,8 @@ export const GAP_RESULT_HOLD_MS = 6_000;
 /** This device's ledger row for the group (`ActiveGap`), as the stage reads it. */
 export interface GapFillRow {
     done: number;
+    /** Set when a search found no source (`gapSettleOutcome`). */
+    failureKind?: string;
     finishedAt: number;
     mp3WouldHelp: boolean;
     outcome: string;
@@ -375,7 +377,15 @@ export const gapStage = (input: GapInput): GapStage => {
     // pending, not a fill that failed, and does not take the box off the tracks. Any other failed
     // row is a failure, pending match or not (fix round 3, the ruling for both clients).
     const matchSettle = matchPending && fill?.state === 'needs_match';
-    if (fill?.settled && fill.outcome === 'failed' && !input.searchAsked && !matchSettle) {
+    // A search from another device has found some since.
+    const foundSince = !!fill?.failureKind && !gap.noSourceReason && (gap.sourcesTotal ?? 0) > 0;
+    if (
+        fill?.settled &&
+        fill.outcome === 'failed' &&
+        !input.searchAsked &&
+        !matchSettle &&
+        !foundSince
+    ) {
         return {
             kind: 'failed',
             mp3WouldHelp: gap.mp3WouldHelp || fill.mp3WouldHelp,

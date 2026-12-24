@@ -2295,13 +2295,11 @@ export const applyGapSummary = (
         return;
     }
     if (verdict === 'wait') return;
-    // Q-031: `picking` with the search finished and nothing downloaded is the
-    // picker holding candidates and waiting on the user — a "your move", not a
-    // failure. `picking` with a `downloaded` track is lb-bot's needs_match
-    // bucket instead — `gapSettleOutcome` is the one place (shared with the gap
-    // modal's `gapAwaitingMatch`) that tells the two apart.
-    const { outcome, state } = gapSettleOutcome(gap);
+    // Q-031: `picking` can be sources waiting for the user, a search that found
+    // none, or files waiting for a match. `gapSettleOutcome` tells them apart.
+    const { failureKind, outcome, state } = gapSettleOutcome(gap);
     actions.settleGap(groupId, {
+        failureKind,
         mp3WouldHelp: gap.mp3WouldHelp,
         outcome,
         // B-011/B-044: lb-bot's human sentence, never the machine `failReason`

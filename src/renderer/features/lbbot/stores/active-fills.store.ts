@@ -153,6 +153,8 @@ export interface ActiveGap {
     cancellable?: boolean;
     done?: number;
     failedFiles?: number;
+    /** What kept a search from finding a source (`gapSettleOutcome`); empty for any other end. */
+    failureKind?: LbBotFailureKind;
     finishedAt?: number;
     groupId: string;
     lastCheckedAt?: number;
@@ -510,6 +512,7 @@ export const useActiveFillsStore = create<ActiveFillsState>()(
                                 ...state.gaps[groupId],
                                 ...meta,
                                 cancellable: false,
+                                failureKind: undefined,
                                 finishedAt: undefined,
                                 groupId,
                                 lastError: '',
@@ -603,8 +606,8 @@ export interface LedgerRow {
     /** Files that failed inside a fill that is otherwise progressing. */
     failed: number;
     /** What kind of failure, from lb-bot rather than inferred from `reason`'s
-     *  wording. Empty on a gap fill, which has no equivalent, and on any row
-     *  recorded before lb-bot carried the field. */
+     *  wording. A gap fill has one only when its search found no source. Empty
+     *  on any row recorded before lb-bot carried the field. */
     failureKind: LbBotFailureKind;
     /** B-650: see `ActiveFill.forceable`; false when not known, and for a gap. */
     forceable: boolean;
@@ -669,7 +672,7 @@ const toRow = (entry: ActiveFill | ActiveGap, isGap: boolean): LedgerRow => ({
                 : ['', 'downloading', 'queued', 'searching', undefined].includes(entry.state))),
     done: entry.done ?? 0,
     failed: entry.failedFiles ?? 0,
-    failureKind: isGap ? '' : ((entry as ActiveFill).failureKind ?? ''),
+    failureKind: entry.failureKind ?? '',
     forceable: isGap ? false : ((entry as ActiveFill).forceable ?? false),
     groupId: isGap ? (entry as ActiveGap).groupId : ((entry as ActiveFill).groupId ?? ''),
     isGap,
