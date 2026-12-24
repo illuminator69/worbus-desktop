@@ -143,16 +143,15 @@ export const MoreControl = () => {
         return () => window.removeEventListener('keydown', onKey, true);
     }, [opened, setView, view]);
 
-    // A panel is wide enough to lie where messages come: they come at the top while it is open
-    // (toast.module.css).
-    const panelOpen = opened && view !== 'list';
+    // A panel is wide enough to lie where messages come, and in a narrow window so is the list: they
+    // come at the top while the menu is open (toast.module.css).
     useEffect(() => {
-        if (!panelOpen) return undefined;
+        if (!opened) return undefined;
         document.documentElement.dataset.playerPanel = '';
         return () => {
             delete document.documentElement.dataset.playerPanel;
         };
-    }, [panelOpen]);
+    }, [opened]);
 
     const labels: Record<MoreItemId, string> = {
         autoDj: t('setting.autoDJ'),
