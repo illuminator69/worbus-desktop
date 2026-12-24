@@ -132,3 +132,13 @@ test('a_button_that_spreads_file_button_props_names_itself', () => {
         }
     }
 });
+
+// Walk, 2026-12-24: the queue panel's "..." button and its search field said nothing. The scan above
+// passes a component that spreads its caller's props, and neither caller named it.
+test('the_queue_panels_menu_and_search_have_names', () => {
+    const more = read('features/shared/components/more-button.tsx');
+    // Before the spread, so a caller may still say something better.
+    assert.match(more, /aria-label=\{t\('action\.moreOptions'\)\}[\s\S]*\{\.\.\.props\}/);
+    const search = read('features/shared/components/search-input.tsx');
+    assert.match(search, /<TextInput\s+aria-label=\{t\('common\.search'\)\}[\s\S]*\{\.\.\.props\}/);
+});
