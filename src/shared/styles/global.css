@@ -415,8 +415,8 @@ button {
     @mixin light-root {
         --theme-colors-border: rgb(0 0 0 / 5%);
 
-        /* Mantine's own is a grey made for a white field; on these it was 1.6:1. The field's own text
-           colour, thinned, follows every palette and the cover's colours. */
+        /* Mantine's own are two fixed greys, 1.6:1 here and 3.4:1 on the dark theme's fields, less over
+           a cover. The field's own text colour, thinned, follows every palette and the cover's colours. */
         --mantine-color-placeholder: color-mix(
             in srgb,
             var(--theme-colors-surface-foreground) 75%,
@@ -426,6 +426,11 @@ button {
 
     @mixin dark-root {
         --theme-colors-border: rgb(255 255 255 / 10%);
+        --mantine-color-placeholder: color-mix(
+            in srgb,
+            var(--theme-colors-surface-foreground) 75%,
+            transparent
+        );
     }
 }
 

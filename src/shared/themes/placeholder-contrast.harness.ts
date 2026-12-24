@@ -3,16 +3,18 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 /**
- * Walk, 2026-12-24: a field's placeholder was hard to read in the light theme.
+ * Walk, 2026-12-24: a field's placeholder was hard to read, in the light theme and then in the dark.
  *
  *     node --test src/shared/themes/placeholder-contrast.harness.ts
  */
 
 type Rgb = [number, number, number];
 
-const theme = readFileSync(new URL('./default-light/default-light.ts', import.meta.url), 'utf8');
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
-const role = (name: string): Rgb =>
+const css = read('../styles/global.css');
+
+const role = (theme: string, name: string): Rgb =>
     new RegExp(`\\b${name}'?: 'rgb\\((\\d+), (\\d+), (\\d+)\\)'`)
         .exec(theme)!
         .slice(1)
@@ -31,22 +33,27 @@ const contrast = (a: Rgb, b: Rgb) => {
     return (high + 0.05) / (low + 0.05);
 };
 
-test('a_placeholder_reads_on_its_field_in_the_light_theme', () => {
-    const css = readFileSync(new URL('../styles/global.css', import.meta.url), 'utf8');
-    const light = /@mixin light-root \{([\s\S]*?)\n {4}\}/.exec(css)![1];
-    const share =
-        /--mantine-color-placeholder: color-mix\(\s*in srgb,\s*var\(--theme-colors-surface-foreground\) (\d+)%,\s*transparent/.exec(
-            light,
-        );
-    assert.ok(share, 'the light theme sets the placeholder');
-    for (const field of [role('surface'), role('background')]) {
-        const drawn = role('surface-foreground').map(
-            (channel, i) =>
-                (channel * Number(share[1])) / 100 + field[i] * (1 - Number(share[1]) / 100),
-        ) as Rgb;
-        assert.ok(contrast(drawn, field) >= 4.5, String(contrast(drawn, field)));
-    }
-    // The dark theme keeps Mantine's own.
-    const dark = /@mixin dark-root \{([\s\S]*?)\n {4}\}/.exec(css)![1];
-    assert.doesNotMatch(dark, /placeholder/);
-});
+// The dark theme takes its roles from the defaults.
+for (const [mode, file] of [
+    ['light', './default-light/default-light.ts'],
+    ['dark', './default.ts'],
+]) {
+    test(`a_placeholder_reads_on_its_field_in_the_${mode}_theme`, () => {
+        const theme = read(file);
+        const root = new RegExp(`@mixin ${mode}-root \\{([\\s\\S]*?)\\n {4}\\}`).exec(css)![1];
+        const share =
+            /--mantine-color-placeholder: color-mix\(\s*in srgb,\s*var\(--theme-colors-surface-foreground\) (\d+)%,\s*transparent/.exec(
+                root,
+            );
+        assert.ok(share, `the ${mode} theme sets the placeholder`);
+        const part = Number(share[1]) / 100;
+        const text = role(theme, 'surface-foreground');
+        for (const name of ['surface', 'background']) {
+            const field = role(theme, name);
+            const drawn = text.map((c, i) => c * part + field[i] * (1 - part)) as Rgb;
+            assert.ok(contrast(drawn, field) >= 4.5, String(contrast(drawn, field)));
+            // Still told apart from what is typed.
+            assert.ok(contrast(text, field) / contrast(drawn, field) > 1.4);
+        }
+    });
+}
