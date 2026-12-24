@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { deletePreset, savePreset, useCustomPresets } from './custom-presets';
+import { presetGains, presetGroups, presetOf } from './equalizer-presets';
 import { type Equalizer } from './use-equalizer';
 
 import { Button } from '/@/shared/components/button/button';
@@ -35,25 +36,6 @@ const BAND_LABELS = [
 const EQ_MIN = -12;
 const EQ_MAX = 12;
 const EQ_STEP = 0.5;
-
-// ─── Built-in EQ presets ──────────────────────────────────────────────────────
-const EQ_PRESETS: Record<string, number[]> = {
-    Acoustic: [2, 2, 3, 2, 1, 0, 1, 2, 2, 2, 2, 1],
-    'Bass Boost': [6, 5, 4, 2, 1, 0, 0, 0, 0, 0, 0, 0],
-    'Bass Cut': [-6, -5, -4, -2, -1, 0, 0, 0, 0, 0, 0, 0],
-    Classical: [0, 0, 0, 0, 0, 0, -1, -1, 0, 0, 0, -3],
-    Electronic: [4, 3, 1, 0, -1, 0, 1, 0, 0, 2, 3, 4],
-    Flat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    'Hip-Hop': [5, 4, 2, 1, 0, -1, 0, 1, 0, 1, 2, 3],
-    Jazz: [2, 1, 0, 1, 2, 2, 1, 0, 0, 1, 2, 2],
-    Loudness: [5, 3, 1, 0, -1, -2, -2, -1, 0, 1, 3, 6],
-    Pop: [-1, 0, 2, 3, 3, 2, 0, -1, -1, 0, 0, 0],
-    Rock: [3, 2, 1, 0, -1, 0, 1, 2, 2, 2, 3, 3],
-    'Treble Boost': [0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6],
-    'Treble Cut': [0, 0, 0, 0, 0, 0, -1, -2, -3, -4, -5, -6],
-    'V-Shape': [5, 3, 1, 0, -1, -2, -2, -1, 0, 1, 3, 5],
-    'Vocal Boost': [-1, 0, 1, 2, 3, 4, 4, 3, 2, 1, 0, -1],
-};
 
 const LS_EQ_PRESETS = 'feishin_eq_custom_presets';
 
@@ -224,39 +206,26 @@ export const EqPresets = ({ eq, withinPortal }: { eq: Equalizer; withinPortal?: 
     const { t } = useTranslation();
     const customEqPresets = useCustomPresets<number[]>(LS_EQ_PRESETS);
 
-    const eqPresetSelectData = [
-        {
-            group: t('setting.equalizerPresetGroupBuiltIn'),
-            items: Object.keys(EQ_PRESETS).map((name) => ({ label: name, value: name })),
-        },
-        ...(Object.keys(customEqPresets).length > 0
-            ? [
-                  {
-                      group: t('setting.equalizerPresetGroupCustom'),
-                      items: Object.keys(customEqPresets).map((name) => ({
-                          label: name,
-                          value: name,
-                      })),
-                  },
-              ]
-            : []),
-    ];
-
     return (
         <Group gap="xs">
             <Select
+                allowDeselect={false}
                 aria-label={t('setting.equalizerPreset')}
-                clearable
                 comboboxProps={{ withinPortal }}
-                data={eqPresetSelectData}
-                onChange={(name) => {
-                    if (!name) return;
-                    const preset = customEqPresets[name] ?? EQ_PRESETS[name];
-                    if (preset) eq.applyEqPreset(preset);
+                data={presetGroups(customEqPresets, {
+                    builtIn: t('setting.equalizerPresetGroupBuiltIn'),
+                    own: t('setting.equalizerPresetGroupCustom'),
+                })}
+                onChange={(value) => {
+                    const gains = value && presetGains(value, customEqPresets);
+                    if (gains) eq.applyEqPreset(gains);
                 }}
                 placeholder={t('setting.equalizerPresetSelectPlaceholder')}
                 searchable
-                value={null}
+                value={presetOf(
+                    eq.equalizer.bands.map((band) => band.gain),
+                    customEqPresets,
+                )}
                 w={180}
             />
             {Object.keys(customEqPresets).length > 0 && (
