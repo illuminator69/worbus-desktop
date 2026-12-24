@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import isElectron from 'is-electron';
-import { MouseEvent, ReactNode, useCallback, useEffect, useState } from 'react';
+import { MouseEvent, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './more-control.module.css';
@@ -75,10 +75,25 @@ export const MoreControl = () => {
     // Which way the last move between the list and a panel went, so the new view slides in from
     // that side. Null when More has just opened: the popover's own transition covers that.
     const [direction, setDirection] = useState<'back' | 'forward' | null>(null);
+    const button = useRef<HTMLButtonElement>(null);
+    const body = useRef<HTMLDivElement>(null);
+    // The panel last opened: the row the focus goes back to.
+    const lastPanel = useRef<null | PanelId>(null);
     const setView = useCallback((next: View) => {
         setDirection(next === 'list' ? 'back' : 'forward');
+        if (next !== 'list') lastPanel.current = next;
         setViewState(next);
     }, []);
+
+    // The row or the way back that was pressed left with its view, and the focus with it.
+    useEffect(() => {
+        if (!direction) return;
+        body.current
+            ?.querySelector<HTMLElement>(
+                view === 'list' ? `[data-row='${lastPanel.current}']` : '[data-back]',
+            )
+            ?.focus();
+    }, [direction, view]);
 
     const close = useCallback(() => {
         setOpened(false);
@@ -113,6 +128,7 @@ export const MoreControl = () => {
                 return;
             if (view === 'list') {
                 setOpened(false);
+                button.current?.focus();
             } else {
                 e.stopPropagation();
                 setView('list');
@@ -190,6 +206,7 @@ export const MoreControl = () => {
                         if (opened) close();
                         else setOpened(true);
                     }}
+                    ref={button}
                     size="sm"
                     tooltip={{ disabled: opened, label: t('player.moreControls'), openDelay: 0 }}
                     variant="subtle"
@@ -202,6 +219,7 @@ export const MoreControl = () => {
                         direction === 'back' && styles.enterBack,
                     )}
                     key={view}
+                    ref={body}
                 >
                     {view === 'list' ? (
                         <div className={styles.list} role="menu">
@@ -210,6 +228,7 @@ export const MoreControl = () => {
                                     {item.separatorBefore && <div className={styles.separator} />}
                                     <button
                                         className={styles.row}
+                                        data-row={item.id}
                                         onClick={(e) => {
                                             e.stopPropagation();
                                             if (item.kind === 'panel')
@@ -238,6 +257,7 @@ export const MoreControl = () => {
                         <>
                             <button
                                 className={clsx(styles.row, styles.back)}
+                                data-back
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     setView('list');

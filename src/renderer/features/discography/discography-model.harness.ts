@@ -442,7 +442,10 @@ test('kindSettings: listed kinds in the settings order, the rest after in displa
 
 test('summary strings', () => {
     const items = mixed().filter((item) => item.kind === 'album');
-    assert.equal(summaryOf(items), '5 releases · 2 owned, 1 partly, 1 missing, 1 syncing');
+    assert.equal(
+        summaryOf(items),
+        '5 releases · 2 in your library, 1 partly, 1 not in library, 1 syncing',
+    );
     assert.equal(summaryOf(items.slice(0, 1)), '1 release');
     assert.equal(summaryOf(items.filter((item) => item.ownership === 'owned')), '2 releases');
     assert.equal(summaryOf([]), '0 releases');

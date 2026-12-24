@@ -272,7 +272,7 @@ export const EqPresets = ({ eq, withinPortal }: { eq: Equalizer; withinPortal?: 
                     }}
                     placeholder={t('setting.equalizerPresetDeletePlaceholder')}
                     value={null}
-                    w={160}
+                    w={180}
                 />
             )}
         </Group>

@@ -304,13 +304,13 @@ export const chipCounts = (
 };
 
 const OWNERSHIP_WORDS: [Ownership, string][] = [
-    ['owned', 'owned'],
+    ['owned', 'in your library'],
     ['partly', 'partly'],
-    ['missing', 'missing'],
+    ['missing', 'not in library'],
     ['syncing', 'syncing'],
 ];
 
-/** "4 releases · 2 owned, 1 partly, 1 missing"; the breakdown only when more than one state is there. */
+/** "4 releases · 2 in your library, 1 partly, 1 not in library"; the breakdown only when more than one state is there. */
 export const summaryOf = (items: DiscographyItem[]): string => {
     const head = `${items.length} ${items.length === 1 ? 'release' : 'releases'}`;
     const parts = OWNERSHIP_WORDS.flatMap(([state, word]) => {

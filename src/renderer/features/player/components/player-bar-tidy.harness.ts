@@ -37,6 +37,16 @@ test('theEqualizerOpensInTheMenu', () => {
     assert.doesNotMatch(more, /AppRoute\.SETTINGS/);
 });
 
+// Walk, 2026-12-24: the row that was pressed leaves with its view, and the focus fell to the page.
+test('theMenuKeepsTheKeyboardsPlace', () => {
+    const more = read('more-control.tsx');
+    assert.match(more, /\[data-row='\$\{lastPanel\.current\}'\]/);
+    assert.match(more, /data-row=\{item\.id\}/);
+    assert.match(more, /data-back\n/);
+    // Escape from the list closes the menu: back to its button.
+    assert.match(more, /setOpened\(false\);\s+button\.current\?\.focus\(\);/);
+});
+
 // Radio is a source of music; the waves are its icon alone.
 test('theDevicesButtonIsASpeaker', () => {
     const device = read('device-control.tsx');
