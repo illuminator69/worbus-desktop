@@ -1265,6 +1265,7 @@
         "hotkey_browserForward": "Browser forward",
         "hotkey_favoriteCurrentSong": "Favorite $t(common.currentSong)",
         "hotkey_favoritePreviousSong": "Favorite $t(common.previousSong)",
+        "hotkey_focusMessage": "Go to the newest message's button",
         "hotkey_globalSearch": "Global search",
         "hotkey_localSearch": "In-page search",
         "hotkey_listNavigateToPage": "List navigate to item page",

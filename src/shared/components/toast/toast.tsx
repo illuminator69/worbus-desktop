@@ -12,6 +12,7 @@ import clsx from 'clsx';
 import styles from './toast.module.css';
 
 import { Button } from '/@/shared/components/button/button';
+import { messageFocus } from '/@/shared/components/toast/message-focus';
 import { closeAfter } from '/@/shared/components/toast/toast-close';
 
 interface NotificationProps extends Omit<NotificationData, 'message' | 'onClick'> {
@@ -32,10 +33,43 @@ const getTitle = (type: NotificationProps['type']) => {
     return 'Info';
 };
 
+/**
+ * A message with the focus in it (`message-focus.ts`) waits: it closes no sooner than its own time
+ * after the focus left. Escape goes back to where the focus was and leaves the message up.
+ */
+const keepWhileFocused = (
+    id: () => string,
+    closes: { autoClose?: boolean | number },
+): Pick<NotificationData, 'onBlur' | 'onClick' | 'onFocus' | 'onKeyDown'> => {
+    const set = (autoClose?: boolean | number) =>
+        // The message is what is shown already; the type asks for one.
+        updateNotification({ autoClose, id: id() } as NotificationData);
+    return {
+        onBlur: (event) => {
+            if (event.currentTarget.contains(event.relatedTarget)) return;
+            set(closes.autoClose);
+            // Still the page's focus when it is the window that lost it.
+            if (document.activeElement !== event.target) messageFocus.forget();
+        },
+        // The × as well; the message itself is no target.
+        onClick: () => void messageFocus.back(),
+        onFocus: (event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) set(false);
+        },
+        // Enter and Space press the button, not the page's own play keys.
+        onKeyDown: (event) => {
+            event.stopPropagation();
+            if (event.key === 'Escape') messageFocus.back();
+        },
+    };
+};
+
 const showToast = ({ action, autoClose, message, onClose, type, ...props }: NotificationProps) => {
+    const closes = closeAfter(autoClose, !!action);
     const id: string = notifications.show({
         ...props,
-        ...closeAfter(autoClose, !!action),
+        ...closes,
+        ...keepWhileFocused(() => id, closes),
         classNames: {
             body: styles.body,
             closeButton: styles.closeButton,
@@ -57,11 +91,11 @@ const showToast = ({ action, autoClose, message, onClose, type, ...props }: Noti
                     className={styles.action}
                     data-toast-action=""
                     onClick={() => {
+                        // Before the action, which may open a page and take the focus there.
+                        messageFocus.back();
                         hideNotification(id);
                         action.onClick();
                     }}
-                    // Enter and Space press the button, not the page's own play keys.
-                    onKeyDown={(event) => event.stopPropagation()}
                     size="compact-sm"
                     variant="default"
                 >

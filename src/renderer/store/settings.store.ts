@@ -161,6 +161,7 @@ const BindingActionsSchema = z.enum([
     'favoritePreviousAdd',
     'favoritePreviousRemove',
     'favoritePreviousToggle',
+    'focusMessage',
     'globalSearch',
     'localSearch',
     'volumeMute',
@@ -635,7 +636,8 @@ const HotkeysSettingsSchema = z.object({
     bindings: z
         .record(BindingActionsSchema, HotkeyBindingSchema)
         .refine((obj): obj is Required<typeof obj> =>
-            BindingActionsSchema.options.every((key) => obj[key] != null),
+            // An export written before `focusMessage` has none: importing keeps this app's own.
+            BindingActionsSchema.options.every((key) => key === 'focusMessage' || obj[key] != null),
         ),
     globalMediaHotkeys: z.boolean(),
 });
@@ -988,6 +990,7 @@ export enum BindingActions {
     FAVORITE_PREVIOUS_ADD = 'favoritePreviousAdd',
     FAVORITE_PREVIOUS_REMOVE = 'favoritePreviousRemove',
     FAVORITE_PREVIOUS_TOGGLE = 'favoritePreviousToggle',
+    FOCUS_MESSAGE = 'focusMessage',
     GLOBAL_SEARCH = 'globalSearch',
     LIST_NAVIGATE_TO_PAGE = 'listNavigateToPage',
     LIST_PLAY_DEFAULT = 'listPlayDefault',
@@ -1522,6 +1525,7 @@ const initialState: SettingsState = {
             favoritePreviousAdd: { allowGlobal: true, hotkey: '', isGlobal: false },
             favoritePreviousRemove: { allowGlobal: true, hotkey: '', isGlobal: false },
             favoritePreviousToggle: { allowGlobal: true, hotkey: '', isGlobal: false },
+            focusMessage: { allowGlobal: false, hotkey: 'f8', isGlobal: false },
             globalSearch: { allowGlobal: false, hotkey: 'mod+k', isGlobal: false },
             listNavigateToPage: { allowGlobal: false, hotkey: 'mod+g', isGlobal: false },
             listPlayDefault: { allowGlobal: false, hotkey: 'enter', isGlobal: false },

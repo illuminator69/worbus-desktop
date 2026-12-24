@@ -48,6 +48,7 @@ const BINDINGS_MAP: Record<BindingActions, string> = {
     favoritePreviousToggle: i18n.t('setting.hotkey', {
         context: 'togglePreviousSongFavorite',
     }),
+    focusMessage: i18n.t('setting.hotkey', { context: 'focusMessage' }),
     globalSearch: i18n.t('setting.hotkey', {
         context: 'globalSearch',
     }),

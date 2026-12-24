@@ -14,6 +14,7 @@ import i18n from '/@/i18n/i18n';
 import { WebAudioContext } from '/@/renderer/features/player/context/webaudio-context';
 import { useFullscreenAutoOpen } from '/@/renderer/hooks/use-fullscreen-auto-open';
 import { useFullscreenToggle } from '/@/renderer/hooks/use-fullscreen-toggle';
+import { useHotkeys } from '@mantine/hooks';
 import { useNativeMenuSync } from '/@/renderer/hooks/use-native-menu-sync';
 import { useSyncSettingsToMain } from '/@/renderer/hooks/use-sync-settings-to-main';
 import { useFillAnnouncements } from '/@/renderer/features/lbbot/hooks/use-fill-announcements';
@@ -21,6 +22,7 @@ import { useFillLedgerWatcher } from '/@/renderer/features/lbbot/hooks/use-lbbot
 import { AppRouter } from '/@/renderer/router/app-router';
 import {
     useCssSettings,
+    useHotkeyBindings,
     useHotkeySettings,
     useLanguage,
     useSettingsStoreActions,
@@ -29,6 +31,7 @@ import { initCustomThemes } from '/@/renderer/store/custom-themes.store';
 import * as coverSeeds from '/@/renderer/themes/cover/cover-seed-store';
 import { useCoverWash } from '/@/renderer/themes/cover/use-cover-wash';
 import { useAppTheme } from '/@/renderer/themes/use-app-theme';
+import { messageFocus } from '/@/shared/components/toast/message-focus';
 import { toast } from '/@/shared/components/toast/toast';
 import { setAskForPassword } from '/@/renderer/api/utils';
 import { askForPassword } from '/@/renderer/features/servers/utils/ask-for-password';
@@ -37,6 +40,7 @@ import { takeRestartOwedAfterReset } from '/@/renderer/store/reset-restart';
 import { logger } from '/@/renderer/utils/logger';
 import { installTouchedOwner } from '/@/renderer/components/item-list/helpers/touched';
 import { sanitizeCss } from '/@/renderer/utils/sanitize';
+import { withPhysicalKeys } from '/@/shared/utils/hotkeys';
 import { WebAudio } from '/@/shared/types/types';
 import '/@/shared/styles/global.css';
 import { PlayerProvider } from '/@/renderer/features/player/context/player-context';
@@ -153,6 +157,7 @@ const AppEffects = () => (
         <FullscreenAutoOpenEffect />
         <InputFocusEffect />
         <LbBotFillAnnouncementsEffect />
+        <MessageKeyEffect />
     </>
 );
 
@@ -162,6 +167,14 @@ const AppEffects = () => (
 const LbBotFillAnnouncementsEffect = () => {
     useFillLedgerWatcher();
     useFillAnnouncements();
+
+    return null;
+};
+
+/** The shortcut to a message's button (F8). From a text field and the search panel too: it types nothing. */
+const MessageKeyEffect = () => {
+    const { focusMessage } = useHotkeyBindings();
+    useHotkeys(withPhysicalKeys([[focusMessage.hotkey, messageFocus.toNewest]]), [], true);
 
     return null;
 };

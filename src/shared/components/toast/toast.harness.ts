@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 
+import { createMessageFocus, MESSAGE_BUTTON } from './message-focus.ts';
 import { ACTION_CLOSE_MS, closeAfter } from './toast-close.ts';
 
 /**
@@ -60,7 +61,8 @@ test('a_message_with_a_button_stays_long_enough_to_press_it', () => {
     assert.deepEqual(Object.keys(closeAfter(undefined, false)), []);
     // After the caller's props, or an explicit `autoClose: undefined` would win over it.
     const source = read('src/shared/components/toast/toast.tsx');
-    assert.match(source, /\.\.\.props,\s+\.\.\.closeAfter\(autoClose, !!action\),/);
+    assert.match(source, /const closes = closeAfter\(autoClose, !!action\);/);
+    assert.match(source, /\.\.\.props,\s+\.\.\.closes,/);
 });
 
 test('two_shares_in_a_row_each_keep_their_own_link', () => {
@@ -90,5 +92,59 @@ test('the_close_button_has_a_name', () => {
     assert.match(
         read('src/shared/components/toast/toast.tsx'),
         /closeButtonProps: \{ 'aria-label': 'Close' \}/,
+    );
+});
+
+// Walk, 2026-12-24: a message's button was last in the Tab order, out of reach in its eight seconds.
+test('f8_goes_to_the_newest_messages_button_and_back', () => {
+    const body = {};
+    const page = { activeElement: body as unknown, body, buttons: [] as unknown[] };
+    const element = (isConnected = true) => {
+        const one = { focus: () => void (page.activeElement = one), isConnected };
+        return one;
+    };
+    const focus = createMessageFocus(() => ({
+        ...page,
+        querySelectorAll: (selector) => {
+            assert.equal(selector, MESSAGE_BUTTON);
+            return page.buttons as ArrayLike<ReturnType<typeof element>>;
+        },
+    }));
+    const row = element();
+    row.focus();
+    // No message with a button: nothing moves.
+    focus.toNewest();
+    assert.equal(page.activeElement, row);
+
+    const [older, newer] = [element(), element()];
+    page.buttons = [older, newer];
+    focus.toNewest();
+    assert.equal(page.activeElement, newer);
+    // Again, from inside a message: the way back is still the page's.
+    focus.toNewest();
+    assert.equal(focus.back(), true);
+    assert.equal(page.activeElement, row);
+    // Once: a later press with the mouse sends the focus nowhere.
+    assert.equal(focus.back(), false);
+
+    // What had the focus is gone with its page.
+    row.focus();
+    focus.toNewest();
+    row.isConnected = false;
+    assert.equal(focus.back(), false);
+});
+
+test('a_message_waits_while_it_has_the_focus', () => {
+    const source = read('src/shared/components/toast/toast.tsx');
+    assert.match(source, /onFocus: [\s\S]*?set\(false\);/);
+    assert.match(source, /onBlur: [\s\S]*?set\(closes\.autoClose\);/);
+    assert.match(source, /event\.key === 'Escape'\) messageFocus\.back\(\);/);
+    assert.match(source, /messageFocus\.back\(\);\s+hideNotification\(id\);/);
+    // In the shortcuts' list, with a key of its own.
+    const store = read('src/renderer/store/settings.store.ts');
+    assert.equal(store.match(/hotkey: 'f8'/g)?.length, 1);
+    assert.match(
+        read('src/renderer/features/settings/components/hotkeys/hotkey-manager-settings.tsx'),
+        /focusMessage: i18n\.t\(/,
     );
 });
