@@ -84,7 +84,7 @@ import type {
 
 import { BrowserWindow, ipcMain, Notification } from 'electron';
 
-import { getHubConfig, hubAuth } from '../hub';
+import { getHubConfig, hubAuth, noServerWords } from '../hub';
 import { albumSourcesParams } from './album-sources-params';
 import { clipFindParams } from './clip-find-params';
 import { downloadAnswer } from './download-answer';
@@ -231,7 +231,7 @@ const request = async <T = Json>(
     options: { body?: Json; params?: Record<string, string>; timeoutMs?: number } = {},
 ): Promise<LbBotResult<T>> => {
     const base = hubBase();
-    if (!base) return failed(0, 'Connect a Worbus Server in Settings first.');
+    if (!base) return failed(0, noServerWords());
     let res: Response;
     try {
         const url = new URL(`${base}${path}`);

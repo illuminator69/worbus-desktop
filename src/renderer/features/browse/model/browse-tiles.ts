@@ -22,6 +22,18 @@ export const browseTiles = (caps: BrowseCaps): Tile[] => {
     return tiles;
 };
 
+/**
+ * Whether the sidebar has a Browse row: Browse offers more than the genres, which Library has too.
+ * While a server that is set up has not answered (the app starting, a dropped connection) the last
+ * answer stands, so the rows under it do not move each time.
+ */
+export const browseRowShown = (row: {
+    answered: boolean;
+    offered: boolean;
+    remembered: boolean;
+    setUp: boolean;
+}): boolean => (row.answered ? row.offered : row.setUp && row.remembered);
+
 const PREVIEW: Tile[] = ['discover', 'fresh', 'charts', 'picks', 'genres'];
 
 /** The preview rows under the tiles: Discover first (owner, 2026-12-10), only for the tiles present. */

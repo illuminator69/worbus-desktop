@@ -967,6 +967,12 @@ export const getHubConfig = (): { enabled: boolean; url: string } => ({
     url: activeAddress.url(),
 });
 
+/** What to say when there is no address to ask: set up and away, or never set up. */
+export const noServerWords = (): string =>
+    config.enabled && hubAuth.bearer()
+        ? "Can't reach your Worbus Server."
+        : 'Connect a Worbus Server in Settings first.';
+
 /**
  * The live socket's address, or null: the only address the cast bridges dial with the device
  * secret (one the main socket's `/hub/info` check passed).

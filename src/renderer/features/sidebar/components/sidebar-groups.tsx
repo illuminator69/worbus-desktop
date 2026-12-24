@@ -5,8 +5,7 @@ import { Link, useLocation } from 'react-router';
 
 import styles from './sidebar-groups.module.css';
 
-import { useBrowseCaps } from '/@/renderer/features/browse/hooks/use-browse-caps';
-import { browseTiles } from '/@/renderer/features/browse/model/browse-tiles';
+import { useBrowseRow } from '/@/renderer/features/browse/hooks/use-browse-row';
 import { allows } from '/@/renderer/features/hub/utils/hub-roles';
 import {
     useHubSupports,
@@ -103,7 +102,7 @@ export const useSidebarModel = (options?: {
     const { t } = useTranslation();
     const narrowQuery = useMediaQuery('(max-width: 1100px)');
     const narrow = options?.fold ?? narrowQuery;
-    const browseShown = browseTiles(useBrowseCaps()).length > 1;
+    const browseShown = useBrowseRow();
     const lbBotAvailable = useLbBotAvailable();
     const downloadsShown = useLbBotDownloadsShown();
     const listeningSupported = useListeningSupported();

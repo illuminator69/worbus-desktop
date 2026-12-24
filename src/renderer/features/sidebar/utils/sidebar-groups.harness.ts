@@ -186,7 +186,10 @@ test('browseFollowsLibraryOnlyWhenItOffersMoreThanGenres', () => {
         'browse',
         'Search',
     ]);
-    const gate = readFileSync(new URL('../components/sidebar-groups.tsx', import.meta.url), 'utf8');
+    const gate = readFileSync(
+        new URL('../../browse/hooks/use-browse-row.ts', import.meta.url),
+        'utf8',
+    );
     assert.match(gate, /browseTiles\(useBrowseCaps\(\)\)\.length > 1/);
 });
 

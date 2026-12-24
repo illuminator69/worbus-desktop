@@ -55,3 +55,19 @@ test('no page writes the sentence itself', () => {
     const own = files.filter((file) => /Can('|&apos;)t reach your Worbus Server/.test(read(file)));
     assert.deepEqual(own, []);
 });
+
+// Walk, 2026-12-24: with a download running, a stopped server raised the same error every five
+// seconds, and it said to connect a server that is connected in Settings.
+test('a_server_that_is_away_is_not_an_error_message_every_five_seconds', () => {
+    assert.match(
+        read('src/renderer/features/lbbot/hooks/use-lbbot.ts'),
+        /this\.quiet = result\.status === 0 \|\| isLbRefusal\(result\.code\);/,
+    );
+    for (const client of ['lbbot', 'mood', 'station']) {
+        assert.match(
+            read(`src/main/features/core/${client}/index.ts`),
+            /noServerWords\(\)/,
+            client,
+        );
+    }
+});

@@ -488,6 +488,15 @@ export const useLbBotAvailable = (): boolean => {
 };
 
 /**
+ * Whether the server has said what it offers: lb-bot answers, or the server has none (it then names
+ * no route). Not while the first answer is awaited, nor while an lb-bot it has is down.
+ */
+export const useLbBotAnswered = (): boolean => {
+    const status = useLbBotStatus();
+    return !!status && (status.available || status.routes.length === 0);
+};
+
+/**
  * lb-bot's downloads mode (Worbus P1): `on`, `off`, or `unknown` for an older peer, which
  * behaves as today. See `lbbot-mode.ts` for how it moves.
  */
@@ -1470,13 +1479,16 @@ export const useListeningSupported = (): boolean => {
  *  than the hub) can hide the surface instead of being reported as an error. */
 export class LbBotReadError extends Error {
     code?: string;
-    /** A refusal (`isLbRefusal`): the app-wide query error toast skips it. */
+    /**
+     * A refusal (`isLbRefusal`), or no server at all: the app-wide query error toast skips it. The
+     * page says the server is away, and a watched download asks again every five seconds.
+     */
     quiet: boolean;
     status: number;
     constructor(result: LbBotResult<unknown>, fallback = "Your Worbus Server couldn't answer.") {
         super(result.error || fallback);
         this.code = result.code;
-        this.quiet = isLbRefusal(result.code);
+        this.quiet = result.status === 0 || isLbRefusal(result.code);
         this.status = result.status;
     }
 }

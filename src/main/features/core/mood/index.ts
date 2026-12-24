@@ -2,7 +2,7 @@ import type { MoodCatalogue, MoodListData, MoodResult } from '/@/shared/types/mo
 
 import { ipcMain } from 'electron';
 
-import { getHubConfig, hubAuth } from '../hub';
+import { getHubConfig, hubAuth, noServerWords } from '../hub';
 
 import log from '/@/main/logger';
 import { moodOutcome, parseMoodCatalogue, parseMoodList } from '/@/shared/utils/mood-parse';
@@ -38,7 +38,7 @@ const request = async <T>(
     const base = hubBase();
     if (!base) {
         return {
-            error: 'Connect a Worbus Server in Settings first.',
+            error: noServerWords(),
             kind: 'unavailable',
             ok: false,
             status: 0,

@@ -18,7 +18,7 @@ import type {
 
 import { ipcMain } from 'electron';
 
-import { getHubConfig, hubAuth } from '../hub';
+import { getHubConfig, hubAuth, noServerWords } from '../hub';
 
 import log from '/@/main/logger';
 
@@ -188,7 +188,7 @@ const request = async <T>(
     parse: (json: Json) => null | T,
 ): Promise<StationResult<T>> => {
     const base = hubBase();
-    if (!base) return failed(0, 'Connect a Worbus Server in Settings first.');
+    if (!base) return failed(0, noServerWords());
     let res: Response;
     try {
         res = await fetch(`${base}${path}`, {
