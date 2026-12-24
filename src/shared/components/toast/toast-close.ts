@@ -1,15 +1,41 @@
-/** Long enough to read the message and reach its button (Mantine's own four seconds are not). */
+/** Long enough to read the message and reach its button. */
 export const ACTION_CLOSE_MS = 8000;
+const CLOSE_MS = 4000;
 
-/**
- * When a message closes by itself: the caller's own time, else eight seconds for one with a button,
- * else nothing said (Mantine's default). No key at all then: Mantine reads `autoClose: undefined` as
- * its default too, and a caller's `undefined` must not do that to a message with a button.
- */
+/** When a message closes by itself: the caller's own time, else eight seconds with a button, else four. */
 export const closeAfter = (
     autoClose: boolean | number | undefined,
     hasAction: boolean,
-): { autoClose?: boolean | number } => {
-    const ms = autoClose ?? (hasAction ? ACTION_CLOSE_MS : undefined);
-    return ms === undefined ? {} : { autoClose: ms };
+): false | number => {
+    if (autoClose === false) return false;
+    if (typeof autoClose === 'number') return autoClose;
+    return hasAction ? ACTION_CLOSE_MS : CLOSE_MS;
+};
+
+export type Holder = 'focus' | 'pointer';
+
+/**
+ * A message's clock. It stands while the pointer or the focus is on the message, and begins again when
+ * both have left. Mantine's own is not used: on opening it starts two timers and can stop only one, so
+ * a message held by either still closed.
+ */
+export const createCloseClock = (ms: false | number, close: () => void) => {
+    const holders = new Set<Holder>();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = () => clearTimeout(timer);
+    const start = () => {
+        stop();
+        if (ms !== false && holders.size === 0) timer = setTimeout(close, ms);
+    };
+    return {
+        hold: (by: Holder) => {
+            holders.add(by);
+            stop();
+        },
+        release: (by: Holder) => {
+            if (holders.delete(by)) start();
+        },
+        start,
+        stop,
+    };
 };

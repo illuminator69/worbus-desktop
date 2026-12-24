@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 import { createMessageFocus, MESSAGE_BUTTON } from './message-focus.ts';
-import { ACTION_CLOSE_MS, closeAfter } from './toast-close.ts';
+import { ACTION_CLOSE_MS, closeAfter, createCloseClock } from './toast-close.ts';
 
 /**
  * A message's own click is never the way to what it names: the press on × reaches it too, so closing
@@ -54,15 +54,14 @@ test('no_message_is_itself_a_button', () => {
 });
 
 test('a_message_with_a_button_stays_long_enough_to_press_it', () => {
-    assert.deepEqual(closeAfter(undefined, true), { autoClose: ACTION_CLOSE_MS });
-    assert.deepEqual(closeAfter(15000, true), { autoClose: 15000 });
-    assert.deepEqual(closeAfter(false, true), { autoClose: false });
-    // Nothing to say is no key, so Mantine's own default stands.
-    assert.deepEqual(Object.keys(closeAfter(undefined, false)), []);
-    // After the caller's props, or an explicit `autoClose: undefined` would win over it.
+    assert.equal(closeAfter(undefined, true), ACTION_CLOSE_MS);
+    assert.equal(closeAfter(15000, true), 15000);
+    assert.equal(closeAfter(false, true), false);
+    assert.equal(closeAfter(undefined, false), 4000);
+    // After the caller's props, so none of them can start Mantine's clock.
     const source = read('src/shared/components/toast/toast.tsx');
-    assert.match(source, /const closes = closeAfter\(autoClose, !!action\);/);
-    assert.match(source, /\.\.\.props,\s+\.\.\.closes,/);
+    assert.match(source, /createCloseClock\(closeAfter\(autoClose, !!action\), /);
+    assert.match(source, /\.\.\.props,\s+\.\.\.closing\(clock, onClose\),/);
 });
 
 test('two_shares_in_a_row_each_keep_their_own_link', () => {
@@ -134,10 +133,37 @@ test('f8_goes_to_the_newest_messages_button_and_back', () => {
     assert.equal(focus.back(), false);
 });
 
-test('a_message_waits_while_it_has_the_focus', () => {
+// Walk, 2026-12-24: it closed under the focus. Mantine starts two timers and can stop only one.
+test('a_message_waits_while_the_focus_or_the_pointer_is_on_it', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    let closed = 0;
+    const clock = createCloseClock(8000, () => (closed += 1));
+    clock.start();
+    t.mock.timers.tick(5000);
+    clock.hold('focus');
+    clock.hold('pointer');
+    t.mock.timers.tick(60_000);
+    clock.release('pointer');
+    t.mock.timers.tick(60_000);
+    assert.equal(closed, 0);
+    clock.release('focus');
+    t.mock.timers.tick(7999);
+    assert.equal(closed, 0, 'its whole time again');
+    t.mock.timers.tick(1);
+    assert.equal(closed, 1);
+
+    const stays = createCloseClock(false, () => (closed += 1));
+    stays.start();
+    t.mock.timers.tick(60_000);
+    assert.equal(closed, 1);
+});
+
+test('the_messages_events_reach_its_clock', () => {
     const source = read('src/shared/components/toast/toast.tsx');
-    assert.match(source, /onFocus: [\s\S]*?set\(false\);/);
-    assert.match(source, /onBlur: [\s\S]*?set\(closes\.autoClose\);/);
+    assert.match(source, /autoClose: false,/);
+    assert.match(source, /onOpen: \(\) => clock\.start\(\),/);
+    assert.match(source, /onFocus: \(\) => clock\.hold\('focus'\),/);
+    assert.match(source, /onBlur: [\s\S]*?clock\.release\('focus'\);/);
     assert.match(source, /event\.key === 'Escape'\) messageFocus\.back\(\);/);
     assert.match(source, /messageFocus\.back\(\);\s+hideNotification\(id\);/);
     // In the shortcuts' list, with a key of its own.

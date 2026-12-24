@@ -13,7 +13,7 @@ import styles from './toast.module.css';
 
 import { Button } from '/@/shared/components/button/button';
 import { messageFocus } from '/@/shared/components/toast/message-focus';
-import { closeAfter } from '/@/shared/components/toast/toast-close';
+import { closeAfter, createCloseClock } from '/@/shared/components/toast/toast-close';
 
 interface NotificationProps extends Omit<NotificationData, 'message' | 'onClick'> {
     /**
@@ -34,42 +34,44 @@ const getTitle = (type: NotificationProps['type']) => {
 };
 
 /**
- * A message with the focus in it (`message-focus.ts`) waits: it closes no sooner than its own time
- * after the focus left. Escape goes back to where the focus was and leaves the message up.
+ * A message with the focus or the pointer on it waits (`createCloseClock`). Escape goes back to where the
+ * focus was and leaves the message up.
  */
-const keepWhileFocused = (
-    id: () => string,
-    closes: { autoClose?: boolean | number },
-): Pick<NotificationData, 'onBlur' | 'onClick' | 'onFocus' | 'onKeyDown'> => {
-    const set = (autoClose?: boolean | number) =>
-        // The message is what is shown already; the type asks for one.
-        updateNotification({ autoClose, id: id() } as NotificationData);
-    return {
-        onBlur: (event) => {
-            if (event.currentTarget.contains(event.relatedTarget)) return;
-            set(closes.autoClose);
-            // Still the page's focus when it is the window that lost it.
-            if (document.activeElement !== event.target) messageFocus.forget();
-        },
-        // The × as well; the message itself is no target.
-        onClick: () => void messageFocus.back(),
-        onFocus: (event) => {
-            if (!event.currentTarget.contains(event.relatedTarget)) set(false);
-        },
-        // Enter and Space press the button, not the page's own play keys.
-        onKeyDown: (event) => {
-            event.stopPropagation();
-            if (event.key === 'Escape') messageFocus.back();
-        },
-    };
-};
+const closing = (
+    clock: ReturnType<typeof createCloseClock>,
+    onClose?: () => void,
+): Partial<NotificationData> => ({
+    // Never Mantine's own clock.
+    autoClose: false,
+    onBlur: (event) => {
+        if (event.currentTarget.contains(event.relatedTarget)) return;
+        clock.release('focus');
+        // Still the page's focus when it is the window that lost it.
+        if (document.activeElement !== event.target) messageFocus.forget();
+    },
+    // The × as well; the message itself is no target.
+    onClick: () => void messageFocus.back(),
+    onClose: () => {
+        clock.stop();
+        onClose?.();
+    },
+    onFocus: () => clock.hold('focus'),
+    // Enter and Space press the button, not the page's own play keys.
+    onKeyDown: (event) => {
+        event.stopPropagation();
+        if (event.key === 'Escape') messageFocus.back();
+    },
+    // Once it is on the page: a sixth message waits its turn.
+    onOpen: () => clock.start(),
+    onPointerEnter: () => clock.hold('pointer'),
+    onPointerLeave: () => clock.release('pointer'),
+});
 
 const showToast = ({ action, autoClose, message, onClose, type, ...props }: NotificationProps) => {
-    const closes = closeAfter(autoClose, !!action);
+    const clock = createCloseClock(closeAfter(autoClose, !!action), () => hideNotification(id));
     const id: string = notifications.show({
         ...props,
-        ...closes,
-        ...keepWhileFocused(() => id, closes),
+        ...closing(clock, onClose),
         classNames: {
             body: styles.body,
             closeButton: styles.closeButton,
@@ -105,7 +107,6 @@ const showToast = ({ action, autoClose, message, onClose, type, ...props }: Noti
         ) : (
             (message ?? '')
         ),
-        onClose,
         title: getTitle(type),
         withBorder: true,
         withCloseButton: true,

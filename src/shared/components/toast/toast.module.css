@@ -59,6 +59,11 @@
     margin-top: var(--theme-spacing-sm);
 }
 
+/* Inside the button: the text around it clips what lies outside. */
+.action:focus-visible {
+    outline-offset: -2px;
+}
+
 .close-button {
     background-color: var(--theme-colors-surface);
 }
