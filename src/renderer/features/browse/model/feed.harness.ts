@@ -72,7 +72,13 @@ test('badgeFromReleaseOwned', () => {
 });
 
 test('failedFetchIsNotAnEmptyFeed', () => {
-    const base = { isError: false, isLoading: false, isPlaceholderData: false, tiles: 0 };
+    const base = {
+        away: false,
+        isError: false,
+        isLoading: false,
+        isPlaceholderData: false,
+        tiles: 0,
+    };
     // lb-bot's fail-soft readers answer null when the hub or lb-bot did not.
     assert.equal(feedState({ ...base, data: null }), 'failed');
     assert.equal(feedState({ ...base, data: undefined, isError: true }), 'failed');
@@ -96,8 +102,39 @@ test('failedFetchIsNotAnEmptyFeed', () => {
 // `data: null`), so Editors' picks draws Retry for it, never "Nothing here for this genre."; only a
 // 200 that really carries no albums is empty. The same function draws both Charts and Editors' picks.
 test('B-584: a failed editorial answer is Retry, an answered empty one is "Nothing here"', () => {
-    const base = { isError: false, isLoading: false, isPlaceholderData: false, tiles: 0 };
+    const base = {
+        away: false,
+        isError: false,
+        isLoading: false,
+        isPlaceholderData: false,
+        tiles: 0,
+    };
     assert.equal(feedState({ ...base, data: null }), 'failed');
     assert.equal(feedState({ ...base, data: null, retrying: true }), 'loading', 'Retrying…');
     assert.equal(feedState({ ...base, data: { albums: [] } }), 'empty');
+});
+
+// Walk, 2026-12-24 (B-688): started with the server off, Charts said "Nothing here for this genre."
+test('nothingIsSaidOnlyAfterAnAnswer', () => {
+    const base = {
+        away: true,
+        isError: false,
+        isLoading: false,
+        isPlaceholderData: false,
+        tiles: 0,
+    };
+    // Not asked, or asked and not answered: the server is away, and Retry could not help.
+    assert.equal(feedState({ ...base, data: undefined }), 'away');
+    assert.equal(feedState({ ...base, data: null }), 'away');
+    assert.equal(feedState({ ...base, data: undefined, isError: true }), 'away');
+    // Another genre's tiles are not this one's answer, and none is on its way.
+    assert.equal(
+        feedState({ ...base, data: { albums: [{}] }, isPlaceholderData: true, tiles: 3 }),
+        'away',
+    );
+    // What it answered before it left stands.
+    assert.equal(feedState({ ...base, data: { albums: [{}] }, tiles: 3 }), 'tiles');
+    assert.equal(feedState({ ...base, data: { albums: [] } }), 'empty');
+    // Reachable and never asked is a failure to retry, not an empty list.
+    assert.equal(feedState({ ...base, away: false, data: undefined }), 'failed');
 });

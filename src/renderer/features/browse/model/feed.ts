@@ -55,14 +55,17 @@ export const feedTiles = <T extends FeedAlbum>(albums: T[], kind: FeedKind): Fee
 export const lbChartTiles = <T extends FeedAlbum>(chart: { albums: T[] }): FeedTile<T>[] =>
     build(chart.albums, true);
 
-export type FeedState = 'empty' | 'failed' | 'loading' | 'tiles';
+export type FeedState = 'away' | 'empty' | 'failed' | 'loading' | 'tiles';
 
 /**
  * What a Charts or Editors' picks page draws. lb-bot's readers are fail-soft and answer `null` when
  * the hub or lb-bot did not, so `null` (or a thrown query) is a failure to retry, and only an
- * answered feed with no albums is empty.
+ * answered feed with no albums is empty. While the server is away there is no asking again: what it
+ * answered for this very list stands, else the page says why it has none.
  */
 export const feedState = (q: {
+    /** The library tools cannot be reached. */
+    away: boolean;
     data: null | undefined | { albums: unknown[] };
     isError: boolean;
     isLoading: boolean;
@@ -71,8 +74,9 @@ export const feedState = (q: {
     retrying?: boolean;
     tiles: number;
 }): FeedState => {
+    if (q.away && (!q.data || q.isPlaceholderData)) return 'away';
     if (q.isLoading || q.retrying) return 'loading';
-    if (q.data === null || q.isError) return 'failed';
+    if (!q.data || q.isError) return 'failed';
     if (q.tiles === 0 && !q.isPlaceholderData) return 'empty';
     return 'tiles';
 };

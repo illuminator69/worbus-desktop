@@ -7,6 +7,7 @@ import { OwnershipBadge, RankChip } from '/@/renderer/features/browse/components
 import { DiscoverTile } from '/@/renderer/features/discover/components/discover-tile';
 import { AcquireButton } from '/@/renderer/features/lbbot/components/acquire-button';
 import { useResolveBrowseAlbum } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { useServerAway } from '/@/renderer/features/lbbot/hooks/use-server-away';
 import { externalAlbumPathFor } from '/@/renderer/features/lbbot/utils/external-paths';
 import { ForkCardGrid } from '/@/renderer/features/shared/components/fork-card-grid';
 import { useLibraryContextMenu } from '/@/renderer/features/shared/hooks/use-library-context-menu';
@@ -105,6 +106,12 @@ export const FeedGrid = <T extends FeedAlbum>({
             ))}
         </ForkCardGrid>
     );
+};
+
+/** The server is away and never answered this feed: why, with no Retry to press. */
+export const FeedAway = () => {
+    const { t } = useTranslation();
+    return <Text isMuted>{t('naviConnect.browse.feedAway', { away: useServerAway() })}</Text>;
 };
 
 /** A feed that could not be loaded: one line and a Retry, never the empty line. */

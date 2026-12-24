@@ -216,15 +216,18 @@ const LibraryMatchesRoute = () => {
     );
 };
 
-const LibraryMatchesRouteWithBoundary = () => (
-    <PageErrorBoundary>
-        <Suspense fallback={<Spinner container />}>
-            {/* Worbus P2 (walk B7): absent for a non-admin, as its sidebar entry is. */}
-            <RoleGatedRoute gate="libraryMatches">
-                <LibraryMatchesRoute />
-            </RoleGatedRoute>
-        </Suspense>
-    </PageErrorBoundary>
-);
+const LibraryMatchesRouteWithBoundary = () => {
+    const { t } = useTranslation();
+    return (
+        <PageErrorBoundary>
+            <Suspense fallback={<Spinner container />}>
+                {/* Worbus P2 (walk B7): absent for a non-admin, as its sidebar entry is. */}
+                <RoleGatedRoute gate="libraryMatches" title={t('naviConnect.libraryMatches.title')}>
+                    <LibraryMatchesRoute />
+                </RoleGatedRoute>
+            </Suspense>
+        </PageErrorBoundary>
+    );
+};
 
 export default LibraryMatchesRouteWithBoundary;

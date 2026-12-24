@@ -1912,6 +1912,7 @@
     },
     "naviConnect": {
         "activityPage": {
+            "away": "{{away}}, so downloads can't be shown.",
             "empty": "Nothing yet. Albums you ask for show up here while they download, and stay until you dismiss them.",
             "emptyOff": "Nothing here yet.",
             "titleActivity": "Activity",
@@ -2374,6 +2375,7 @@
             "emptyPeriodically": "Nothing on the wishlist. When a download fails because nobody is sharing an album, you can put it here and Worbus will keep looking periodically.",
             "missingTracks": "Missing tracks",
             "open": "Open",
+            "away": "{{away}}, so the wishlist can't be shown.",
             "readFailed": "The wishlist couldn't be read.",
             "remove": "Remove",
             "savedForLater": "Saved for when your server can get albums",
@@ -2477,12 +2479,14 @@
             "stackAlbum": "Album · {{artist}}",
             "weeklyPlaylists": "Your weekly playlists and the albums from them",
             "weeklyPlaylistsLine": "Built for you from what you listen to, and the albums those playlists name that your library lacks",
+            "feedAway": "{{away}}, so this list can't be shown.",
             "feedEmptyGenre": "Nothing here for this genre.",
             "feedFailed": "Couldn’t load this list.",
             "showAllGenres": "Show all {{count}} genres",
             "genreAlbums_one": "{{count}} album",
             "genreAlbums_other": "{{count}} albums",
             "sourceLabel": "Chart source",
+            "discoverAway": "{{away}}, so suggestions can't be shown.",
             "discoverEmpty": "Nothing to suggest yet.",
             "discoverPreviewLine": "Music you don’t have yet"
         },

@@ -31,8 +31,17 @@ const STACK_SETTLE_MS = 4000;
  * a row and to the stack fetch nothing twice), dealt by the pure `discoverStack`. `loading` is true
  * while a source is still on its way (for at most `STACK_SETTLE_MS` once there are cards to show), so
  * the page shows skeletons rather than "nothing to suggest", or a stack that is about to be re-dealt.
+ * `answered` is false when no source gave an answer at all: nothing is known then, not that there is
+ * nothing.
  */
-export const useDiscoverStack = (limit = 20): { entries: StackEntry[]; loading: boolean } => {
+export const useDiscoverStack = (
+    limit = 20,
+): {
+    answered: boolean;
+    entries: StackEntry[];
+    loading: boolean;
+    refetch: () => Promise<unknown>;
+} => {
     const available = useLbBotAvailable();
 
     const days = useFreshDays();
@@ -117,5 +126,11 @@ export const useDiscoverStack = (limit = 20): { entries: StackEntry[]; loading: 
     }, []);
     const loading = anyLoading && (entries.length === 0 || !waitedOut);
 
-    return { entries, loading };
+    const answered = [freshQuery, similarQuery, related, chartQuery, picksQuery].some(
+        (q) => !!q.data,
+    );
+    const refetch = () =>
+        Promise.all([freshQuery.refetch(), chartQuery.refetch(), picksQuery.refetch()]);
+
+    return { answered, entries, loading, refetch };
 };

@@ -408,15 +408,18 @@ const ListeningRoute = () => {
     );
 };
 
-const ListeningRouteWithBoundary = () => (
-    <PageErrorBoundary>
-        <Suspense fallback={<Spinner container />}>
-            {/* Worbus P2 (R28): the primary user's only - never another account's cached plays. */}
-            <RoleGatedRoute gate="listening">
-                <ListeningRoute />
-            </RoleGatedRoute>
-        </Suspense>
-    </PageErrorBoundary>
-);
+const ListeningRouteWithBoundary = () => {
+    const { t } = useTranslation();
+    return (
+        <PageErrorBoundary>
+            <Suspense fallback={<Spinner container />}>
+                {/* Worbus P2 (R28): the primary user's only - never another account's cached plays. */}
+                <RoleGatedRoute gate="listening" title={t('page.sidebar.statistics')}>
+                    <ListeningRoute />
+                </RoleGatedRoute>
+            </Suspense>
+        </PageErrorBoundary>
+    );
+};
 
 export default ListeningRouteWithBoundary;

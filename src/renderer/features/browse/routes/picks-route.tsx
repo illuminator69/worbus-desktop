@@ -1,11 +1,14 @@
 import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { FeedFailed, FeedGrid } from '/@/renderer/features/browse/components/feed-grid';
+import { FeedAway, FeedFailed, FeedGrid } from '/@/renderer/features/browse/components/feed-grid';
 import { GenreChips } from '/@/renderer/features/browse/components/genre-chips';
 import { feedState, feedTiles } from '/@/renderer/features/browse/model/feed';
 import { useDiscoverGenre } from '/@/renderer/features/discover/discover-genre.store';
-import { useLbBotDeezerEditorial } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import {
+    useLbBotAvailable,
+    useLbBotDeezerEditorial,
+} from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { ForkListPage } from '/@/renderer/features/shared/components/fork-list-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import { useRetry } from '/@/renderer/features/shared/hooks/use-retry';
@@ -15,6 +18,7 @@ import { Text } from '/@/shared/components/text/text';
 const PicksRoute = () => {
     const { t } = useTranslation();
     const genre = useDiscoverGenre();
+    const available = useLbBotAvailable();
     const { data, isError, isLoading, isPlaceholderData, refetch } = useLbBotDeezerEditorial(
         50,
         genre,
@@ -22,6 +26,7 @@ const PicksRoute = () => {
     const { retry, retrying } = useRetry(refetch);
     const tiles = feedTiles(data?.albums ?? [], 'editorial');
     const state = feedState({
+        away: !available,
         data,
         isError,
         isLoading,
@@ -37,6 +42,8 @@ const PicksRoute = () => {
             </Text>
             {state === 'loading' ? (
                 <Spinner container />
+            ) : state === 'away' ? (
+                <FeedAway />
             ) : state === 'failed' ? (
                 <FeedFailed onRetry={retry} />
             ) : state === 'empty' ? (

@@ -25,10 +25,12 @@ import {
     caaCoverUrl,
     useLbBotActivity,
     useLbBotAttention,
+    useLbBotAvailable,
     useLbBotDownloadsShown,
     useLbBotWishlist,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { useNeedYou } from '/@/renderer/features/lbbot/hooks/use-need-you';
+import { useServerAway } from '/@/renderer/features/lbbot/hooks/use-server-away';
 import { useServerPage } from '/@/renderer/features/lbbot/hooks/use-server-page';
 import { libraryToFixCount } from '/@/renderer/features/lbbot/lb-page-link';
 import { LedgerRow, useFillLedger } from '/@/renderer/features/lbbot/stores/active-fills.store';
@@ -50,6 +52,7 @@ import {
 import { Fold } from '/@/renderer/features/motion/fold';
 import { ForkListPage } from '/@/renderer/features/shared/components/fork-list-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
+import { useDownloadsNamed } from '/@/renderer/features/sidebar/hooks/use-sidebar-rows';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useHubRoles } from '/@/renderer/store/hub.store';
 import { Button } from '/@/shared/components/button/button';
@@ -276,7 +279,9 @@ export const LbBotDownloadsPage = ({
     const downloadsShown = useLbBotDownloadsShown();
     // Off, the page is Activity (the sidebar's name) and its empty line says nothing of fetching.
     const { t } = useTranslation();
-    const copy = activityPageCopy(downloadsShown);
+    const copy = activityPageCopy(useDownloadsNamed(downloadsShown));
+    const available = useLbBotAvailable();
+    const away = useServerAway();
     // B-406: lb-bot's To fix moved to Library Matches; while it holds something, say where. Review
     // L5: an admin's line, as the page is (a cached answer is not one a non-admin may read).
     const admin = allows(useHubRoles(), 'needsAttention');
@@ -347,7 +352,11 @@ export const LbBotDownloadsPage = ({
                         <ResolveLinkBox />
                     </Fold>
                     {rows.length === 0 && shownCount === 0 ? (
-                        <Text isMuted>{t(copy.empty.key)}</Text>
+                        <Text isMuted>
+                            {available
+                                ? t(copy.empty.key)
+                                : t('naviConnect.activityPage.away', { away })}
+                        </Text>
                     ) : shownCount === 0 ? (
                         // A filter that hides everything must say it was the
                         // filter, not that there is nothing here.

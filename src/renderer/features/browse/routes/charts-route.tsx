@@ -4,13 +4,14 @@ import { useSearchParams } from 'react-router';
 
 import styles from './charts-route.module.css';
 
-import { FeedFailed, FeedGrid } from '/@/renderer/features/browse/components/feed-grid';
+import { FeedAway, FeedFailed, FeedGrid } from '/@/renderer/features/browse/components/feed-grid';
 import { GenreChips } from '/@/renderer/features/browse/components/genre-chips';
 import { useBrowseCaps } from '/@/renderer/features/browse/hooks/use-browse-caps';
 import { feedState, feedTiles, lbChartTiles } from '/@/renderer/features/browse/model/feed';
 import { DiscoverTileSkeleton } from '/@/renderer/features/discover/components/discover-row';
 import { useDiscoverGenre } from '/@/renderer/features/discover/discover-genre.store';
 import {
+    useLbBotAvailable,
     useLbBotDeezerChart,
     useLbBotListenBrainzChart,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
@@ -37,11 +38,13 @@ const ChartsSkeleton = () => (
 const ChartsRoute = () => {
     const { t } = useTranslation();
     const caps = useBrowseCaps();
+    const available = useLbBotAvailable();
     const [params, setParams] = useSearchParams();
     const both = caps.chart && caps.lbChart;
-    // One source when only one is served; the address picks when both are.
+    // One source when only one is served; the address picks when both are, or while neither is known.
     const asked: Source = params.get('source') === 'listenbrainz' ? 'listenbrainz' : 'deezer';
-    const source: Source = both ? asked : caps.lbChart && !caps.chart ? 'listenbrainz' : 'deezer';
+    const source: Source =
+        both || !available ? asked : caps.lbChart && !caps.chart ? 'listenbrainz' : 'deezer';
     const genre = useDiscoverGenre();
 
     const deezer = useLbBotDeezerChart(50, genre);
@@ -55,6 +58,7 @@ const ChartsRoute = () => {
     const stale = !isLb && deezer.isPlaceholderData;
     const { retry, retrying } = useRetry(active.refetch);
     const state = feedState({
+        away: !available,
         data: active.data,
         isError: active.isError,
         isLoading: active.isLoading,
@@ -106,6 +110,8 @@ const ChartsRoute = () => {
         <ForkListPage filters={both || !isLb ? filters : undefined}>
             {state === 'loading' ? (
                 <ChartsSkeleton />
+            ) : state === 'away' ? (
+                <FeedAway />
             ) : state === 'failed' ? (
                 <FeedFailed onRetry={retry} />
             ) : preparing ? (

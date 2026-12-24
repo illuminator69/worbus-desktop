@@ -94,3 +94,24 @@ test('a_server_that_is_away_is_not_an_error_message_every_five_seconds', () => {
         );
     }
 });
+
+// Walk, 2026-12-24 (B-688): started with the server off, Discover, the Wishlist, Charts and Editors'
+// picks said "Nothing ...", and Statistics and Library Matches were blank.
+test('a page that has no answer says why the server is away', () => {
+    const features = 'src/renderer/features/';
+    for (const file of [
+        'browse/components/feed-grid.tsx',
+        'discover/routes/discover-route.tsx',
+        'hub/components/role-gated-route.tsx',
+        'lbbot/components/wishlist-list.tsx',
+        'lbbot/routes/lbbot-downloads-route.tsx',
+        'lbbot/routes/lbbot-follows-route.tsx',
+        'lbbot/routes/lbbot-fresh-route.tsx',
+    ]) {
+        assert.match(read(features + file), /useServerAway\(\)/, file);
+    }
+    const feeds = ['charts', 'picks'].map((name) =>
+        read(`${features}browse/routes/${name}-route.tsx`),
+    );
+    for (const feed of feeds) assert.match(feed, /away: !available/);
+});

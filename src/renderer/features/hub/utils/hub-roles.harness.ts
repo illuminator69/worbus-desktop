@@ -178,7 +178,7 @@ test('non admin sees no admin actions', () => {
     assert.equal(ROLE_GATES.libraryMatches, ROLE_GATES.needsAttention);
     const matches = read('../../library-matches/routes/library-matches-route.tsx');
     // The route itself is gated (walk B7): absent for a non-admin, not "not offered here".
-    assert.match(matches, /<RoleGatedRoute gate="libraryMatches">/);
+    assert.match(matches, /<RoleGatedRoute gate="libraryMatches" /);
     // The fill buttons' failure toast is gated the same way, so a refusal hides, never toasts.
     const fills = read('../../lbbot/hooks/use-fill-actions.ts');
     assert.match(fills, /if \(!ok && downloadsShownNow\(\)\)/);
@@ -594,16 +594,20 @@ test('an account change drops every lb-bot answer and gated pages leave', () => 
         gate,
         /if \(access === 'leave'\) return <Navigate replace to=\{AppRoute\.HOME\} \/>;/,
     );
-    assert.match(gate, /if \(access === 'wait'\) return null;/);
+    // Nothing of the page (its cached answers may be another account's), but why it waits (B-688).
+    assert.match(
+        gate,
+        /if \(access === 'wait'\) \{\s*return \(\s*<ForkListPage title=\{title\}>\s*\{!connected && <Text isMuted>\{away\}\.<\/Text>\}\s*<\/ForkListPage>/,
+    );
     const listening = read('../../listening/routes/listening-route.tsx');
     assert.match(
         listening,
-        /<RoleGatedRoute gate="listening">\s*<ListeningRoute \/>\s*<\/RoleGatedRoute>/,
+        /<RoleGatedRoute gate="listening" [^>]+>\s*<ListeningRoute \/>\s*<\/RoleGatedRoute>/,
     );
     const matches = read('../../library-matches/routes/library-matches-route.tsx');
     assert.match(
         matches,
-        /<RoleGatedRoute gate="libraryMatches">\s*<LibraryMatchesRoute \/>\s*<\/RoleGatedRoute>/,
+        /<RoleGatedRoute gate="libraryMatches" [^>]+>\s*<LibraryMatchesRoute \/>\s*<\/RoleGatedRoute>/,
     );
     // B7: no wrong reason ("does not offer library matches yet") for a role: the gate is the route's.
     assert.doesNotMatch(matches, /useOverridesSupported\(\) && allows\(roles, 'libraryMatches'\)/);

@@ -29,11 +29,13 @@ import {
 import {
     caaCoverUrl,
     useHubSupports,
+    useLbBotAvailable,
     useLbBotDownloadsShown,
     useLbBotWishlist,
     useWishlistActions,
     useWishlistWho,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { useServerAway } from '/@/renderer/features/lbbot/hooks/use-server-away';
 import {
     readDeclinedOpen,
     writeDeclinedOpen,
@@ -95,7 +97,9 @@ export const WishlistList = () => {
     // Ruling 16: the follow line names whose follow added a row, by the signed-in user's name.
     const account = useHubStore((state) => state.user?.name ?? '');
     const canDecide = useHubSupports('POST /lb/wishlist/decide');
-    const { data, isError, isLoading } = useLbBotWishlist();
+    const available = useLbBotAvailable();
+    const away = useServerAway();
+    const { data, isLoading } = useLbBotWishlist();
     const { decide, remove } = useWishlistActions();
     const [busy, setBusy] = useState('');
     // The row being declined and the note so far: kept here, so a poll does not clear it.
@@ -157,9 +161,15 @@ export const WishlistList = () => {
         );
     }
 
-    // A failed read is not an empty wishlist: say which it is.
-    if (isError && !data) {
-        return <Text isMuted>{t('naviConnect.wishlist.readFailed')}</Text>;
+    // No answer is not an empty wishlist: say which it is.
+    if (!data) {
+        return (
+            <Text isMuted>
+                {available
+                    ? t('naviConnect.wishlist.readFailed')
+                    : t('naviConnect.wishlist.away', { away })}
+            </Text>
+        );
     }
 
     const byId = new Map(entries.map((entry) => [entry.rgid, entry]));

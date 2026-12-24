@@ -5,8 +5,12 @@ import { StackCards, StackSkeleton } from '../components/stack-cards';
 import { WeeklyPlaylistsRow } from '../components/weekly-playlists-row';
 import { useDiscoverStack } from '../use-discover-stack';
 
+import { FeedFailed } from '/@/renderer/features/browse/components/feed-grid';
+import { useLbBotAvailable } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { useServerAway } from '/@/renderer/features/lbbot/hooks/use-server-away';
 import { ForkListPage } from '/@/renderer/features/shared/components/fork-list-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
+import { useRetry } from '/@/renderer/features/shared/hooks/use-retry';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Text } from '/@/shared/components/text/text';
 
@@ -17,7 +21,10 @@ import { Text } from '/@/shared/components/text/text';
  */
 const DiscoverRoute = () => {
     const { t } = useTranslation();
-    const { entries, loading } = useDiscoverStack(20);
+    const { answered, entries, loading, refetch } = useDiscoverStack(20);
+    const available = useLbBotAvailable();
+    const away = useServerAway();
+    const { retry, retrying } = useRetry(refetch);
     // Cards that replace the skeleton arrive; cards the cache already held are the page's own arrival.
     const [bornLoading] = useState(loading);
 
@@ -27,12 +34,16 @@ const DiscoverRoute = () => {
                 {t('naviConnect.browse.discoverLine')}
             </Text>
             <WeeklyPlaylistsRow title={t('naviConnect.browse.weeklyPlaylists')} />
-            {loading ? (
+            {loading || retrying ? (
                 <StackSkeleton />
-            ) : entries.length === 0 ? (
+            ) : entries.length > 0 ? (
+                <StackCards arrive={bornLoading} entries={entries} />
+            ) : !available ? (
+                <Text isMuted>{t('naviConnect.browse.discoverAway', { away })}</Text>
+            ) : answered ? (
                 <Text isMuted>{t('naviConnect.browse.discoverEmpty')}</Text>
             ) : (
-                <StackCards arrive={bornLoading} entries={entries} />
+                <FeedFailed onRetry={retry} />
             )}
         </ForkListPage>
     );
