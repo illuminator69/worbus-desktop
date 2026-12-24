@@ -48,15 +48,18 @@ const ICONS: Record<MoreItemId, AppIconSelection> = {
 // is one (the transport drew it with `fill="default"`), the rest are stroked.
 const FILLED: ReadonlySet<MoreItemId> = new Set(['playRandom']);
 
+/** A width, or the window's less a margin when that is smaller (480 px at the least). */
+const within = (px: number) => `min(${px}px, calc(100vw - 16px))`;
+
 // The panels keep the sizes they had in their own popovers.
-const WIDTHS: Record<View, { maw?: number; miw: number | string }> = {
-    autoDj: { maw: 480, miw: 320 },
-    dlna: { miw: 340 },
+const WIDTHS: Record<View, { maw?: string; miw: number | string }> = {
+    autoDj: { maw: within(480), miw: 320 },
+    dlna: { maw: within(480), miw: 340 },
     // All twelve bands side by side, or the window's width when that is less.
-    equaliser: { maw: 720, miw: 'min(720px, calc(100vw - 16px))' },
+    equaliser: { maw: within(720), miw: within(720) },
     list: { miw: 240 },
-    playbackOptions: { maw: 720, miw: 'min(540px, calc(100vw - 16px))' },
-    sleepTimer: { maw: 480, miw: 320 },
+    playbackOptions: { maw: within(720), miw: within(540) },
+    sleepTimer: { maw: within(480), miw: 320 },
 };
 
 const stop = (e: MouseEvent) => e.stopPropagation();
@@ -281,7 +284,7 @@ export const MoreControl = () => {
                                 <Icon icon="arrowLeftS" />
                                 <span>{t('common.back')}</span>
                             </button>
-                            {renderPanel(view)}
+                            <div className={styles.panel}>{renderPanel(view)}</div>
                         </>
                     )}
                 </div>

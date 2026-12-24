@@ -58,6 +58,13 @@
     color: var(--theme-colors-foreground-muted);
 }
 
+/* As tall as the menu lets it be (80vh, less its padding and the way back), then it scrolls: past the
+   menu's foot it would lie over the transport. */
+.panel {
+    max-height: calc(80vh - 4.5rem);
+    overflow-y: auto;
+}
+
 /* Moving between the list and a panel: the new view slides in from the side it came from. */
 @keyframes enter-forward {
     from {

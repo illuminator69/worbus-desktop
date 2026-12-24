@@ -31,6 +31,22 @@ test('every_panel_of_the_player_does', () => {
     }
 });
 
+test('a_tall_panel_scrolls_inside_itself', () => {
+    // At 800x600 Playback options and Autoplay ran past the menu's foot, over the transport.
+    assert.match(
+        read('../components/more-control.tsx'),
+        /<div className=\{styles\.panel\}>\{renderPanel\(view\)\}<\/div>/,
+    );
+    const css = read('../components/more-control.module.css');
+    assert.match(css, /\.panel \{\s+max-height: calc\(80vh - 4\.5rem\);\s+overflow-y: auto;/);
+    // The devices' box, whose edge is over its icon, stands on the bar in a narrow window.
+    const device = read('../components/device-control.module.css');
+    assert.match(
+        device,
+        /@media \(width <= 1100px\) \{\s+\.box \{\s+bottom: calc\(100% \+ 37px\);/,
+    );
+});
+
 test('a_message_leaves_the_panels_controls_alone', () => {
     assert.match(read('../components/more-control.tsx'), /dataset\.playerPanel = ''/);
     const css = read('../../../../shared/components/toast/toast.module.css');
@@ -42,6 +58,8 @@ test('a_message_leaves_the_panels_controls_alone', () => {
 test('the_menu_is_in_the_narrow_bar_too', () => {
     assert.match(read('../components/mobile-playerbar.tsx'), /<MoreControl \/>/);
     const widths = /const WIDTHS[\s\S]*?\n\};/.exec(read('../components/more-control.tsx'))![0];
+    // Every panel has a widest width, and none is wider than the window.
+    assert.equal(widths.match(/maw: within\(/g)?.length, 5);
+    assert.doesNotMatch(widths, /maw: \d/);
     for (const [, px] of widths.matchAll(/miw: (\d+)/g)) assert.ok(Number(px) <= 464, px);
-    assert.equal(widths.match(/calc\(100vw - 16px\)/g)?.length, 2);
 });

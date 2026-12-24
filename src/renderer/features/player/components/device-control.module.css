@@ -159,6 +159,14 @@
     border-top: 1px solid alpha(var(--theme-colors-border), 0.5);
 }
 
+/* Narrower than this the box, its right edge over the icon, would reach over the transport: it stands
+   on the bar instead (29 px of the 90 above the slot, and a gap). */
+@media (width <= 1100px) {
+    .box {
+        bottom: calc(100% + 37px);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .pill,
     .label,
