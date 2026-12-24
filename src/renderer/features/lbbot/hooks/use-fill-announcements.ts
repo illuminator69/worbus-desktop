@@ -23,6 +23,10 @@ import { toast } from '/@/shared/components/toast/toast';
 
 const lbBot = isElectron() ? window.api.lbBot : null;
 
+/** Is this library album's own page the one on screen? */
+const onAlbumPage = (albumId: string | undefined): boolean =>
+    !!albumId && window.location.hash.split('?')[0] === `#${libraryAlbumPath(albumId)}`;
+
 /** The message's button for its target; none where there is nothing to open. */
 const openerFor = (
     target: AnnounceTarget | null,
@@ -74,9 +78,10 @@ const openerFor = (
  * possibly by an open modal at the same time, so announcing from either of those
  * would double up; the *transition to settled* happens in one place, in the store.
  *
- * Only the two outcomes worth interrupting for. `needsPick` is the gap picker waiting
- * on the user and `cancelled` is something they just did — both announce themselves —
- * and `gaveUp` means we stopped tracking, not that anything happened.
+ * Only the outcomes worth interrupting for: `cancelled` is something the person just did, and
+ * `gaveUp` means we stopped tracking, not that anything happened. A gap waiting for a source
+ * (`needsPick`) says so once as the wait begins, unless its album's page, which shows the sources,
+ * is the one on screen.
  */
 export const useFillAnnouncements = () => {
     // What each row's outcome was last time we looked. Seeded from the first
@@ -150,6 +155,7 @@ export const useFillAnnouncements = () => {
                 };
                 const kind = announcementKindFor(settled);
                 if (!kind) continue;
+                if (kind === 'needsPick' && onAlbumPage(settled.albumId)) continue;
                 const action = openerFor(
                     announcementTargetFor(settled),
                     row,
@@ -160,6 +166,10 @@ export const useFillAnnouncements = () => {
                     const message = i18n.t('naviConnect.messages.done', { name });
                     toast.success({ action, message });
                     void lbBot?.notify('Download finished', message);
+                } else if (kind === 'needsPick') {
+                    const message = i18n.t('naviConnect.messages.needsPick', { name });
+                    toast.info({ action, message });
+                    void lbBot?.notify('Pick a source', message);
                 } else if (kind === 'needsSorting') {
                     // The files downloaded but need a human in lb-bot's own workspace
                     // (a rename/move it can't do on its own) — this is not a failure,

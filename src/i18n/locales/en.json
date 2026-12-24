@@ -2337,6 +2337,7 @@
             "couldntGet": "Couldn't get {{name}}.",
             "couldntGetWhy": "Couldn't get {{name}}: {{reason}}",
             "done": "{{name}} is in your library.",
+            "needsPick": "{{name}} needs you to pick a source.",
             "needsSorting": "Downloaded {{name}}. It needs sorting out on the server page.",
             "openAlbum": "Open album",
             "openDownloads": "Open Downloads",

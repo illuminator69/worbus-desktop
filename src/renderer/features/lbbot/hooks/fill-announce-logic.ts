@@ -37,10 +37,9 @@ import type { LbBotGap } from '/@/shared/types/lbbot-types';
  * ledger and the old gap modal already had.
  */
 
-/** Which of the two settled-row toasts to show; `null` means say nothing (the
- *  outcome is `'cancelled'`, `'needsPick'`, `'gaveUp'` or `'running'` — each of
- *  those already announces itself, or announces nothing, elsewhere). */
-export type AnnounceKind = 'couldntGet' | 'done' | 'needsSorting';
+/** Which message a settled row gets; `null` says nothing (`'cancelled'`, `'gaveUp'` and
+ *  `'running'`: the person did it, or nothing happened). */
+export type AnnounceKind = 'couldntGet' | 'done' | 'needsPick' | 'needsSorting';
 
 /** The fields `useFillAnnouncements` reads off a ledger row (fill or gap) to
  *  decide what to say and where to link. `state` is the row's raw state string,
@@ -64,14 +63,9 @@ export interface AnnounceRow {
     state?: string;
 }
 
-/**
- * `null` for every outcome that isn't worth announcing here (mirrors the
- * `if (outcome === 'done') ... else if (outcome === 'failed') ...` branch in
- * `useFillAnnouncements` — `cancelled`/`needsPick`/`gaveUp`/`running` fall
- * through untouched, same as before this change).
- */
+/** `null` for every outcome that isn't worth announcing. */
 export const announcementKindFor = (row: AnnounceRow): AnnounceKind | null => {
-    if (row.outcome === 'done') return 'done';
+    if (row.outcome === 'done' || row.outcome === 'needsPick') return row.outcome;
     if (row.outcome !== 'failed') return null;
     if (row.stalledPlacement || row.state === 'needs_match') return 'needsSorting';
     return 'couldntGet';
@@ -103,7 +97,8 @@ export type AnnounceTarget =
  * What the message about a settled row opens; null when there is nothing it could open.
  *
  * A finished album: the library's own page of it, else the album page by release group (as the
- * Downloads row does). A failure: Downloads, where its reason and its buttons are.
+ * Downloads row does). A failure: Downloads, where its reason and its buttons are. A gap waiting for
+ * a source: its album, whose page has the sources.
  *
  * Needs sorting out: `serverPagePath`.
  */
@@ -114,6 +109,10 @@ export const announcementTargetFor = (row: AnnounceRow): AnnounceTarget | null =
         case 'done':
             if (row.albumId) return { albumId: row.albumId, kind: 'libraryAlbum' };
             return row.rgid ? { kind: 'albumPage', rgid: row.rgid } : null;
+        case 'needsPick':
+            return row.albumId
+                ? { albumId: row.albumId, kind: 'libraryAlbum' }
+                : { kind: 'downloads' };
         case 'needsSorting':
             return row.isGap && !row.groupId ? null : { kind: 'server', path: serverPagePath(row) };
         default:

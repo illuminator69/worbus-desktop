@@ -1,6 +1,7 @@
 import type { LbBotGap } from '/@/shared/types/lbbot-types';
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import {
@@ -62,8 +63,31 @@ test('cancelled announces nothing here', () => {
     assert.equal(announcementKindFor({ isGap: false, outcome: 'cancelled' }), null);
 });
 
-test('needsPick and gaveUp announce nothing here either', () => {
-    assert.equal(announcementKindFor({ isGap: true, outcome: 'needsPick' }), null);
+// Walk, 2026-12-24: a gap whose search ended with sources to choose from waited without a word.
+test('a gap that waits for a source says so and opens its album', () => {
+    assert.equal(announcementKindFor({ isGap: true, outcome: 'needsPick' }), 'needsPick');
+    const waits = { isGap: true, outcome: 'needsPick' as const, state: 'picking' };
+    assert.deepEqual(announcementTargetFor({ ...waits, albumId: 'al-1' }), {
+        albumId: 'al-1',
+        kind: 'libraryAlbum',
+    });
+    // Its album not known yet: the row in Downloads leads on.
+    assert.deepEqual(announcementTargetFor(waits), { kind: 'downloads' });
+});
+
+test('said once as the wait begins, and not to someone on that page', () => {
+    const source = readFileSync(new URL('./use-fill-announcements.ts', import.meta.url), 'utf8');
+    // The rows as they are at the start (a restart) are what has been said already, and a row whose
+    // outcome is the one it had (a poll, a reconnect) says nothing.
+    assert.match(source, /seen\.current = snapshot\(\);\s+return useActiveFillsStore\.subscribe/);
+    assert.match(source, /if \(previous\.get\(row\.key\) === outcome\) continue;/);
+    assert.match(
+        source,
+        /if \(kind === 'needsPick' && onAlbumPage\(settled\.albumId\)\) continue;/,
+    );
+});
+
+test('gaveUp announces nothing here', () => {
     assert.equal(announcementKindFor({ isGap: false, outcome: 'gaveUp' }), null);
 });
 
@@ -120,7 +144,7 @@ test('a finished album opens: the library album, else the album page, else nothi
 
 test("couldn't get opens Downloads, and an outcome that says nothing opens nothing", () => {
     assert.deepEqual(target({ state: 'failed' }), { kind: 'downloads' });
-    for (const outcome of ['cancelled', 'gaveUp', 'needsPick', 'running'] as const) {
+    for (const outcome of ['cancelled', 'gaveUp', 'running'] as const) {
         assert.equal(target({ albumId: 'al-1', outcome, rgid: 'rg-1' }), null, outcome);
     }
 });
