@@ -120,6 +120,7 @@ export type ContextMenuCommand =
     | SongContextMenuProps;
 
 type AlbumArtistContextMenuProps = {
+    allTracksLink?: string;
     items: AlbumArtist[];
     type: LibraryItem.ALBUM_ARTIST;
 };

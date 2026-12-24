@@ -12,8 +12,8 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import {
-    heroActionsMode,
-    type HeroActionsMode,
+    heroActionsFit,
+    type HeroActionsFit,
     type HeroActionsWidths,
     naturalRowWidth,
     rememberWidth,
@@ -48,6 +48,8 @@ export interface HeroAction {
      * time so the buttons after it slide left instead of jumping.
      */
     leaving?: boolean;
+    /** In a row too narrow for its icons it leaves for the "..." menu, which must offer it. */
+    lesser?: boolean;
     /**
      * A menu the button opens instead of `onClick` (Follow an artist: "Following" opens the types,
      * the switch and Unfollow). Set (null while there is no menu to open, when the click is
@@ -73,11 +75,17 @@ interface HeroActionsProps {
     actions: HeroAction[];
     favorite?: boolean;
     onFavorite?: () => void;
-    onMore?: (e: MouseEvent<HTMLButtonElement>) => void;
+    /** `moved`: the keys of the `lesser` actions that are in the menu and not in the row. */
+    onMore?: (e: MouseEvent<HTMLButtonElement>, moved: string[]) => void;
     onPlay: () => void;
     onRating?: (n: number) => void;
     rating?: number;
+    /** The menu has the rating too, so a row that is still too narrow gives it up last. */
+    ratingInMenu?: boolean;
 }
+
+/** The rating's place among the lesser controls. */
+const RATING = 'rating';
 
 /**
  * A hero button under a menu wrapper (`HeroAction.menu` set): the menu opens only while there is one
@@ -126,8 +134,9 @@ const MenuAction = ({
  *
  * B-284: it keeps one line as long as it can, because the hero sits its photo on the text column's
  * bottom edge and a second line hangs the photo below the title. A column narrower than the row
- * folds the labelled buttons to their icons (the label stays their name and their tooltip); only a
- * column narrower than that wraps, the end group then starting its line at the left. The mode comes
+ * folds the labelled buttons to their icons (the label stays their name and their tooltip); one
+ * narrower than that moves the lesser controls into the "..." menu, from the last; only then does it
+ * wrap, the end group starting its line at the left. The fit comes
  * from the row's own measured widths (`hero-actions-fit.ts`), re-measured whenever the row or an
  * item changes size, a mode is shown or a web font arrives, and set before paint, so a resize never
  * shows a wrapped row first. The full row never wraps, so folding it leaves the row's height alone
@@ -141,6 +150,7 @@ export const HeroActions = ({
     onPlay,
     onRating,
     rating,
+    ratingInMenu,
 }: HeroActionsProps) => {
     const { t } = useTranslation();
     const isMutatingRating = useIsMutatingRating();
@@ -157,6 +167,13 @@ export const HeroActions = ({
         return () => document.fonts.removeEventListener('loadingdone', onLoaded);
     }, []);
 
+    // The controls that may leave for the menu, in the order they do.
+    const lesser = actions
+        .filter((action) => action.lesser)
+        .map((action) => action.key)
+        .reverse();
+    if (onRating && ratingInMenu) lesser.push(RATING);
+
     // What the row holds: a change (a language, the rating switched on, a font) invalidates both
     // widths.
     const contentKey = JSON.stringify([
@@ -164,14 +181,17 @@ export const HeroActions = ({
         !!onRating,
         !!onFavorite,
         !!onMore,
+        lesser,
         fontsLoaded,
     ]);
     const rowRef = useRef<HTMLDivElement>(null);
-    const [fit, setFit] = useState<{ mode: HeroActionsMode; widths: HeroActionsWidths }>(() => ({
+    const [fit, setFit] = useState<HeroActionsFit & { widths: HeroActionsWidths }>(() => ({
         mode: 'full',
+        moved: 0,
         widths: { key: contentKey },
     }));
     const { mode } = fit;
+    const moved = lesser.slice(0, fit.moved);
     const rowFolded = mode !== 'full';
 
     // Measures what is on screen (the mode last committed) and decides again. Read from effects
@@ -184,23 +204,34 @@ export const HeroActions = ({
             const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
             const items = Array.from(row.children, (item) => item.getBoundingClientRect().width);
             const available = row.getBoundingClientRect().width;
+            // Each lesser control with the gap it takes along (the rating's is its group's).
+            const sizes = lesser.map((key) => {
+                const item = row.querySelector(`[data-lesser='${key}']`);
+                if (!item?.parentElement) return undefined;
+                const around = parseFloat(getComputedStyle(item.parentElement).columnGap) || 0;
+                return item.getBoundingClientRect().width + around;
+            });
             setFit((previous) => {
                 const widths = rememberWidth(
                     previous.widths,
                     contentKey,
-                    previous.mode,
+                    previous,
                     naturalRowWidth(items, gap),
+                    sizes,
                 );
-                const next = heroActionsMode(available, widths);
-                return widths === previous.widths && next === previous.mode
+                const next = heroActionsFit(available, widths);
+                return widths === previous.widths &&
+                    next.mode === previous.mode &&
+                    next.moved === previous.moved
                     ? previous
-                    : { mode: next, widths };
+                    : { ...next, widths };
             });
         };
         // A new mode or new contents is measured before the browser paints it. Not on every
         // render: a parent re-rendering (the player) must not force a layout read.
         measureRef.current();
-    }, [mode, contentKey]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [mode, fit.moved, contentKey]);
 
     useEffect(() => {
         const row = rowRef.current;
@@ -211,7 +242,7 @@ export const HeroActions = ({
         observer.observe(row);
         for (const item of Array.from(row.children)) observer.observe(item);
         return () => observer.disconnect();
-    }, [contentKey]);
+    }, [contentKey, fit.moved]);
 
     return (
         <div className={styles.row} data-mode={mode} ref={rowRef}>
@@ -225,6 +256,7 @@ export const HeroActions = ({
                 <Icon icon="mediaPlay" size={22} />
             </button>
             {actions.map((action) => {
+                if (moved.includes(action.key)) return null;
                 const folded = rowFolded && !action.keepLabel;
                 const content = (
                     <>
@@ -254,6 +286,7 @@ export const HeroActions = ({
                             <Link
                                 aria-label={folded ? action.label : undefined}
                                 className={clsx(chipStyles.chip, styles.button)}
+                                data-lesser={action.lesser ? action.key : undefined}
                                 data-variant={action.variant}
                                 onClick={action.onClick}
                                 to={action.to}
@@ -269,6 +302,7 @@ export const HeroActions = ({
                                 className={clsx(chipStyles.chip, styles.button)}
                                 data-keep-label={action.keepLabel ? 'true' : undefined}
                                 data-leaving={action.leaving ? 'true' : undefined}
+                                data-lesser={action.lesser ? action.key : undefined}
                                 data-reserved={action.reserved ? 'true' : undefined}
                                 data-variant={action.variant}
                                 disabled={action.busy || action.reserved}
@@ -285,13 +319,15 @@ export const HeroActions = ({
             })}
             {(onRating || onFavorite || onMore) && (
                 <div className={styles.end}>
-                    {onRating && (
-                        <Rating
-                            busy={isMutatingRating}
-                            onChange={onRating}
-                            size="md"
-                            value={rating || 0}
-                        />
+                    {onRating && !moved.includes(RATING) && (
+                        <div data-lesser={ratingInMenu ? RATING : undefined}>
+                            <Rating
+                                busy={isMutatingRating}
+                                onChange={onRating}
+                                size="md"
+                                value={rating || 0}
+                            />
+                        </div>
                     )}
                     {onFavorite && (
                         <ActionIcon
@@ -310,7 +346,7 @@ export const HeroActions = ({
                         <ActionIcon
                             aria-label={t('page.library.more')}
                             icon="ellipsisHorizontal"
-                            onClick={onMore}
+                            onClick={(e) => onMore(e, moved)}
                             size="lg"
                             variant="transparent"
                         />

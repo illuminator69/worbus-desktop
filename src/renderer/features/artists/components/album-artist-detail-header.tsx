@@ -229,14 +229,19 @@ export const AlbumArtistDetailHeader = forwardRef<HTMLDivElement, AlbumArtistDet
         );
 
         const handleMoreOptions = useCallback(
-            (e: React.MouseEvent<HTMLButtonElement>) => {
+            (e: React.MouseEvent<HTMLButtonElement>, moved: string[]) => {
                 if (!detailQuery.data) return;
                 ContextMenuController.call({
-                    cmd: { items: [detailQuery.data], type: LibraryItem.ALBUM_ARTIST },
+                    cmd: {
+                        // Artist radio and the rating are in this menu as they are.
+                        allTracksLink: moved.includes('tracks') ? artistSongsLink : undefined,
+                        items: [detailQuery.data],
+                        type: LibraryItem.ALBUM_ARTIST,
+                    },
                     event: e,
                 });
             },
-            [detailQuery.data],
+            [artistSongsLink, detailQuery.data],
         );
 
         // Navidrome's own picture, or a Deezer one when Navidrome says it holds none.
@@ -314,6 +319,7 @@ export const AlbumArtistDetailHeader = forwardRef<HTMLDivElement, AlbumArtistDet
                             icon: 'radio',
                             key: 'radio',
                             label: t('player.artistRadio'),
+                            lesser: true,
                             onClick: () => void handleArtistRadio(),
                             variant: 'filled',
                         },
@@ -321,6 +327,7 @@ export const AlbumArtistDetailHeader = forwardRef<HTMLDivElement, AlbumArtistDet
                             icon: 'playlist',
                             key: 'tracks',
                             label: t('page.albumArtistDetail.allTracks'),
+                            lesser: true,
                             to: artistSongsLink,
                             variant: 'outline',
                         },
@@ -348,6 +355,7 @@ export const AlbumArtistDetailHeader = forwardRef<HTMLDivElement, AlbumArtistDet
                     onPlay={() => playReleases(playIds, Play.NOW)}
                     onRating={showRating ? handleUpdateRating : undefined}
                     rating={detailQuery.data?.userRating || 0}
+                    ratingInMenu
                 />
             </LibraryHeader>
         );

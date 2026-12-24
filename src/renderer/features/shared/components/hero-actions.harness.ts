@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import {
+    type HeroActionsFit,
+    heroActionsFit,
     type HeroActionsMode,
-    heroActionsMode,
     type HeroActionsWidths,
     naturalRowWidth,
     rememberWidth,
@@ -34,6 +35,9 @@ const block = (css: string, start: string) => {
 const FULL_ITEMS = [52, 104, 128, 136, 200];
 const ICON_ITEMS = [52, 36, 36, 36, 200];
 const GAP = 10;
+const heroActionsMode = (available: number, widths: Omit<HeroActionsWidths, 'key'>) =>
+    heroActionsFit(available, widths).mode;
+const at = (mode: HeroActionsMode, moved = 0): HeroActionsFit => ({ mode, moved });
 const FULL = naturalRowWidth(FULL_ITEMS, GAP);
 const ICONS = naturalRowWidth(ICON_ITEMS, GAP);
 
@@ -45,7 +49,7 @@ test('naturalRowWidth: the items side by side with a gap between each two', () =
 });
 
 test('heroActionsCollapseBeforeTheyWrap', () => {
-    const known = { full: FULL, icons: ICONS, key: 'k' };
+    const known = { full: FULL, icons: ICONS };
     // The whole row fits, to the pixel: full.
     assert.equal(heroActionsMode(FULL + 200, known), 'full');
     assert.equal(heroActionsMode(FULL, known), 'full');
@@ -59,26 +63,26 @@ test('heroActionsCollapseBeforeTheyWrap', () => {
 
 test('aRowNotYetMeasuredStartsFullThenMeasuresTheIcons', () => {
     // Nothing measured: render the full row so it can be measured (before paint).
-    assert.equal(heroActionsMode(300, { key: 'k' }), 'full');
+    assert.equal(heroActionsMode(300, {}), 'full');
     // Full measured and too wide, icons not yet: try icons, which measures them.
-    assert.equal(heroActionsMode(300, { full: FULL, key: 'k' }), 'icons');
-    assert.equal(heroActionsMode(FULL, { full: FULL, key: 'k' }), 'full');
+    assert.equal(heroActionsMode(300, { full: FULL }), 'icons');
+    assert.equal(heroActionsMode(FULL, { full: FULL }), 'full');
 });
 
 test('rememberWidth: each mode measures its own width; a content change forgets both', () => {
     let widths: HeroActionsWidths = { key: 'a' };
-    widths = rememberWidth(widths, 'a', 'full', FULL);
+    widths = rememberWidth(widths, 'a', at('full'), FULL);
     assert.deepEqual(widths, { full: FULL, key: 'a' });
-    widths = rememberWidth(widths, 'a', 'icons', ICONS);
-    assert.deepEqual(widths, { full: FULL, icons: ICONS, key: 'a' });
+    widths = rememberWidth(widths, 'a', at('icons'), ICONS);
+    assert.deepEqual(widths, { full: FULL, icons: ICONS, key: 'a', lesser: [] });
     // A stacked row is the icon row wrapped: its items are the icon row's.
-    widths = rememberWidth(widths, 'a', 'stacked', ICONS + 2);
-    assert.deepEqual(widths, { full: FULL, icons: ICONS + 2, key: 'a' });
+    widths = rememberWidth(widths, 'a', at('stacked'), ICONS + 2);
+    assert.deepEqual(widths, { full: FULL, icons: ICONS + 2, key: 'a', lesser: [] });
     // The labels changed (a language, a busy radio, the rating appearing): measured again.
-    widths = rememberWidth(widths, 'b', 'icons', ICONS);
-    assert.deepEqual(widths, { icons: ICONS, key: 'b' });
+    widths = rememberWidth(widths, 'b', at('icons'), ICONS);
+    assert.deepEqual(widths, { icons: ICONS, key: 'b', lesser: [] });
     // An unchanged measurement returns the same object, so a state update bails out.
-    assert.equal(rememberWidth(widths, 'b', 'icons', ICONS), widths);
+    assert.equal(rememberWidth(widths, 'b', at('icons'), ICONS), widths);
 });
 
 /**
@@ -88,7 +92,12 @@ test('rememberWidth: each mode measures its own width; a content change forgets 
 const settle = (available: number, state: { mode: HeroActionsMode; widths: HeroActionsWidths }) => {
     for (let pass = 0; pass < 5; pass += 1) {
         const items = state.mode === 'full' ? FULL_ITEMS : ICON_ITEMS;
-        state.widths = rememberWidth(state.widths, 'k', state.mode, naturalRowWidth(items, GAP));
+        state.widths = rememberWidth(
+            state.widths,
+            'k',
+            at(state.mode),
+            naturalRowWidth(items, GAP),
+        );
         const next = heroActionsMode(available, state.widths);
         if (next === state.mode) return state.mode;
         state.mode = next;
@@ -114,6 +123,46 @@ test('theCollapseDoesNotOscillate', () => {
     }
     // One change per threshold crossing: down through two thresholds and back up through them.
     assert.deepEqual(seen, ['full', 'icons', 'stacked', 'icons', 'full']);
+});
+
+// Walk, 2026-12-24: at 800 and 1280 px with the queue open the artist's row wrapped, so the page moved
+// 58 px when Get this artist came. The lesser controls go into the row's "..." menu instead.
+test('the_lesser_controls_leave_for_the_menu_before_the_row_wraps', () => {
+    // Play, Shuffle, Artist radio, All tracks, Get this artist, Follow, the end group with a rating.
+    const whole = [52, 36, 36, 36, 146, 36, 202];
+    const icons = naturalRowWidth(whole, 6);
+    // All tracks, Artist radio, then the rating (its gap in the end group is 4).
+    const known = { full: 900, icons, lesser: [42, 42, 124] };
+    assert.deepEqual(heroActionsFit(icons, known), { mode: 'icons', moved: 0 });
+    assert.deepEqual(heroActionsFit(544, known), { mode: 'icons', moved: 1 });
+    assert.deepEqual(heroActionsFit(408, known), { mode: 'icons', moved: 3 });
+    assert.deepEqual(heroActionsFit(396, known), { mode: 'icons', moved: 3 });
+    // Only when nothing is left to move does it wrap.
+    assert.deepEqual(heroActionsFit(300, known), { mode: 'stacked', moved: 3 });
+
+    // Measured with some of them gone, the row's own width is still the whole row's.
+    const on: HeroActionsWidths = { ...known, key: 'k' };
+    const left = icons - 42 - 42;
+    assert.equal(rememberWidth(on, 'k', at('icons', 2), left, [undefined, undefined, 124]), on);
+    // New contents while some are gone: nothing is known, so the whole row is measured again.
+    const fresh = rememberWidth(on, 'n', at('icons', 2), left, [undefined, undefined, 124]);
+    assert.deepEqual(fresh, { key: 'n' });
+    assert.deepEqual(heroActionsFit(396, fresh), { mode: 'full', moved: 0 });
+});
+
+test('what_leaves_the_row_is_in_its_menu', () => {
+    const artist = read('../../artists/components/album-artist-detail-header.tsx');
+    assert.match(artist, /key: 'tracks',[\s\S]*?lesser: true,/);
+    assert.match(artist, /key: 'radio',[\s\S]*?lesser: true,/);
+    assert.equal(artist.match(/lesser: true/g)?.length, 2);
+    assert.match(
+        artist,
+        /allTracksLink: moved\.includes\('tracks'\) \? artistSongsLink : undefined/,
+    );
+    const menu = read('../../context-menu/menus/album-artist-context-menu.tsx');
+    assert.match(menu, /<PlayArtistRadioAction /);
+    assert.match(menu, /<SetRatingAction /);
+    assert.match(menu, /allTracksLink && \(/);
 });
 
 test('collapsedButtonsKeepTheirNames', () => {
@@ -202,7 +251,7 @@ test('aStackedRowStartsItsEndGroupAtTheLeft', () => {
 test('theDecisionComesFromAMeasurementNotAThreshold', () => {
     const source = read('./hero-actions.tsx');
     assert.match(source, /new ResizeObserver/);
-    assert.match(source, /heroActionsMode\(/);
+    assert.match(source, /heroActionsFit\(/);
     assert.match(source, /rememberWidth\(/);
     assert.match(source, /data-mode=\{mode\}/);
     // No guessed breakpoints in the row's CSS.
