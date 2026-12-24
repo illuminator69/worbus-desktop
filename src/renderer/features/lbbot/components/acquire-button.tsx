@@ -68,7 +68,8 @@ export const AcquireButton = ({
     const acquire = useAcquireAlbum();
     // Pressed on any tile of this release and not answered yet; then the tile's pill has its state.
     const asking = useActiveFillsStore((state) => !!state.asking[rgid]);
-    const running = useTileFill(rgid)?.running === true && !asking;
+    const fill = useTileFill(rgid);
+    const running = !asking && !!fill && (fill.running || fill.landed);
     // Worbus P1: with downloading off there is nothing to get; the tile keeps its pill.
     const downloadsShown = useLbBotDownloadsShown();
 
