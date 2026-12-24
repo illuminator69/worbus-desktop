@@ -120,7 +120,7 @@ const LibraryMatchesRoute = () => {
                     {away}. What is listed below was saved by this app; changes need the server.
                 </Text>
             )}
-            {hubMatchesLine(overridesSupported, counts.toFix !== null) && (
+            {available && hubMatchesLine(overridesSupported, counts.toFix !== null) && (
                 <Text isMuted>{hubMatchesLine(overridesSupported, counts.toFix !== null)}</Text>
             )}
             {overridesSupported && older && (

@@ -112,7 +112,8 @@ test('the_page_does_not_say_no_matches_above_a_working_to_fix', () => {
     assert.equal(line!(true, true), null);
     assert.match(
         read('src/renderer/features/library-matches/routes/library-matches-route.tsx'),
-        /hubMatchesLine\(/,
+        /available && hubMatchesLine\(/,
+        'not under a line that says the server is away (walk, 2026-12-24)',
     );
 });
 
