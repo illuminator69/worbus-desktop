@@ -224,6 +224,7 @@ export const EqPresets = ({ eq, withinPortal }: { eq: Equalizer; withinPortal?: 
                 searchable
                 value={presetOf(
                     eq.equalizer.bands.map((band) => band.gain),
+                    eq.equalizer.preamp,
                     customEqPresets,
                 )}
                 w={180}

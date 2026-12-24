@@ -47,9 +47,15 @@ export const presetGroups = (own: Presets, words: { builtIn: string; own: string
 export const presetGains = (value: string, own: Presets): number[] | undefined =>
     entries(own).find(([key]) => key === value)?.[1];
 
-/** The preset these bands are, or null: your own before a built-in one with the same bands. */
-export const presetOf = (gains: readonly number[], own: Presets): null | string =>
-    entries(own).find(
+/** Every preset puts the pre-amp here. */
+export const PRESET_PREAMP = 0;
+
+/** The preset this sound is, or null: your own before a built-in one with the same bands. */
+export const presetOf = (gains: readonly number[], preamp: number, own: Presets): null | string => {
+    if (preamp !== PRESET_PREAMP) return null;
+    const found = entries(own).find(
         ([, preset]) =>
             Array.isArray(preset) && gains.every((gain, band) => gain === (preset[band] ?? 0)),
-    )?.[0] ?? null;
+    );
+    return found?.[0] ?? null;
+};

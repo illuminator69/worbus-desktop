@@ -1,6 +1,7 @@
 import isElectron from 'is-electron';
 import { useCallback, useContext, useEffect, useRef } from 'react';
 
+import { PRESET_PREAMP } from './equalizer-presets';
 import {
     buildMpvAudioFilters,
     type CompressorSettings,
@@ -111,7 +112,7 @@ export const useEqualizer = () => {
 
     const applyEqPreset = (gains: number[]) => {
         const newBands = settings.equalizer.bands.map((b, i) => ({ ...b, gain: gains[i] ?? 0 }));
-        const newEq = { ...settings.equalizer, bands: newBands, preamp: 0 };
+        const newEq = { ...settings.equalizer, bands: newBands, preamp: PRESET_PREAMP };
         setSettings({ playback: { equalizer: newEq } });
         applyFilters(newEq, settings.compressor);
     };

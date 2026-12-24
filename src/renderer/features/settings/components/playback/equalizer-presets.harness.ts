@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { presetGains, presetGroups, presetOf } from './equalizer-presets.ts';
+import { PRESET_PREAMP, presetGains, presetGroups, presetOf } from './equalizer-presets.ts';
 
 /**
  * Walk, 2026-12-24: the preset field said "Select preset" whatever was chosen, and one's own presets
@@ -16,15 +16,29 @@ const flat = Array(12).fill(0);
 
 test('the_field_shows_the_preset_the_bands_are', () => {
     const rock = presetGains('built-in:Rock', {})!;
-    assert.equal(presetOf(rock, {}), 'built-in:Rock');
-    assert.equal(presetOf(flat, {}), 'built-in:Flat');
+    assert.equal(presetOf(rock, PRESET_PREAMP, {}), 'built-in:Rock');
+    assert.equal(presetOf(flat, PRESET_PREAMP, {}), 'built-in:Flat');
     // One band moved by hand: the placeholder again.
-    assert.equal(presetOf([rock[0] + 0.5, ...rock.slice(1)], {}), null);
-    assert.equal(presetOf([9, ...flat.slice(1)], { Mine: [9, ...flat.slice(1)] }), 'own:Mine');
+    assert.equal(presetOf([rock[0] + 0.5, ...rock.slice(1)], PRESET_PREAMP, {}), null);
+    assert.equal(
+        presetOf([9, ...flat.slice(1)], PRESET_PREAMP, { Mine: [9, ...flat.slice(1)] }),
+        'own:Mine',
+    );
     // A preset saved with fewer bands is applied with the rest at 0, and read the same way.
-    assert.equal(presetOf([1, 2, ...flat.slice(2)], { Short: [1, 2] }), 'own:Short');
+    assert.equal(presetOf([1, 2, ...flat.slice(2)], PRESET_PREAMP, { Short: [1, 2] }), 'own:Short');
     // Something else under the key never breaks the field.
-    assert.equal(presetOf([7, ...flat.slice(1)], { Bad: null as unknown as number[] }), null);
+    assert.equal(
+        presetOf([7, ...flat.slice(1)], PRESET_PREAMP, { Bad: null as unknown as number[] }),
+        null,
+    );
+});
+
+// Review, 2026-12-24: a preset sets the pre-amp as well, and was still named after it was moved.
+test('no_preset_is_named_while_the_preamp_is_not_the_presets', () => {
+    const rock = presetGains('built-in:Rock', {})!;
+    assert.equal(presetOf(rock, 6, {}), null);
+    assert.equal(presetOf(flat, -3, { Mine: flat }), null);
+    assert.equal(presetOf(rock, 0, {}), 'built-in:Rock');
 });
 
 test('your_own_presets_come_first', () => {
