@@ -138,3 +138,20 @@ test('nothingIsSaidOnlyAfterAnAnswer', () => {
     // Reachable and never asked is a failure to retry, not an empty list.
     assert.equal(feedState({ ...base, away: false, data: undefined }), 'failed');
 });
+
+// Review, 2026-12-24: each normal start said for a moment that the server could not be reached.
+test('a feed with no answer waits while the app is connecting', () => {
+    const start = {
+        away: true,
+        connecting: true,
+        data: undefined,
+        isError: false,
+        isLoading: false,
+        isPlaceholderData: false,
+        tiles: 0,
+    };
+    assert.equal(feedState(start), 'loading');
+    assert.equal(feedState({ ...start, connecting: false }), 'away');
+    // What it answered before stands meanwhile.
+    assert.equal(feedState({ ...start, data: { albums: [1] }, tiles: 1 }), 'tiles');
+});

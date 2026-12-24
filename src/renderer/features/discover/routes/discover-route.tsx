@@ -21,9 +21,11 @@ import { Text } from '/@/shared/components/text/text';
  */
 const DiscoverRoute = () => {
     const { t } = useTranslation();
-    const { answered, entries, loading, refetch } = useDiscoverStack(20);
+    const { answered, entries, loading: reading, refetch } = useDiscoverStack(20);
     const available = useLbBotAvailable();
     const away = useServerAway();
+    const connecting = !available && away === null;
+    const loading = reading || (connecting && entries.length === 0);
     const { retry, retrying } = useRetry(refetch);
     // Cards that replace the skeleton arrive; cards the cache already held are the page's own arrival.
     const [bornLoading] = useState(loading);

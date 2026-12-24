@@ -597,7 +597,7 @@ test('an account change drops every lb-bot answer and gated pages leave', () => 
     // Nothing of the page (its cached answers may be another account's), but why it waits (B-688).
     assert.match(
         gate,
-        /if \(access === 'wait'\) \{\s*return \(\s*<ForkListPage title=\{title\}>\s*\{!connected && <Text isMuted>\{away\}\.<\/Text>\}\s*<\/ForkListPage>/,
+        /if \(access === 'wait'\) \{\s*return \(\s*<ForkListPage title=\{title\}>\s*\{!connected && away && <Text isMuted>\{away\}\.<\/Text>\}\s*<\/ForkListPage>/,
     );
     const listening = read('../../listening/routes/listening-route.tsx');
     assert.match(

@@ -52,7 +52,8 @@ const LbBotExternalArtistRoute = () => {
     const discography = useLbBotDiscography(artistMbid ? ndId : '', artistMbid);
     // A disabled react-query stays `pending`, so gate the spinner on lb-bot actually
     // being there — otherwise this page spins forever with the feature switched off.
-    const loading = available && discography.isLoading;
+    const connecting = !available && away === null;
+    const loading = available ? discography.isLoading : connecting && !discography.data;
     // lb-bot's own name for the artist once it has scanned them; the link that got
     // here carries one meanwhile.
     const artistName = discography.data?.artistName || search.get('name') || '';
@@ -125,7 +126,7 @@ const LbBotExternalArtistRoute = () => {
             {/* Not while the mirror is answering: a discography
                 already on screen is the one thing this sentence
                 would contradict. */}
-            {!available && !discography.data && (
+            {!available && away && !discography.data && (
                 <Text isMuted>{away}, so this discography can&apos;t be shown.</Text>
             )}
 

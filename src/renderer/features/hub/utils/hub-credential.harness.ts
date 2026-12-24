@@ -112,6 +112,9 @@ const walk = (dir: URL): string[] =>
  * list. Anywhere else, a read of the hub token is a "configured" test in disguise.
  */
 const ALLOWED: Record<string, (code: string) => string> = {
+    // Settings' words for the connection; `hubLink` asks `hasHubCredential` itself.
+    'features/hub/hooks/use-hub-link.ts': (code) =>
+        code.replace('const { enabled, token, url } = useHubSettings();', ''),
     'features/hub/hooks/use-hub.tsx': (code) =>
         code
             .replace(

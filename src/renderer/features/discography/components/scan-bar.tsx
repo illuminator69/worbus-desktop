@@ -101,7 +101,7 @@ const FixMatch = ({ available, boxKey }: { available: boolean; boxKey: string })
                     : pageBoxes.open(boxKey, openerOf(event.currentTarget))
             }
             size="compact-sm"
-            title={available ? undefined : `${away}.`}
+            title={!available && away ? `${away}.` : undefined}
             variant="default"
         >
             {t('naviConnect.matchBox.fixMatch')}

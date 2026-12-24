@@ -66,6 +66,8 @@ export type FeedState = 'away' | 'empty' | 'failed' | 'loading' | 'tiles';
 export const feedState = (q: {
     /** The library tools cannot be reached. */
     away: boolean;
+    /** ...because the app is still connecting to the server. */
+    connecting?: boolean;
     data: null | undefined | { albums: unknown[] };
     isError: boolean;
     isLoading: boolean;
@@ -74,7 +76,7 @@ export const feedState = (q: {
     retrying?: boolean;
     tiles: number;
 }): FeedState => {
-    if (q.away && (!q.data || q.isPlaceholderData)) return 'away';
+    if (q.away && (!q.data || q.isPlaceholderData)) return q.connecting ? 'loading' : 'away';
     if (q.isLoading || q.retrying) return 'loading';
     if (!q.data || q.isError) return 'failed';
     if (q.tiles === 0 && !q.isPlaceholderData) return 'empty';

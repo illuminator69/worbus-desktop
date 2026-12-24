@@ -186,7 +186,9 @@ const LbBotFreshRoute = () => {
     // A disabled react-query is `pending` forever, so `isLoading` alone would spin
     // indefinitely on a page reached by URL with lb-bot switched off. Placeholder
     // data leaves `isLoading` false, which is why switching counts separately.
-    const fetching = available && (query.isLoading || switching);
+    // Not while the app is connecting: the answer is on its way.
+    const connecting = !available && away === null;
+    const fetching = available ? query.isLoading || switching : connecting && !data;
 
     // I-006: "Artists you play" exists only while some row carries `artistPlays`
     // (an older lb-bot sends none); a stored `plays` then reads as `mine`.
@@ -314,7 +316,7 @@ const LbBotFreshRoute = () => {
             {/* Not over a feed on screen: a persisted or cached answer is
                 shown while lb-bot is unreachable, and this sentence is the
                 one thing it would contradict. */}
-            {!available && !data && (
+            {!available && away && !data && (
                 <Text isMuted>{away}, so new releases can&apos;t be shown.</Text>
             )}
 

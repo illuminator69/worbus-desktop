@@ -128,10 +128,12 @@ const LbBotFollowsPage = () => {
             {/* Ruling 12: reached on a server without follows (a deep link, Back); both apps. */}
             {!supported && (
                 <Text isMuted>
-                    {available ? 'This Worbus Server cannot follow artists yet.' : `${away}.`}
+                    {available
+                        ? 'This Worbus Server cannot follow artists yet.'
+                        : away && `${away}.`}
                 </Text>
             )}
-            {supported && follows.isLoading && <Spinner container />}
+            {(supported ? follows.isLoading : !available && away === null) && <Spinner container />}
             {status && (
                 <Text isMuted size="sm">
                     {status}

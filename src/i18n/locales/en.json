@@ -2378,6 +2378,7 @@
             "missingTracks": "Missing tracks",
             "open": "Open",
             "away": "{{away}}, so the wishlist can't be shown.",
+            "older": "Your Worbus Server needs an update to show the wishlist.",
             "readFailed": "The wishlist couldn't be read.",
             "remove": "Remove",
             "savedForLater": "Saved for when your server can get albums",
@@ -2387,7 +2388,9 @@
             "waitingFirst": "Waiting for the first re-search"
         },
         "serverAway": {
+            "down": "The library tools on your Worbus Server aren't answering",
             "none": "Library tools are not set up on your Worbus Server",
+            "off": "No Worbus Server is connected in Settings",
             "refused": "Your Worbus Server refused this device",
             "tooOld": "Your Worbus Server needs an update for signed-in users",
             "unreachable": "Can't reach your Worbus Server"

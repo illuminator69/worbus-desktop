@@ -355,7 +355,7 @@ export const LbBotDownloadsPage = ({
                         <Text isMuted>
                             {available
                                 ? t(copy.empty.key)
-                                : t('naviConnect.activityPage.away', { away })}
+                                : away && t('naviConnect.activityPage.away', { away })}
                         </Text>
                     ) : shownCount === 0 ? (
                         // A filter that hides everything must say it was the

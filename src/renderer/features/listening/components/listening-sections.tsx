@@ -606,7 +606,8 @@ const ReadLine = ({
     emptyText: string;
     onRetry: () => void;
     read: ReadState;
-    unreachableText: string;
+    /** Null while the app is still connecting. */
+    unreachableText: null | string;
 }) => {
     switch (read.kind) {
         case 'empty':
@@ -643,7 +644,7 @@ const ReadLine = ({
         case 'unreachable':
             return (
                 <Text isMuted size="sm">
-                    {unreachableText}
+                    {unreachableText ?? 'Loading…'}
                 </Text>
             );
         default:
@@ -740,7 +741,7 @@ export const UnownedSection = ({
                 emptyText="Nothing here for this period."
                 onRetry={onRetry}
                 read={read}
-                unreachableText={`${away}, so this list can't be read.`}
+                unreachableText={away && `${away}, so this list can't be read.`}
             />
             <DiscoverRow
                 because={`The ${kind === 'album' ? 'albums' : 'artists'} you played most ${periodPhrase(period)} that your library does not hold. Albums and artists only, not single songs.`}
@@ -792,7 +793,7 @@ export const RecentSection = ({
                 emptyText="No plays yet."
                 onRetry={onRetry}
                 read={read}
-                unreachableText={`${away}, so recent plays can't be read.`}
+                unreachableText={away && `${away}, so recent plays can't be read.`}
             />
             <div className={styles.history}>
                 {rows.map((row, index) => {

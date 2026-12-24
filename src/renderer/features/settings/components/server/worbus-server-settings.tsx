@@ -6,9 +6,7 @@ import { hostOf, resolveDeviceName, resolvePublicServerUrl } from './hub-fields'
 import {
     addressFieldValue,
     capabilityLines,
-    CONNECT_GRACE_MS,
     Copy,
-    hubLink,
     isHubConfigured,
     notSetView,
     serverStatus,
@@ -20,6 +18,7 @@ import {
     titlesToArrive,
 } from './server-status';
 
+import { useHubLink } from '/@/renderer/features/hub/hooks/use-hub-link';
 import {
     editServer,
     lookIfNotSet,
@@ -32,7 +31,7 @@ import {
     signInWithCurrentServer,
     signOutOfServer,
 } from '/@/renderer/features/hub/utils/hub-signin-actions';
-import { useLbBotAvailable } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { useLbBotAvailable, useLbBotStatus } from '/@/renderer/features/lbbot/hooks/use-lbbot';
 import { Fold } from '/@/renderer/features/motion/fold';
 import { GrowBox } from '/@/renderer/features/motion/grow-box';
 import { useStationMode } from '/@/renderer/features/player/station/station-store';
@@ -70,33 +69,17 @@ const useSay = () => {
 const useSignInUsername = (): null | string =>
     useAuthStore((s) => parseSubsonicPair(s.currentServer?.credential)?.username ?? null);
 
-/** A clock that ticks once when the "connecting" window ends, so the line can change by itself. */
-const useNowAfter = (attemptAt: number, running: boolean): number => {
-    const [now, setNow] = useState(() => Date.now());
-    useEffect(() => {
-        setNow(Date.now());
-        if (!running) return undefined;
-        const wait = attemptAt + CONNECT_GRACE_MS - Date.now() + 50;
-        if (wait <= 0) return undefined;
-        const timer = setTimeout(() => setNow(Date.now()), wait);
-        return () => clearTimeout(timer);
-    }, [attemptAt, running]);
-    return now;
-};
-
 /**
  * The status line and, once connected, one line for each thing the connection offers. Read from
  * state the app already holds; nothing here asks the server anything.
  */
 const ServerStatus = memo(() => {
     const settings = useHubSettings();
-    const connected = useHubStore((s) => s.connected);
-    const authRefused = useHubStore((s) => s.authRefused);
-    const attemptAt = useHubStore((s) => s.attemptAt);
     const libraryRefused = useHubStore((s) => s.lbRefused);
     const libraryTooOld = useHubStore((s) => s.lbTooOld);
     const speakers = useHubStore((s) => s.devices.filter((d) => d.bridgedBy).length);
     const libraryTools = useLbBotAvailable();
+    const libraryToolsDown = (useLbBotStatus()?.routes.length ?? 0) > 0;
     const stations = useStationMode();
     // The search field's own probe: its cached answer, and nothing is said until it has one.
     const clap = useClapProbe();
@@ -109,20 +92,9 @@ const ServerStatus = memo(() => {
     const user = useHubStore((s) => s.user);
     const username = useSignInUsername();
 
-    const now = useNowAfter(attemptAt, settings.enabled && !connected);
     const activeAddress = useHubStore((s) => s.server?.activeAddress ?? null);
     const versionSaid = useHubStore((s) => s.serverVersion);
-    const link = hubLink({
-        attemptAt,
-        authRefused,
-        connected,
-        enabled: settings.enabled,
-        now,
-        opening: activeAddress !== null,
-        signedIn,
-        token: settings.token,
-        url: settings.url,
-    });
+    const link = useHubLink();
     // Worbus P2: what the last sign-in said, and who the connection acts for (design §6.2, §6.5).
     const sign = {
         authKnown,
@@ -159,6 +131,7 @@ const ServerStatus = memo(() => {
             ? capabilityLines({
                   clap: clap.data?.available,
                   libraryTools,
+                  libraryToolsDown,
                   libraryToolsRefused: libraryRefused,
                   libraryToolsTooOld: libraryTooOld,
                   speakers,

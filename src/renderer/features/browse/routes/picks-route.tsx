@@ -9,6 +9,7 @@ import {
     useLbBotAvailable,
     useLbBotDeezerEditorial,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { useServerAway } from '/@/renderer/features/lbbot/hooks/use-server-away';
 import { ForkListPage } from '/@/renderer/features/shared/components/fork-list-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import { useRetry } from '/@/renderer/features/shared/hooks/use-retry';
@@ -19,6 +20,7 @@ const PicksRoute = () => {
     const { t } = useTranslation();
     const genre = useDiscoverGenre();
     const available = useLbBotAvailable();
+    const away = useServerAway();
     const { data, isError, isLoading, isPlaceholderData, refetch } = useLbBotDeezerEditorial(
         50,
         genre,
@@ -27,6 +29,7 @@ const PicksRoute = () => {
     const tiles = feedTiles(data?.albums ?? [], 'editorial');
     const state = feedState({
         away: !available,
+        connecting: away === null,
         data,
         isError,
         isLoading,
@@ -43,7 +46,7 @@ const PicksRoute = () => {
             {state === 'loading' ? (
                 <Spinner container />
             ) : state === 'away' ? (
-                <FeedAway />
+                <FeedAway away={away} />
             ) : state === 'failed' ? (
                 <FeedFailed onRetry={retry} />
             ) : state === 'empty' ? (

@@ -37,7 +37,7 @@ export const RescanControl = ({ scan }: { scan: ArtistScan }) => {
             title={
                 !scan.scannable
                     ? t('naviConnect.discography.scan.unscannable')
-                    : !scan.available
+                    : !scan.available && away
                       ? `${away}.`
                       : undefined
             }

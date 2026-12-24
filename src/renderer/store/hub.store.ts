@@ -233,7 +233,8 @@ interface HubState {
 const initialState: HubState = {
     activeDeviceId: null,
     actPins: NO_PINS,
-    attemptAt: 0,
+    // The app's start: the first attempt is its next step.
+    attemptAt: Date.now(),
     // The web build has no main process to ask.
     authKnown: !isElectron(),
     authOwed: false,

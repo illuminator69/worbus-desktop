@@ -99,6 +99,7 @@ export const WishlistList = () => {
     const canDecide = useHubSupports('POST /lb/wishlist/decide');
     const available = useLbBotAvailable();
     const away = useServerAway();
+    const offered = useHubSupports('GET /lb/wishlist');
     const { data, isLoading } = useLbBotWishlist();
     const { decide, remove } = useWishlistActions();
     const [busy, setBusy] = useState('');
@@ -151,7 +152,7 @@ export const WishlistList = () => {
         ? Math.max(1, Math.round(data.intervalSeconds / 3600))
         : 0;
 
-    if (isLoading) {
+    if (isLoading || (!data && !available && away === null)) {
         return (
             <Stack gap="sm">
                 <Skeleton height={74} />
@@ -166,7 +167,7 @@ export const WishlistList = () => {
         return (
             <Text isMuted>
                 {available
-                    ? t('naviConnect.wishlist.readFailed')
+                    ? t(`naviConnect.wishlist.${offered ? 'readFailed' : 'older'}`)
                     : t('naviConnect.wishlist.away', { away })}
             </Text>
         );

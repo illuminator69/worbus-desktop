@@ -115,7 +115,7 @@ const LibraryMatchesRoute = () => {
             <Text isMuted size="sm">
                 {t('naviConnect.libraryMatches.intro')}
             </Text>
-            {!available && (
+            {!available && away && (
                 <Text isMuted size="sm">
                     {away}. What is listed below was saved by this app; changes need the server.
                 </Text>
@@ -128,9 +128,9 @@ const LibraryMatchesRoute = () => {
             )}
             {usable && !data && (
                 <>
-                    {list.isError ? (
+                    {list.isError && (available || away) ? (
                         <Text isMuted>
-                            {!available ? `${away}.` : 'Could not load the matches.'}
+                            {available ? 'Could not load the matches.' : `${away}.`}
                         </Text>
                     ) : (
                         <Spinner container />

@@ -245,7 +245,7 @@ const ListeningRoute = () => {
                         )}
                         {!statusBlock && (
                             <Text isMuted size="sm">
-                                {!available
+                                {!available && away
                                     ? `${away}.`
                                     : statusQuery.isError
                                       ? 'Could not read the listening status.'
@@ -271,17 +271,19 @@ const ListeningRoute = () => {
                     </Text>
                 ) : null}
 
-                {!supported && !available && !summary && (
+                {!supported && !available && away && !summary && (
                     <Text isMuted>{away}, so there is no listening history to read.</Text>
                 )}
 
-                {!available && summary && (
+                {!available && away && summary && (
                     <Text isMuted size="sm">
                         {away}. Showing the last numbers it gave.
                     </Text>
                 )}
 
-                {summaryTab && loading && <Spinner container />}
+                {((summaryTab && loading) || (!available && away === null && !summary)) && (
+                    <Spinner container />
+                )}
 
                 {/* A failure is not "nothing here": no body, not a 404 (that has
                     its own sentence), and the read errored. The words are the page's own, never

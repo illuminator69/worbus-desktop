@@ -117,6 +117,8 @@ export interface CapabilityInput {
     clap: boolean | undefined;
     /** `welcome.lb.available` (or the probe's answer for an older server), not refused. */
     libraryTools: boolean;
+    /** The server has library tools (it names their routes). Not available, they are down. */
+    libraryToolsDown?: boolean;
     /** The library tools answered 401: they refused this device. */
     libraryToolsRefused: boolean;
     /** Worbus P2: lb-bot is older than signed-in users, and this user is not the primary one. */
@@ -142,7 +144,9 @@ export const capabilityLines = (i: CapabilityInput): CapabilityLine[] => {
                   ? 'Library tools: the server refused this device'
                   : i.libraryTools
                     ? 'Library tools: ready'
-                    : 'Library tools: not set up on this server',
+                    : i.libraryToolsDown
+                      ? 'Library tools: not answering'
+                      : 'Library tools: not set up on this server',
         },
     ];
     // This tab only reads the AudioMuse probe's cached answer and never runs it, so until another

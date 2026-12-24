@@ -15,6 +15,7 @@ import {
     useLbBotDeezerChart,
     useLbBotListenBrainzChart,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { useServerAway } from '/@/renderer/features/lbbot/hooks/use-server-away';
 import { ForkCardGrid } from '/@/renderer/features/shared/components/fork-card-grid';
 import { ForkListPage } from '/@/renderer/features/shared/components/fork-list-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
@@ -39,6 +40,7 @@ const ChartsRoute = () => {
     const { t } = useTranslation();
     const caps = useBrowseCaps();
     const available = useLbBotAvailable();
+    const away = useServerAway();
     const [params, setParams] = useSearchParams();
     const both = caps.chart && caps.lbChart;
     // One source when only one is served; the address picks when both are, or while neither is known.
@@ -59,6 +61,7 @@ const ChartsRoute = () => {
     const { retry, retrying } = useRetry(active.refetch);
     const state = feedState({
         away: !available,
+        connecting: away === null,
         data: active.data,
         isError: active.isError,
         isLoading: active.isLoading,
@@ -111,7 +114,7 @@ const ChartsRoute = () => {
             {state === 'loading' ? (
                 <ChartsSkeleton />
             ) : state === 'away' ? (
-                <FeedAway />
+                <FeedAway away={away} />
             ) : state === 'failed' ? (
                 <FeedFailed onRetry={retry} />
             ) : preparing ? (

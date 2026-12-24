@@ -8,6 +8,8 @@ export type AlbumPageState = 'loading' | 'older' | 'ready' | 'redirect' | 'uncon
 
 export const albumPageState = (input: {
     available: boolean;
+    /** Not available because the app is still connecting to the server. */
+    connecting?: boolean;
     hasRgid: boolean;
     /** The index names a Navidrome album for this release-group: the library has it. */
     ownedAlbumId: null | string;
@@ -18,7 +20,9 @@ export const albumPageState = (input: {
     if (input.ownedAlbumId) return 'redirect';
     // The page says the link has no id; there is nothing to wait for.
     if (!input.hasRgid) return 'ready';
-    if (!input.available && input.releasesRead !== 'data') return 'unconfigured';
+    if (!input.available && input.releasesRead !== 'data') {
+        return input.connecting ? 'loading' : 'unconfigured';
+    }
     if (input.releasesRead === 'null' && input.routeOlder) return 'older';
     if (input.releasesRead === 'pending') return 'loading';
     return 'ready';

@@ -291,9 +291,10 @@ test('theStatusLineReadsTheStoresRefusalAndTheClockAndOnlyDrawsCapabilitiesWhenC
         /libraryToolsRefused:\s*libraryRefused\b/,
         'capabilityLines gets the store refusal, not a constant',
     );
+    const link = read('../../../hub/hooks/use-hub-link.ts');
     assert.match(
-        hub,
-        /useNowAfter\(attemptAt,\s*settings\.enabled && !connected\)/,
+        link,
+        /useNowAfter\(attemptAt,\s*enabled && !connected\)/,
         'the clock runs from the last attempt while switched on and not connected',
     );
     assert.match(
@@ -301,7 +302,7 @@ test('theStatusLineReadsTheStoresRefusalAndTheClockAndOnlyDrawsCapabilitiesWhenC
         /link === 'connected'\s*\?\s*capabilityLines\(\{[\s\S]*?\}\)\s*:\s*\[\]/,
         'the capability lines are drawn only when connected',
     );
-    assert.match(hub, /hubLink\(\{[\s\S]*?now,[\s\S]*?\}\)/, 'hubLink gets the ticking clock');
+    assert.match(link, /hubLink\(\{[\s\S]*?now,[\s\S]*?\}\)/, 'hubLink gets the ticking clock');
 });
 
 test('theDeviceNameAndPublicUrlFieldsShowWhatResolveReturned', () => {
@@ -577,7 +578,10 @@ test('aSocketThatOpenedIsConnectingUntilItsWelcomeNeverUnreachable', () => {
     assert.equal(hubLink({ ...away, opening: true }), 'connecting');
     assert.equal(hubLink({ ...away, connected: true, opening: true }), 'connected');
     assert.equal(hubLink({ ...away, enabled: false, opening: true }), 'off');
-    assert.match(read('./worbus-server-settings.tsx'), /opening: activeAddress !== null,/);
+    assert.match(
+        read('../../../hub/hooks/use-hub-link.ts'),
+        /const opening = useHubStore\(\(s\) => \(s\.server\?\.activeAddress \?\? null\) !== null\);/,
+    );
 });
 
 /**

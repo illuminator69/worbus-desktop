@@ -30,7 +30,9 @@ export const RoleGatedRoute = ({
     if (access === 'leave') return <Navigate replace to={AppRoute.HOME} />;
     if (access === 'wait') {
         return (
-            <ForkListPage title={title}>{!connected && <Text isMuted>{away}.</Text>}</ForkListPage>
+            <ForkListPage title={title}>
+                {!connected && away && <Text isMuted>{away}.</Text>}
+            </ForkListPage>
         );
     }
     return children;

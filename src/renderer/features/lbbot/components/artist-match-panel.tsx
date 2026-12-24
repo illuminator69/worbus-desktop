@@ -147,7 +147,7 @@ export const ArtistMatchPanel = ({
             {(!available || !controls) && (
                 <Text isMuted size="sm">
                     {!available
-                        ? `${away}, so nothing can be searched or changed right now.`
+                        ? away && `${away}, so nothing can be searched or changed right now.`
                         : !allows(roles, 'artistMatch')
                           ? 'Only an admin of this server can change this.'
                           : 'Your Worbus Server needs an update to save matches.'}

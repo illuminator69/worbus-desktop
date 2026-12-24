@@ -247,7 +247,7 @@ export const gapsByAlbumId = (
  * An older hub sends no `lb`, and then the probe below answers exactly as it
  * always has; it is disabled, not removed, while the welcome's answer stands.
  */
-const useLbBotStatus = (): LbBotStatus | undefined => {
+export const useLbBotStatus = (): LbBotStatus | undefined => {
     const advertised = useHubStore((state) => state.lbStatus);
     const probe = useQuery({
         enabled: !!lbBot && !advertised,

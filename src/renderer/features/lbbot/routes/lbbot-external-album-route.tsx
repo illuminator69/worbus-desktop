@@ -146,6 +146,7 @@ const LbBotExternalAlbumRoute = () => {
     const routeOlder = !useHubSupports('GET /lb/album/releases');
     const state = albumPageState({
         available,
+        connecting: away === null,
         hasRgid: !!rgid,
         ownedAlbumId: ownedAlbumId ?? null,
         releasesRead,

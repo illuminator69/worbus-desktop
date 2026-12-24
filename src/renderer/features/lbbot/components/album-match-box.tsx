@@ -120,7 +120,7 @@ const AlbumMatchBody = ({
             <div data-match-stage="unsupported">
                 <Text isMuted size="sm">
                     {!available
-                        ? `${away}, so nothing can be changed right now.`
+                        ? away && `${away}, so nothing can be changed right now.`
                         : !allows(roles, 'albumMatch')
                           ? 'Only an admin of this server can change this.'
                           : 'Your Worbus Server needs an update to change albums.'}
