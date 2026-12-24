@@ -24,8 +24,14 @@
 
 .container.active {
     svg {
+        color: var(--theme-colors-primary-filled);
         fill: var(--theme-colors-primary-filled);
     }
+}
+
+/* A glyph drawn in lines (Browse's compass): filled, it is a plain disc. */
+.container.container svg[fill='none'] {
+    fill: none;
 }
 
 .container.disabled {

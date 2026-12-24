@@ -49,6 +49,7 @@ const showToast = ({ action, autoClose, message, onClose, type, ...props }: Noti
             }),
             title: styles.title,
         },
+        closeButtonProps: { 'aria-label': 'Close' },
         message: action ? (
             <>
                 {message}

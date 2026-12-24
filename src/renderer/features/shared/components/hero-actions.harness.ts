@@ -146,12 +146,23 @@ test('aButtonThatKeepsItsLabelStaysAButton', () => {
             css,
         )?.[1] ?? '';
     assert.match(rule, /width: auto;/);
-    assert.match(rule, /padding: 0 16px;/);
+    assert.match(rule, /padding: 0 12px;/);
     assert.match(css, /\.button\[data-keep-label='true'\] \.label \{\s*display: inline;/);
     // Only what a newcomer would not know from a "+".
     const artist = read('../../artists/components/album-artist-detail-header.tsx');
     assert.equal(artist.match(/keepLabel: true/g)?.length, 1);
     assert.match(artist, /keepLabel: true,\s+key: 'get-artist'/);
+});
+
+// Walk, 2026-12-24: 1440 px with the queue open leaves the row 564 px. Play, five buttons of which
+// one keeps its label, and the end group overshot it by 38, so the rating dropped to a second line.
+test('a_folded_row_stands_closer', () => {
+    const css = read('./hero-actions.module.css');
+    assert.match(block(css, '\n.row {'), /--row-gap: 10px;[\s\S]*gap: 10px var\(--row-gap\);/);
+    assert.match(block(css, "\n.row:not([data-mode='full']) {"), /--row-gap: 6px;/);
+    assert.match(block(css, "\n.row:not([data-mode='full']) .end {"), /gap: 4px;/);
+    // A place on its way out takes back the row's own gap, whichever it is.
+    assert.match(css, /margin-right: calc\(-1 \* var\(--row-gap\)\);/);
 });
 
 test('everyLabelledHeroButtonHasAnIcon', () => {
@@ -210,7 +221,7 @@ test('aFoldNeverChangesTheRowsHeight (grep-only)', () => {
     // the callback (R18 review M-2).
     const css = read('./hero-actions.module.css');
     assert.match(block(css, '\n.row {'), /flex-wrap: nowrap;/);
-    assert.match(css, /\.row:not\(\[data-mode='full'\]\) \{\s+flex-wrap: wrap;/);
+    assert.match(block(css, "\n.row:not([data-mode='full']) {"), /flex-wrap: wrap;/);
 });
 
 test('aLateFontMeasuresBothModesAgain (grep-only)', () => {

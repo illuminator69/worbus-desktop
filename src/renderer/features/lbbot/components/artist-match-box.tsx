@@ -7,6 +7,8 @@ import { PageBox, useCloseWithPage } from '/@/renderer/features/page-box/page-bo
 import { pageBoxes, pageBoxKey } from '/@/renderer/features/page-box/page-boxes';
 
 interface ArtistMatchBoxProps {
+    /** The box stands above what it is about (the artist page's albums), so its gap is under it. */
+    above?: boolean;
     artistMbid?: null | string;
     artistName: string;
     ndId: string;
@@ -20,6 +22,7 @@ interface ArtistMatchBoxProps {
  * and on the discography page. It closes with its page, so one left open here is not open there.
  */
 export const ArtistMatchBox = ({
+    above,
     artistMbid,
     artistName,
     ndId,
@@ -33,6 +36,7 @@ export const ArtistMatchBox = ({
     if (!isNavidromeArtistId(ndId)) return null;
     return (
         <PageBox
+            above={above}
             boxKey={key}
             focusFirst={searchRef}
             key={key}

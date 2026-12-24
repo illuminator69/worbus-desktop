@@ -85,3 +85,10 @@ test('a_message_opens_a_page_without_a_router_hook', () => {
         assert.doesNotMatch(read(file), /useNavigate\(|useLocation\(|from 'react-router'/, file);
     }
 });
+
+test('the_close_button_has_a_name', () => {
+    assert.match(
+        read('src/shared/components/toast/toast.tsx'),
+        /closeButtonProps: \{ 'aria-label': 'Close' \}/,
+    );
+});

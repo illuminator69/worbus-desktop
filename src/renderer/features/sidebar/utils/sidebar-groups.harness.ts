@@ -412,3 +412,20 @@ test('the_row_is_called_what_its_page_is_called', () => {
         assert.equal(resolve(`page.sidebar.${row.named ?? row.id}`), title);
     }
 });
+
+// Walk, 2026-12-24.
+test('saved_queues_is_written_the_same_on_its_page', () => {
+    const en = JSON.parse(
+        readFileSync(new URL('../../../../i18n/locales/en.json', import.meta.url), 'utf8'),
+    );
+    assert.equal(en.naviConnect.savedQueues.title, en.page.sidebar.savedQueues);
+});
+
+// The rail fills its icons. The compass is drawn in lines, so filled it was a plain disc.
+test('the_rail_never_fills_a_glyph_drawn_in_lines', () => {
+    const css = readFileSync(
+        new URL('../components/collapsed-sidebar-item.module.css', import.meta.url),
+        'utf8',
+    );
+    assert.match(css, /\.container\.container svg\[fill='none'\] \{\s*fill: none;/);
+});

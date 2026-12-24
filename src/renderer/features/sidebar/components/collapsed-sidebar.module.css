@@ -19,10 +19,11 @@
     border-radius: var(--theme-radius-md);
 }
 
-/* One hairline between the groups; the rail has no room for their labels. */
+/* One hairline between the groups; the rail has no room for their labels. The
+   side margin leaves room for the word "Downloads". */
 .group {
     padding-top: var(--theme-spacing-xs);
-    margin: var(--theme-spacing-xs) var(--theme-spacing-sm) 0;
+    margin: var(--theme-spacing-xs) var(--theme-spacing-xs) 0;
     border-top: 1px solid var(--theme-colors-border);
 }
 

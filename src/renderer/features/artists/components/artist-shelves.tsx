@@ -231,6 +231,7 @@ export const ArtistShelves = ({
                                 scan={scan}
                             />
                             <ArtistMatchBox
+                                above
                                 artistMbid={artistMbid}
                                 artistName={artistName}
                                 ndId={ndId}

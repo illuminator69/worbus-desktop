@@ -2293,7 +2293,7 @@
         "savedQueues": {
             "clearAll": "Clear all",
             "empty": "No saved queues yet. Queues you play are captured here automatically.",
-            "title": "Saved Queues",
+            "title": "Saved queues",
             "clearAllAsk_one": "Clear {{count}} saved queue?",
             "clearAllAsk_other": "Clear all {{count}}?"
         },

@@ -40,6 +40,9 @@
 
 .description {
     font-size: var(--theme-font-size-md);
+
+    /* Mantine's own dimmed grey is hard to read on the coloured box. */
+    color: var(--theme-colors-foreground);
 }
 
 .action {
