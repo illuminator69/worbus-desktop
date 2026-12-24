@@ -99,7 +99,11 @@ test('f8_goes_to_the_newest_messages_button_and_back', () => {
     const body = {};
     const page = { activeElement: body as unknown, body, buttons: [] as unknown[] };
     const element = (isConnected = true) => {
-        const one = { focus: () => void (page.activeElement = one), isConnected };
+        const one = {
+            blur: () => void (page.activeElement = body),
+            focus: () => void (page.activeElement = one),
+            isConnected,
+        };
         return one;
     };
     const focus = createMessageFocus(() => ({
@@ -126,11 +130,17 @@ test('f8_goes_to_the_newest_messages_button_and_back', () => {
     // Once: a later press with the mouse sends the focus nowhere.
     assert.equal(focus.back(), false);
 
-    // What had the focus is gone with its page.
+    // What had the focus is gone with its page, or nothing had it: the message lets go, or its clock
+    // would stand for good.
     row.focus();
     focus.toNewest();
     row.isConnected = false;
-    assert.equal(focus.back(), false);
+    assert.equal(focus.back(), true);
+    assert.equal(page.activeElement, body);
+    focus.toNewest();
+    assert.equal(page.activeElement, newer);
+    focus.back();
+    assert.equal(page.activeElement, body);
 });
 
 // Walk, 2026-12-24: it closed under the focus. Mantine starts two timers and can stop only one.

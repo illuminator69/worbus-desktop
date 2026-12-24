@@ -4,6 +4,7 @@
  */
 
 interface Focusable {
+    blur: () => void;
     focus: () => void;
     isConnected: boolean;
 }
@@ -17,6 +18,7 @@ interface Page {
 export const MESSAGE_BUTTON = '[data-toast-action]';
 
 export const createMessageFocus = (page: () => Page) => {
+    // Null: the focus did not come here by `toNewest`. The page's body: nothing had it.
     let before: Focusable | null = null;
 
     return {
@@ -24,8 +26,12 @@ export const createMessageFocus = (page: () => Page) => {
         back: (): boolean => {
             const target = before;
             before = null;
-            if (!target?.isConnected) return false;
-            target.focus();
+            if (!target) return false;
+            const doc = page();
+            // Nothing had it, or what did is gone with its page: the message lets go of it all the same.
+            if (target === doc.body || !target.isConnected) {
+                (doc.activeElement as Focusable | null)?.blur();
+            } else target.focus();
             return true;
         },
         /** The focus left the message by itself: the way back is not wanted any more. */
@@ -40,7 +46,7 @@ export const createMessageFocus = (page: () => Page) => {
             const newest = buttons.at(-1);
             if (!newest) return;
             // From one message to the next: the way back is still the page's.
-            const way = buttons.includes(from) ? before : from === doc.body ? null : from;
+            const way = buttons.includes(from) ? before : from;
             // Leaving the older message forgets the way (its blur), so it is kept after the move.
             newest.focus();
             before = way;
