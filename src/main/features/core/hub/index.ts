@@ -33,7 +33,14 @@ import {
     sweep,
     SweepDeps,
 } from './finder';
-import { afterClose, kickAction, RESYNC_CLOSE_WAIT_MS, resyncAction } from './kick';
+import {
+    afterClose,
+    kickAction,
+    RESYNC_CLOSE_WAIT_MS,
+    resyncAction,
+    RETRY_CAP_MS,
+    retryDelay,
+} from './kick';
 import { clearServerVersion, noteServerVersion } from './server-version';
 
 import { getMainWindow } from '/@/main/index';
@@ -61,7 +68,6 @@ interface HubConfig {
 // Reconnect uses capped exponential backoff with jitter (protocol §3) — a fixed
 // retry made every client hammer a down hub in lockstep.
 const INITIAL_BACKOFF_MS = 1000;
-const MAX_BACKOFF_MS = 30000;
 // WS-level heartbeat so a half-open socket (Wi-Fi drop, NAT timeout) is detected
 // and force-closed instead of sitting dead with readyState === OPEN.
 const HEARTBEAT_MS = 10000;
@@ -580,9 +586,8 @@ function scheduleReconnect(socket: undefined | WebSocket, gen: number): void {
     // unknown until the next connection's welcome.
     forgetRegistry();
     if (!shouldRun || reconnectTimer) return;
-    const jitter = Math.random() * 0.3 * backoffMs;
-    const delay = backoffMs + jitter;
-    backoffMs = Math.min(backoffMs * 2, MAX_BACKOFF_MS);
+    const delay = retryDelay({ backoffMs, jitter: Math.random(), shown: windowShown() });
+    backoffMs = Math.min(backoffMs * 2, RETRY_CAP_MS);
     reconnectTimer = setTimeout(() => {
         reconnectTimer = undefined;
         connect();
@@ -639,6 +644,12 @@ function stop(): void {
     // without it the renderer went on believing it was connected, with every hub feature,
     // the station chips included, still showing as available (I-041).
     if (closing) emitStatus('disconnected');
+}
+
+/** The window is on screen, as far as the desktop says. */
+function windowShown(): boolean {
+    const win = getMainWindow();
+    return !!win && !win.isDestroyed() && win.isVisible() && !win.isMinimized();
 }
 
 ipcMain.on('hub-send', (_event, obj: unknown) => send(obj));
@@ -701,6 +712,12 @@ ipcMain.on('hub-kick', () => kick('online'));
 // and a reconnect that was already pending may be parked at the top of its backoff. Same hook
 // as the mpv reconnect in ../player.
 powerMonitor.on('resume', () => kick('resume'));
+
+// The window came to the front while a retry was being waited out, perhaps a long one begun out of
+// sight. Only then: an open socket is not questioned on every focus.
+app.on('browser-window-focus', () => {
+    if (reconnectTimer) kick('window');
+});
 
 ipcMain.handle(
     'hub-settings',

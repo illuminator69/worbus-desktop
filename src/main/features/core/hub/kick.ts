@@ -116,3 +116,14 @@ export function afterClose(socket: ClosingSocket, waitMs: number, then: () => vo
         go();
     }
 }
+
+/** The backoff's top while nobody is looking. */
+export const RETRY_CAP_MS = 30_000;
+/** Its top with the window on screen: every page there says the server is away until this ends. */
+export const RETRY_CAP_SHOWN_MS = 5000;
+
+/** The wait before the next attempt. `jitter` is 0..1; up to 30% keeps clients out of lockstep. */
+export function retryDelay(wait: { backoffMs: number; jitter: number; shown: boolean }): number {
+    const base = Math.min(wait.backoffMs, wait.shown ? RETRY_CAP_SHOWN_MS : RETRY_CAP_MS);
+    return base + wait.jitter * 0.3 * base;
+}

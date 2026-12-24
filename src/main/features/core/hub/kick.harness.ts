@@ -11,6 +11,9 @@ import {
     kickAction,
     RESYNC_CLOSE_WAIT_MS,
     resyncAction,
+    RETRY_CAP_MS,
+    RETRY_CAP_SHOWN_MS,
+    retryDelay,
 } from './kick.ts';
 
 /** node --test src/main/features/core/hub/kick.harness.ts */
@@ -146,4 +149,29 @@ test('L5/L6: the resync replaces the socket on the address that works, after the
     assert.doesNotMatch(fnBody, /activeAddress\.reset\(\)/);
     assert.match(fnBody, /afterClose\(/, 'L5: after the old close');
     assert.match(fnBody, /dial\(url, gen\)/);
+});
+
+test('retry: with the window on screen a server that is back is found within seconds', () => {
+    // The backoff parked at its top, and the longest jitter.
+    assert.ok(retryDelay({ backoffMs: RETRY_CAP_MS, jitter: 0.999, shown: true }) < 7000);
+    assert.equal(
+        retryDelay({ backoffMs: RETRY_CAP_MS, jitter: 0, shown: true }),
+        RETRY_CAP_SHOWN_MS,
+    );
+});
+
+test('retry: out of sight the backoff is as before, and a short one is short either way', () => {
+    assert.equal(retryDelay({ backoffMs: RETRY_CAP_MS, jitter: 0, shown: false }), 30_000);
+    for (const shown of [true, false]) {
+        assert.equal(retryDelay({ backoffMs: 1000, jitter: 0, shown }), 1000);
+        assert.equal(retryDelay({ backoffMs: 1000, jitter: 0.5, shown }), 1150);
+    }
+});
+
+test('retry: a window coming to the front ends a wait, and leaves an open socket alone', () => {
+    const src = readFileSync(new URL('./index.ts', import.meta.url), 'utf8');
+    assert.match(
+        src,
+        /app\.on\('browser-window-focus', \(\) => \{\s*if \(reconnectTimer\) kick\('window'\);/,
+    );
 });
