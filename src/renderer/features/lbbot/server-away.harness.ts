@@ -56,6 +56,14 @@ test('no page writes the sentence itself', () => {
     assert.deepEqual(own, []);
 });
 
+// Walk, 2026-12-24: started with the server off, Following said the server could not follow artists.
+test('Following says the server is away before it says what the server lacks', () => {
+    assert.match(
+        read('src/renderer/features/lbbot/routes/lbbot-follows-route.tsx'),
+        /available \? 'This Worbus Server cannot follow artists yet\.' : `\$\{away\}\.`/,
+    );
+});
+
 // Walk, 2026-12-24: with a download running, a stopped server raised the same error every five
 // seconds, and it said to connect a server that is connected in Settings.
 test('a_server_that_is_away_is_not_an_error_message_every_five_seconds', () => {

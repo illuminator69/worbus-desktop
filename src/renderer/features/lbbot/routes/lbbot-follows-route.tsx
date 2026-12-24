@@ -8,10 +8,12 @@ import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import {
     useFollowActions,
     useFollowsSupported,
+    useLbBotAvailable,
     useLbBotFollows,
     useLbBotWishlist,
     useOpenLbBotArtist,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { useServerAway } from '/@/renderer/features/lbbot/hooks/use-server-away';
 import { externalAlbumPathFor } from '/@/renderer/features/lbbot/utils/external-paths';
 import {
     FOLLOW_STOP,
@@ -56,6 +58,8 @@ const keptRows = followsKept<{ follow: LbBotFollow; index: number }>((fn) => {
 
 const LbBotFollowsPage = () => {
     const supported = useFollowsSupported();
+    const available = useLbBotAvailable();
+    const away = useServerAway();
     const follows = useLbBotFollows();
     const wishlist = useLbBotWishlist();
     const { unfollow, update } = useFollowActions();
@@ -122,7 +126,11 @@ const LbBotFollowsPage = () => {
             title="Following"
         >
             {/* Ruling 12: reached on a server without follows (a deep link, Back); both apps. */}
-            {!supported && <Text isMuted>This Worbus Server cannot follow artists yet.</Text>}
+            {!supported && (
+                <Text isMuted>
+                    {available ? 'This Worbus Server cannot follow artists yet.' : `${away}.`}
+                </Text>
+            )}
             {supported && follows.isLoading && <Spinner container />}
             {status && (
                 <Text isMuted size="sm">
