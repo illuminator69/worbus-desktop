@@ -125,12 +125,9 @@ export const MoreControl = () => {
         const onKey = (e: KeyboardEvent) => {
             if (e.key !== 'Escape') return;
             // An open dropdown in a panel closes first. Asked while the key goes down (capture):
-            // by the time it bubbles back here the dropdown has closed.
-            if (
-                e.target instanceof HTMLInputElement &&
-                e.target.getAttribute('aria-expanded') === 'true'
-            )
-                return;
+            // by the time it bubbles back here the dropdown has closed. (Mantine's aria-expanded is
+            // still false the first time a dropdown is opened with the pointer.)
+            if (e.target instanceof HTMLInputElement && e.target.dataset.expanded) return;
             if (view === 'list') {
                 setOpened(false);
                 button.current?.focus();
