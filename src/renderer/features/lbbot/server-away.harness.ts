@@ -19,7 +19,7 @@ const words = JSON.parse(read('src/i18n/locales/en.json')).naviConnect.serverAwa
 
 test('a connected server that is too old or refuses is not called unreachable', () => {
     const at = (lbRefused: boolean, lbTooOld: boolean, connected = true) =>
-        serverAway({ connected, lbRefused, lbTooOld });
+        serverAway({ connected, lbRefused, lbStatus: null, lbTooOld });
     assert.equal(at(false, false), 'unreachable');
     assert.equal(at(false, true), 'tooOld');
     assert.equal(at(true, false), 'refused');
@@ -43,6 +43,21 @@ test('the pages and Settings say the same thing of the same state', () => {
     assert.match(words.tooOld, /needs an update for signed-in users$/);
     assert.match(settings({ libraryToolsRefused: true }), /refused this device/);
     assert.match(words.refused, /refused this device$/);
+});
+
+// Walk, 2026-12-24: a server set up without library tools was called unreachable.
+test('a connected server without library tools is not called unreachable', () => {
+    const at = (lbStatus: null | { available: boolean; routes: string[] }, connected = true) =>
+        serverAway({ connected, lbRefused: false, lbStatus, lbTooOld: false });
+    assert.equal(at({ available: false, routes: [] }), 'none');
+    assert.equal(at({ available: false, routes: ['GET /lb/status'] }), 'unreachable', 'down');
+    assert.equal(
+        at({ available: false, routes: [] }, false),
+        'unreachable',
+        'the connection is gone',
+    );
+    assert.equal(at(null), 'unreachable', 'no answer yet');
+    assert.match(words.none, /not set up on your Worbus Server$/);
 });
 
 test('no page writes the sentence itself', () => {
