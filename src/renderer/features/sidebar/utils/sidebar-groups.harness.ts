@@ -6,7 +6,14 @@ import type { SidebarContext, SidebarEntry, SidebarGroup } from './sidebar-group
 
 import { downloadsShown } from '../../../../shared/utils/lbbot-mode.ts';
 import { activityPageCopy } from '../../lbbot/components/wishlist-copy.ts';
-import { attentionCount, sidebarGroups } from './sidebar-groups.ts';
+import {
+    attentionCount,
+    keptRows,
+    offeredRows,
+    readRows,
+    sidebarGroups,
+    sidebarRows,
+} from './sidebar-groups.ts';
 
 /**
  * F3:  node --test src/renderer/features/sidebar/utils/sidebar-groups.harness.ts
@@ -186,10 +193,7 @@ test('browseFollowsLibraryOnlyWhenItOffersMoreThanGenres', () => {
         'browse',
         'Search',
     ]);
-    const gate = readFileSync(
-        new URL('../../browse/hooks/use-browse-row.ts', import.meta.url),
-        'utf8',
-    );
+    const gate = readFileSync(new URL('../components/sidebar-groups.tsx', import.meta.url), 'utf8');
     assert.match(gate, /browseTiles\(useBrowseCaps\(\)\)\.length > 1/);
 });
 
@@ -431,4 +435,43 @@ test('the_rail_never_fills_a_glyph_drawn_in_lines', () => {
         'utf8',
     );
     assert.match(css, /\.container\.container svg\[fill='none'\] \{\s*fill: none;/);
+});
+
+// Walk, 2026-12-24 (B-688): the rows left on every dropped connection and at a start with the server
+// off, and came back; everything under them moved each time.
+test('everyServerRowWaitsForAnAnswerByOneRule', () => {
+    const offered = offeredRows(everyGate({ wishlistSupported: true }));
+    assert.deepEqual(offered, {
+        activity: 'downloads',
+        browse: true,
+        libraryMatches: true,
+        statistics: true,
+        wishlist: true,
+    });
+    const away = ctx({ admin: false, downloadsShown: false });
+    const none = offeredRows(away);
+    const row = { answered: false, offered: none, remembered: offered, setUp: true };
+    assert.deepEqual(shape(sidebarGroups(away, sidebarRows(row)).groups), [
+        'main: home, library, browse',
+        'you: activity, wishlist',
+        'listening: statistics, savedQueues',
+        'libraryTools: libraryMatches',
+        'app: settings',
+    ]);
+    const you = group(sidebarGroups(away, sidebarRows(row)).groups, 'you')!;
+    assert.equal(you.entries[0].label, 'Downloads', 'by the name it had');
+    // Never had an answer, no server set up any more, and an answer: none of them.
+    assert.deepEqual(sidebarRows({ ...row, remembered: null }), none);
+    assert.deepEqual(sidebarRows({ ...row, setUp: false }), none);
+    assert.deepEqual(sidebarRows({ ...row, answered: true }), none, 'an answer decides');
+    assert.deepEqual(sidebarRows({ ...row, answered: true, offered, remembered: none }), offered);
+});
+
+test('theRememberedRowsAreTheAccountsOwn', () => {
+    const rows = offeredRows(everyGate());
+    const kept = keptRows(rows, 'alice');
+    assert.deepEqual(readRows(kept, 'alice'), rows);
+    assert.equal(readRows(kept, 'bob'), null);
+    assert.equal(readRows(null, 'alice'), null);
+    assert.equal(readRows('not json', 'alice'), null);
 });

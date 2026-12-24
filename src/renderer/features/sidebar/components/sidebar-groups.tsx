@@ -5,7 +5,8 @@ import { Link, useLocation } from 'react-router';
 
 import styles from './sidebar-groups.module.css';
 
-import { useBrowseRow } from '/@/renderer/features/browse/hooks/use-browse-row';
+import { useBrowseCaps } from '/@/renderer/features/browse/hooks/use-browse-caps';
+import { browseTiles } from '/@/renderer/features/browse/model/browse-tiles';
 import { allows } from '/@/renderer/features/hub/utils/hub-roles';
 import {
     useHubSupports,
@@ -20,12 +21,14 @@ import { libraryToFixCount } from '/@/renderer/features/lbbot/lb-page-link';
 import { LIBRARY_FRAME_ROUTES } from '/@/renderer/features/library/library-routes';
 import { SidebarIcon } from '/@/renderer/features/sidebar/components/sidebar-icon';
 import { SidebarItem } from '/@/renderer/features/sidebar/components/sidebar-item';
+import { useSidebarRows } from '/@/renderer/features/sidebar/hooks/use-sidebar-rows';
 import {
     BROWSE_ROUTES,
     routeSelected,
     sidebarLinkTarget,
 } from '/@/renderer/features/sidebar/utils/route-selected';
 import {
+    offeredRows,
     type SidebarEntry,
     type SidebarGroup,
     sidebarGroups,
@@ -102,7 +105,8 @@ export const useSidebarModel = (options?: {
     const { t } = useTranslation();
     const narrowQuery = useMediaQuery('(max-width: 1100px)');
     const narrow = options?.fold ?? narrowQuery;
-    const browseShown = useBrowseRow();
+    // Browse is a row when it offers more than the genres, which Library has too.
+    const browseShown = browseTiles(useBrowseCaps()).length > 1;
     const lbBotAvailable = useLbBotAvailable();
     const downloadsShown = useLbBotDownloadsShown();
     const listeningSupported = useListeningSupported();
@@ -125,53 +129,42 @@ export const useSidebarModel = (options?: {
         [needYou, attention, downloadsOn],
     );
 
-    return useMemo(() => {
-        const label = (id: string, fallback?: string) =>
-            LABEL_KEYS[id] ? t(LABEL_KEYS[id]) : fallback;
-        const relabel = (entry: SidebarEntry): SidebarEntry => ({
-            ...entry,
-            ...(entry.badge && BADGE_KEYS[entry.id]
-                ? { badgeLabel: t(BADGE_KEYS[entry.id], { count: entry.badge }) }
-                : {}),
-            label: label(entry.named ?? entry.id, entry.label) as string,
-        });
-        const model = sidebarGroups({
-            admin: allows(roles, 'needsAttention'),
-            attentionCount: counts.attentionCount,
-            browseSelectedRoutes: BROWSE_ROUTES,
-            browseShown,
-            downloadsShown,
-            lbBotAvailable,
-            libraryItems: sidebarItems ?? [],
-            librarySelectedRoutes: LIBRARY_FRAME_ROUTES,
-            listeningSupported,
-            narrow,
-            overridesSupported,
-            routes: ROUTES,
-            toFixCount: counts.toFixCount,
-            wishlistSupported,
-        });
-        return {
-            groups: model.groups.map((g) => ({
-                ...g,
-                entries: g.entries.map(relabel),
-                label: g.label && label(g.id, g.label),
-            })),
-            more: model.more.map(relabel),
-        };
-    }, [
+    const gates = {
+        admin: allows(roles, 'needsAttention'),
+        attentionCount: counts.attentionCount,
+        browseSelectedRoutes: BROWSE_ROUTES,
         browseShown,
-        counts,
         downloadsShown,
         lbBotAvailable,
+        librarySelectedRoutes: LIBRARY_FRAME_ROUTES,
         listeningSupported,
-        narrow,
         overridesSupported,
-        roles,
-        sidebarItems,
-        t,
+        toFixCount: counts.toFixCount,
         wishlistSupported,
-    ]);
+    };
+    const rows = useSidebarRows(offeredRows(gates));
+
+    const label = (id: string, fallback?: string) =>
+        LABEL_KEYS[id] ? t(LABEL_KEYS[id]) : fallback;
+    const relabel = (entry: SidebarEntry): SidebarEntry => ({
+        ...entry,
+        ...(entry.badge && BADGE_KEYS[entry.id]
+            ? { badgeLabel: t(BADGE_KEYS[entry.id], { count: entry.badge }) }
+            : {}),
+        label: label(entry.named ?? entry.id, entry.label) as string,
+    });
+    const model = sidebarGroups(
+        { ...gates, libraryItems: sidebarItems ?? [], narrow, routes: ROUTES },
+        rows,
+    );
+    return {
+        groups: model.groups.map((g) => ({
+            ...g,
+            entries: g.entries.map(relabel),
+            label: g.label && label(g.id, g.label),
+        })),
+        more: model.more.map(relabel),
+    };
 };
 
 /** Whether a path selects an entry: one of its `selectedRoutes` (Library, Browse), or its one route. */

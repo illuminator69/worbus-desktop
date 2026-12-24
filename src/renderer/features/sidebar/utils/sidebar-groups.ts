@@ -77,6 +77,18 @@ export interface SidebarRoutes {
     wishlist: string;
 }
 
+/**
+ * The rows a server decides. `activity` is the one row for /downloads, by the name it has: "downloads"
+ * while the server gets albums, else "activity".
+ */
+export interface SidebarRows {
+    activity: 'activity' | 'downloads' | false;
+    browse: boolean;
+    libraryMatches: boolean;
+    statistics: boolean;
+    wishlist: boolean;
+}
+
 // F6: the Library items are the Library frame's chips; these two opt-in pages are not, and stay rows.
 const EXTRA_ROWS = new Set(['Now Playing', 'Search']);
 
@@ -94,11 +106,69 @@ const extraRows = (ctx: SidebarContext): SidebarEntry[] => {
     return rows;
 };
 
+const NO_ROWS: SidebarRows = {
+    activity: false,
+    browse: false,
+    libraryMatches: false,
+    statistics: false,
+    wishlist: false,
+};
+
+/** Whether an admin has downloads to act on: Activity's badge, and its reason to stay while off. */
+const attentionOf = (ctx: Pick<SidebarContext, 'admin' | 'attentionCount'>): boolean =>
+    ctx.admin !== false && ctx.attentionCount > 0;
+
+/** What the server offers now. */
+export const offeredRows = (
+    ctx: Omit<SidebarContext, 'libraryItems' | 'narrow' | 'routes'>,
+): SidebarRows => {
+    const lb = ctx.lbBotAvailable;
+    return {
+        // Downloading off: nothing new is fetched, so Activity stays only for an admin while the
+        // ledger holds failures from an earlier "on" period, which would otherwise be unreachable.
+        activity:
+            lb && ctx.downloadsShown ? 'downloads' : lb && attentionOf(ctx) ? 'activity' : false,
+        browse: ctx.browseShown,
+        libraryMatches: libraryMatchesOffered(ctx),
+        statistics: ctx.listeningSupported,
+        // In both modes: while off it is where a missing album is kept for later.
+        wishlist: lb && ctx.wishlistSupported,
+    };
+};
+
+/**
+ * The rows to draw. While a server that is set up has not answered (the app starting, a dropped
+ * connection) its last answer stands, for every row alike, so nothing leaves or moves; each page says
+ * why it is empty. An answer decides again, and no server set up is none of them.
+ */
+export const sidebarRows = (row: {
+    answered: boolean;
+    offered: SidebarRows;
+    remembered: null | SidebarRows;
+    setUp: boolean;
+}): SidebarRows => {
+    if (row.answered) return row.offered;
+    return (row.setUp && row.remembered) || NO_ROWS;
+};
+
+/** The last answer as kept on disk, for the account it was given to (`accountKey`); any other: none. */
+export const readRows = (kept: null | string, account: null | string): null | SidebarRows => {
+    try {
+        const value = JSON.parse(kept ?? 'null');
+        return value && value.account === account ? { ...NO_ROWS, ...value.rows } : null;
+    } catch {
+        return null;
+    }
+};
+
+export const keptRows = (rows: SidebarRows, account: null | string): string =>
+    JSON.stringify({ account, rows });
+
 export const sidebarGroups = (
     ctx: SidebarContext,
+    rows: SidebarRows = offeredRows(ctx),
 ): { groups: SidebarGroup[]; more: SidebarEntry[] } => {
     const { routes } = ctx;
-    const lb = ctx.lbBotAvailable;
 
     const main: SidebarEntry[] = [
         { id: 'home', label: 'Home', route: routes.home },
@@ -108,7 +178,7 @@ export const sidebarGroups = (
             route: routes.library,
             selectedRoutes: [...ctx.librarySelectedRoutes],
         },
-        ...(ctx.browseShown
+        ...(rows.browse
             ? [
                   {
                       id: 'browse',
@@ -124,35 +194,30 @@ export const sidebarGroups = (
     const you: SidebarEntry[] = [];
     // B-374: one entry for the one page (/downloads). The attention count (B-406: the downloads
     // that need you, nothing of lb-bot's own to-fix) is an admin's, so it is their badge.
-    // Downloading off: nothing new is fetched, so Activity stays only for an admin while the
-    // ledger holds failures from an earlier "on" period, which would otherwise be unreachable.
-    const admin = ctx.admin !== false;
-    const attention = admin && ctx.attentionCount > 0;
-    if (lb && (ctx.downloadsShown || attention)) {
+    if (rows.activity) {
         you.push({
             id: 'activity',
             // Called what its page is called (`activityPageCopy`): the messages name the page.
-            ...(ctx.downloadsShown
+            ...(rows.activity === 'downloads'
                 ? { label: 'Downloads', named: 'downloads' }
                 : { label: 'Activity' }),
             route: routes.activity,
-            ...(attention ? { badge: ctx.attentionCount } : {}),
+            ...(attentionOf(ctx) ? { badge: ctx.attentionCount } : {}),
         });
     }
-    // The Wishlist in both modes: while off it is where a missing album is kept for later.
-    if (lb && ctx.wishlistSupported) {
+    if (rows.wishlist) {
         you.push({ id: 'wishlist', label: 'Wishlist', route: routes.wishlist });
     }
 
     const listening: SidebarEntry[] = [];
-    if (ctx.listeningSupported) {
+    if (rows.statistics) {
         listening.push({ id: 'statistics', label: 'Statistics', route: routes.listening });
     }
     listening.push({ id: 'savedQueues', label: 'Saved queues', route: routes.savedQueues });
 
     // B-406: Library Matches holds the To fix list too, with its own badge.
-    const toFix = admin ? (ctx.toFixCount ?? 0) : 0;
-    const libraryTools: SidebarEntry[] = libraryMatchesOffered(ctx)
+    const toFix = ctx.admin !== false ? (ctx.toFixCount ?? 0) : 0;
+    const libraryTools: SidebarEntry[] = rows.libraryMatches
         ? [
               {
                   id: 'libraryMatches',

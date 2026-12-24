@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-    browseRowShown,
     browseTiles,
     notchAfterScroll,
     previewOrder,
@@ -91,15 +90,4 @@ test('theTileRowFoldsOnScrollAndDoesNotFlap', () => {
     // A carousel scrolling sideways (no vertical room) changes nothing.
     assert.equal(notchAfterScroll(true, { room: 0, scrollTop: 0 }), true);
     assert.equal(notchAfterScroll(false, { room: 0, scrollTop: 0 }), false);
-});
-
-// Walk, 2026-12-24: the row left on every dropped connection and came back, and the playlists under
-// it moved 36 px each time; the same at every start.
-test('theBrowseRowWaitsForAnAnswer', () => {
-    const row = { answered: false, offered: false, remembered: true, setUp: true };
-    assert.equal(browseRowShown(row), true, 'dropped, or starting: as last time');
-    assert.equal(browseRowShown({ ...row, remembered: false }), false, 'never had one');
-    assert.equal(browseRowShown({ ...row, setUp: false }), false, 'no server set up any more');
-    assert.equal(browseRowShown({ ...row, answered: true }), false, 'an answer decides');
-    assert.equal(browseRowShown({ ...row, answered: true, offered: true }), true);
 });
