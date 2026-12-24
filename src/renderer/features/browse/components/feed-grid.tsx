@@ -103,6 +103,7 @@ export const FeedGrid = <T extends FeedAlbum>({
                                 : null,
                         )
                     }
+                    rgid={album.rgid}
                     subtitle={album.artist}
                     title={album.title}
                 />

@@ -65,7 +65,9 @@ export const MissingAlbumTile = ({
     });
 
     const pill = fill ? (
-        <ReleasePill tone={fill.failed ? 'failed' : 'active'}>{fill.word}</ReleasePill>
+        <ReleasePill tone={fill.failed ? 'failed' : fill.landed ? 'owned' : 'active'}>
+            {fill.word}
+        </ReleasePill>
     ) : (
         <ReleasePill tone={ownership}>{t(`naviConnect.discography.pill.${ownership}`)}</ReleasePill>
     );
@@ -101,6 +103,7 @@ export const MissingAlbumTile = ({
                     ? navigate(generatePath(AppRoute.LIBRARY_ALBUMS_DETAIL, { albumId }))
                     : navigate(albumPage)
             }
+            rgid={rgid}
             subtitle={
                 popular
                     ? popularLine(year, t('naviConnect.discography.pill.lbPopular'))

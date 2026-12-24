@@ -8,6 +8,7 @@ import styles from './discover-row.module.css';
 
 import cardStyles from '/@/renderer/components/item-card/item-card.module.css';
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
+import { useTileFill } from '/@/renderer/features/lbbot/stores/active-fills.store';
 import { useArtistPicture } from '/@/renderer/features/photos/hooks/use-artist-pictures';
 import { Text } from '/@/shared/components/text/text';
 import { LibraryItem } from '/@/shared/types/domain-types';
@@ -86,6 +87,8 @@ interface DiscoverTileProps {
      * lb-bot / Deezer photo, whichever `useArtistPicture` picks. The cover keeps its box.
      */
     photo?: { lbImageUrl?: null | string; name: string; owned: boolean; pictureHint?: PictureHint };
+    /** An album's release group: one that has just landed here is drawn as owned (`useTileFill`). */
+    rgid?: string;
     subtitle?: string;
     /**
      * Where the subtitle goes (an artist's page). The card is then a clickable box
@@ -106,16 +109,19 @@ export const DiscoverTile = ({
     isBusy,
     isRound,
     isStale,
-    isUnowned,
+    isUnowned: isUnownedByList,
     itemType,
     onClick,
     onContextMenu,
     onSubtitleClick,
     photo,
+    rgid = '',
     subtitle,
     subtitleTo,
     title,
 }: DiscoverTileProps) => {
+    const landed = useTileFill(rgid)?.landed;
+    const isUnowned = isUnownedByList && !landed;
     const picture = useArtistPicture({
         imageId: imageId ?? null,
         lbImageUrl: photo?.lbImageUrl,

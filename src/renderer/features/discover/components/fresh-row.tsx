@@ -134,6 +134,7 @@ export const FreshRow = ({
                                         : null,
                                 )
                             }
+                            rgid={release.releaseGroupMbid}
                             subtitle={release.artist}
                             title={release.releaseName}
                         />

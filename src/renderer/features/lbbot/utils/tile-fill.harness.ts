@@ -91,6 +91,19 @@ test('every tile that offers Get says its download', () => {
             !/<OwnershipBadge[^>]*\brgid=|<FillBadge |useTileFill\(/.test(read(file)),
     );
     assert.deepEqual(quiet, []);
+    // Walk, 2026-12-24: one that had landed said "In your library" in the dashed border of one that had
+    // not. The tile takes it off by its release group.
+    const dashed = get.filter((file) =>
+        read(file)
+            .split('<DiscoverTile')
+            .slice(1)
+            .some(
+                (tile) =>
+                    /<(AcquireButton|FreshAcquire)\b/.test(tile) &&
+                    !/\brgid=\{(album|release|row|rgid)[^}]*\}\n\s+subtitle=/.test(tile),
+            ),
+    );
+    assert.deepEqual(dashed, []);
     // Charts and Editors' picks drew it under the tile: on a cover it needs the cover's corner.
     const loose = get.filter((file) =>
         read(file)

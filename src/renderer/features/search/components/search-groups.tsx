@@ -338,6 +338,7 @@ const SearchCards = ({
                     if (!rowHasMenu(row)) return;
                     void openMenu(e, { id: row.id, kind: row.kind });
                 }}
+                rgid={row.kind === 'album' ? row.rgid : undefined}
                 subtitle={song ? song.artists.map((a) => a.name).join(', ') : row.subtitle}
                 title={row.title}
             />

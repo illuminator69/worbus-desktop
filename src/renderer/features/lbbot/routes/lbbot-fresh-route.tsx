@@ -159,6 +159,7 @@ const FreshTile = ({ release }: { release: LbBotFreshRelease }) => {
                       }
                     : undefined
             }
+            rgid={release.releaseGroupMbid}
             subtitle={release.artist}
             subtitleTo={artistTo}
             title={release.releaseName}

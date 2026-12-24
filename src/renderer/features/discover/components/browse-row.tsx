@@ -234,6 +234,7 @@ export const BrowseRow = ({
                                 : null,
                         )
                     }
+                    rgid={album.rgid}
                     subtitle={album.artist}
                     title={album.title}
                 />

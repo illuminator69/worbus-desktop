@@ -125,6 +125,7 @@ export const WeeklyPlaylistsRow = ({ title }: { title: string }) => {
                             isUnowned
                             itemType={LibraryItem.ALBUM}
                             onClick={album.rgid ? () => navigate(path) : undefined}
+                            rgid={album.rgid}
                             subtitle={album.artist}
                             title={album.album}
                         />
