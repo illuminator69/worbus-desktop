@@ -109,6 +109,7 @@ import {
     useLbBotLibraryRefresh,
     useLbBotRefusals,
 } from '/@/renderer/features/lbbot/hooks/use-lbbot';
+import { useToolsWatch } from '/@/renderer/features/lbbot/hooks/use-tools-watch';
 import {
     clearIndexMirrorForHubChange,
     indexMirrorCursor,
@@ -1758,6 +1759,7 @@ export const useHub = () => {
     useLbBotIndexSync();
     // Worbus P1: lb-bot's refusals (downloads off, this hub refused), from any route.
     useLbBotRefusals();
+    useToolsWatch();
     const libraryRefresh = useRef(refreshLibrary);
     libraryRefresh.current = refreshLibrary;
 
