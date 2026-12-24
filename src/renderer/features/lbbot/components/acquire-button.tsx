@@ -107,7 +107,6 @@ export const AcquireButton = ({
             className={className}
             disabled={asking || running}
             icon="download"
-            loading={asking}
             onClick={async (event) => {
                 // The tile behind this is a link to the album's own page; a tap
                 // on the control is not a tap on the tile.
@@ -151,8 +150,9 @@ export const AcquireButton = ({
             }}
             size="compact-sm"
             stopsPropagation
-            // Out of sight, in its place: beside a row's words nothing moves when it goes.
-            style={running ? { visibility: 'hidden' } : undefined}
+            // Out of sight, in its place: the tile's word says the rest, and beside a row's words nothing
+            // moves. While asking it still takes the pointer, so a double press does not open the tile.
+            style={asking ? { opacity: 0 } : running ? { visibility: 'hidden' } : undefined}
             tooltip={{ label: 'Get this album' }}
             variant="subtle"
         />

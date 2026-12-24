@@ -74,4 +74,12 @@ test('every tile that offers Get says its download', () => {
             !/<OwnershipBadge[^>]*\brgid=|<FillBadge |useTileFill\(/.test(read(file)),
     );
     assert.deepEqual(quiet, []);
+    // Charts and Editors' picks drew it under the tile: on a cover it needs the cover's corner.
+    const loose = get.filter((file) =>
+        read(file)
+            .split('<DiscoverTile')
+            .slice(1)
+            .some((tile) => /action=\{[^<]*<AcquireButton\b(?![^>]*className)/.test(tile)),
+    );
+    assert.deepEqual(loose, []);
 });

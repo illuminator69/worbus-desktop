@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { generatePath, useNavigate } from 'react-router';
 
 import { OwnershipBadge, RankChip } from '/@/renderer/features/browse/components/ownership-badge';
+import tileStyles from '/@/renderer/features/discover/components/discover-row.module.css';
 import { DiscoverTile } from '/@/renderer/features/discover/components/discover-tile';
 import { AcquireButton } from '/@/renderer/features/lbbot/components/acquire-button';
 import { useResolveBrowseAlbum } from '/@/renderer/features/lbbot/hooks/use-lbbot';
@@ -71,6 +72,7 @@ export const FeedGrid = <T extends FeedAlbum>({
                                     title: album.title,
                                 })}
                                 artist={album.artist}
+                                className={tileStyles.action}
                                 rgid={album.rgid}
                                 title={album.title}
                             />

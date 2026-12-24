@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 
 import styles from './search-page.module.css';
 
+import tileStyles from '/@/renderer/features/discover/components/discover-row.module.css';
 import { DiscoverTile } from '/@/renderer/features/discover/components/discover-tile';
 import { AcquireButton } from '/@/renderer/features/lbbot/components/acquire-button';
 import { useTileFill } from '/@/renderer/features/lbbot/stores/active-fills.store';
@@ -307,6 +308,7 @@ const SearchCards = ({
                         <AcquireButton
                             albumPath={path}
                             artist={row.subtitle}
+                            className={tileStyles.action}
                             rgid={row.rgid as string}
                             title={row.title}
                         />
