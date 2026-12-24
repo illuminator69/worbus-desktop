@@ -118,7 +118,7 @@ const FillRow = ({ now, row }: { now: number; row: LedgerRow }) => {
                         {row.album || row.artist || row.key}
                     </Text>
                     <Text isMuted={!failed} size="sm">
-                        {row.artist && row.album ? `${row.artist} — ` : ''}
+                        {row.artist && row.album ? `${row.artist} · ` : ''}
                         {view.headline}
                     </Text>
                     {view.progress === 'determinate' && <Progress size="xs" value={view.percent} />}
@@ -195,7 +195,7 @@ const ServerRow = ({ now, req }: { now: number; req: NeedYouServerEntry }) => {
                     {req.album || req.artist || row.key}
                 </Text>
                 <Text size="sm">
-                    {req.artist && req.album ? `${req.artist} — ` : ''}
+                    {req.artist && req.album ? `${req.artist} · ` : ''}
                     {view.headline}
                 </Text>
                 {view.sublines.map((line, index) => (

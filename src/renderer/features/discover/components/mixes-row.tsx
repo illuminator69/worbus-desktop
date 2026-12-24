@@ -54,7 +54,7 @@ export const MixesRow = ({ title }: { title: string }) => {
 
     return (
         <DiscoverRow
-            because="Your own recipes — each one is built again from scratch every time you play it"
+            because="Your own recipes, each built again from scratch every time you play it"
             cards={cards}
             isEmpty={cards.length === 0}
             seeAll={{ label: 'Manage', to: AppRoute.MIXES }}

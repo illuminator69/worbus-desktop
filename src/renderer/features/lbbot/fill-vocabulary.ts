@@ -42,7 +42,7 @@ export const FAILURE_HEADLINE: Record<string, string> = {
     // B-574 (contract C2): the downloaded folder was filed as another album.
     filed_elsewhere: 'Filed as a different album',
     format_rejected: 'No copy in an allowed format',
-    mb_unavailable: "Downloaded — MusicBrainz wouldn't answer, so it couldn't be tagged",
+    mb_unavailable: "Downloaded, but MusicBrainz wouldn't answer, so it couldn't be tagged",
     no_source: 'Nobody is sharing this one',
     placement_failed: "Downloaded, but couldn't be filed into the library",
     transfer_failed: 'The download itself failed',
@@ -80,7 +80,7 @@ export const offeredButtons = (
 /** Headline for a fill that is still running, by lb-bot state. */
 export const RUNNING_HEADLINE: Partial<Record<LbBotFillState, string>> = {
     downloading: 'Downloading',
-    placed: 'Added — waiting for the library scan',
+    placed: 'Added, waiting for the library scan',
     placing: 'Adding to the library',
     queued: 'Waiting for the peer',
     searching: 'Looking for a source',
@@ -201,7 +201,7 @@ export const describeFill = (
             break;
         case 'done':
             headline = row.verifyGaveUp
-                ? "Added — Navidrome hasn't indexed it yet"
+                ? "Added. Navidrome hasn't indexed it yet"
                 : 'In your library';
             if (leftOutText(row.leftOut)) sublines.push(leftOutText(row.leftOut));
             if (row.overruleNames) sublines.push(FILED_OWN_TITLES);

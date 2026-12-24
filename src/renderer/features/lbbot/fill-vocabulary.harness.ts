@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { describeFill, FAILURE_HEADLINE, offeredButtons } from './fill-vocabulary.ts';
@@ -259,5 +260,25 @@ test('a download that needs sorting out opens the server page, when it can be re
         );
         // Reading is all it does: downloading off does not take it.
         assert.ok(offeredButtons(near.buttons, false, true).includes('openServerPage'));
+    }
+});
+
+// House style: no em dash in what the Downloads and Mixes pages say (walk, 2026-12-24).
+test('noEmDashInTheDownloadsAndMixesTexts', () => {
+    for (const file of [
+        './fill-vocabulary.ts',
+        './routes/lbbot-downloads-route.tsx',
+        './components/acquire-button.tsx',
+        '../discover/components/mixes-row.tsx',
+        '../mixes/routes/mixes-route.tsx',
+        '../mixes/components/new-mix-box.tsx',
+        '../mixes/components/mix-form.tsx',
+        '../mixes/components/built-songs.tsx',
+    ]) {
+        const code = readFileSync(new URL(file, import.meta.url), 'utf8')
+            .replace(/\/\*[\s\S]*?\*\//g, '')
+            .replace(/^\s*\/\/.*$/gm, '')
+            .replace(/\s\/\/ .*$/gm, '');
+        assert.doesNotMatch(code, /—/, file);
     }
 });

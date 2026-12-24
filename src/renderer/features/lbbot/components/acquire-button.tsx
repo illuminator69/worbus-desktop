@@ -37,14 +37,14 @@ import { isLbRefusal } from '/@/shared/utils/lbbot-failure';
 
 /** Why the picker opened instead, in the user's terms. */
 const REVIEW_MESSAGE: Record<Extract<AcquireOutcome, { kind: 'review' }>['reason'], string> = {
-    incomplete: "The best source is missing tracks — here's the full list.",
+    incomplete: "The best source is missing tracks. Here's the full list.",
     noSources: 'Nobody is sharing this one right now.',
     otherVersions:
-        "The best source's files are named as other versions of the album's tracks - have a look.",
+        "The best source's files are named as other versions of the album's tracks. Have a look.",
     unavailable: "Your Worbus Server didn't answer.",
     uncertainMatch: 'The best source may not be the right record. Have a look.',
     unverifiedArtist: "The artist on the best source couldn't be checked. Have a look.",
-    wrongFormat: "The best source isn't lossless — here's what is on offer.",
+    wrongFormat: "The best source isn't lossless. Here's what is on offer.",
 };
 
 interface AcquireButtonProps {

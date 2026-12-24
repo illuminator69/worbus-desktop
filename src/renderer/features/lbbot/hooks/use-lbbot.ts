@@ -3205,7 +3205,7 @@ export const cancelFill = async (row: {
             status.state === 'placed' ||
             status.state === 'verified'
         ) {
-            toast.show({ message: "Too late to cancel — it's being added to the library." });
+            toast.show({ message: "Too late to cancel. It's being added to the library." });
             if (fill) applyFillStatus(row.key, status);
         } else if (fill && !fill.settled) {
             actions.settle(row.key, { outcome: 'cancelled', state: 'cancelled' });
