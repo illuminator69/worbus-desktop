@@ -8,9 +8,9 @@
     max-width: 260px;
     padding: 8px 12px;
     overflow: hidden;
+    text-overflow: ellipsis;
     font-weight: 500;
     color: var(--theme-colors-foreground);
-    text-overflow: ellipsis;
     white-space: nowrap;
     pointer-events: none;
     background: color-mix(in srgb, var(--theme-colors-surface) 94%, transparent);
