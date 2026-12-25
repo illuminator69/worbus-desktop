@@ -26,6 +26,10 @@ win:
 
 nsis:
     allowToChangeInstallationDirectory: true
+    # Update popups (I-086): per user, so an update installs on quit with no admin prompt; one
+    # installer per architecture, both listed in latest.yml.
+    buildUniversalInstaller: false
+    perMachine: false
     oneClick: false
     shortcutName: ${productName}
     uninstallDisplayName: ${productName}
@@ -77,9 +81,9 @@ toolsets:
 npmRebuild: false
 afterAllArtifactBuild: scripts/after-all-artifact-build.mjs
 # Worbus P4 (design §6.9): the fork, never upstream. CI builds with `--publish never` and its own
-# job drafts the release (.github/workflows/release.yml). Nothing reads this at run time: a packaged
-# build never constructs the updater (src/main/index.ts), so the app-update.yml it writes into the
-# build is not consulted.
+# job drafts the release (.github/workflows/release.yml). Update popups (I-086): the updater sets its
+# feed in code (src/main/features/core/updates/index.ts, the same owner and repo); from the
+# app-update.yml written here it reads updaterCacheDirName, where a downloaded update waits.
 publish:
     provider: github
     owner: illuminator69

@@ -19,6 +19,7 @@ import { mpvPlayer, mpvPlayerListener } from './mpv-player';
 import { preview } from './preview';
 import { remote } from './remote';
 import { station } from './station';
+import { updates } from './updates';
 import { utils } from './utils';
 import { visualizer } from './visualizer';
 
@@ -46,6 +47,7 @@ const api = {
     preview,
     remote,
     station,
+    updates,
     utils,
     visualizer,
 };

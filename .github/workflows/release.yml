@@ -42,6 +42,7 @@ jobs:
                       dist/*.AppImage
                       dist/*.deb
                       dist/*.tar.xz
+                      dist/latest-linux.yml
 
     windows:
         runs-on: windows-latest
@@ -58,16 +59,23 @@ jobs:
             - name: Build
               run: pnpm run build
 
-            # The portable zip only: the NSIS installer of an unsigned binary is quarantined.
-            - name: Package (portable zip)
-              run: pnpm exec electron-builder --win zip --x64 --publish never
+            # Update popups (I-086): the per-user NSIS installer, one per architecture, is the copy
+            # that updates itself (latest.yml lists both; electron-updater picks its own arch). It is
+            # unsigned, so SmartScreen warns on the first install by hand. The portable zips stay for
+            # those who want no installer; they never update themselves.
+            - name: Package (installers and portable zips, x64 and ARM64)
+              run: pnpm exec electron-builder --win nsis zip --x64 --arm64 --publish never
 
             - name: Keep the files
               uses: actions/upload-artifact@v4
               with:
                   name: windows
                   if-no-files-found: error
-                  path: dist/*.zip
+                  path: |
+                      dist/*.exe
+                      dist/*.exe.blockmap
+                      dist/latest.yml
+                      dist/*.zip
 
     macos:
         runs-on: macos-latest

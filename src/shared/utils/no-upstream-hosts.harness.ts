@@ -9,8 +9,8 @@ import test from 'node:test';
  * The fork's testers must never be offered upstream's build or have their usage sent to upstream's
  * analytics. This reads the source tree the way grep would, with comments removed, and fails when
  * an upstream host comes back: the updater feed owner, the Umami script, the renderer's poll of
- * upstream's latest release, or an updater that a packaged build can construct.
- * electron-builder.yml (outside src/) keeps its publish block for the rename (S-090 D).
+ * upstream's latest release. Update popups (I-086): the one updater left is the fork's, built in
+ * main/features/core/updates/, and the one GitHub API address in the tree is the fork's release.
  */
 
 const SRC = new URL('../../', import.meta.url).pathname;
@@ -67,23 +67,30 @@ test('theRendererDoesNotPollUpstreamsLatestRelease', () => {
     assert.deepEqual(hits(/useCheckForUpdates|useGithubLatestRelease/), []);
 });
 
-test('aPackagedBuildNeverConstructsTheUpdaterAndForcesTheSettingOff', () => {
+const ROOT = new URL('../../../', import.meta.url).pathname;
+const FORK_API = 'api.github.com/repos/illuminator69/worbus-desktop/';
+
+test('updater_names_only_the_fork', () => {
+    const updates = files.find((f) => f.path === 'main/features/core/updates/index.ts');
+    assert.ok(updates, 'main/features/core/updates/index.ts exists');
+    assert.match(updates.code, /FORK_OWNER/);
+    assert.match(updates.code, /FORK_REPO/);
+    assert.doesNotMatch(updates.code, /jeffvli/);
     const main = files.find((f) => f.path === 'main/index.ts')!.code;
-    assert.match(
-        main,
-        /if \(\s*!app\.isPackaged\s*&&[\s\S]{0,120}?\)\s*\{\s*new AppUpdater\(\);/,
-        'new AppUpdater() must sit behind !app.isPackaged',
-    );
-    assert.match(
-        main,
-        /if \(app\.isPackaged\)\s*\{\s*store\.set\('disable_auto_updates', true\);/,
-        'disable_auto_updates must be forced true in a packaged build',
-    );
-    assert.equal(
-        (main.match(/new AppUpdater\(/g) ?? []).length,
-        1,
-        'the updater is constructed in exactly one place',
-    );
+    assert.doesNotMatch(main, /AppUpdater|ALPHA_UPDATER_CONFIG|GITHUB_UPDATER_CONFIG/);
+    assert.doesNotMatch(main, /store\.set\('disable_auto_updates'/);
+});
+
+test('update_feed_override_is_build_time_only', () => {
+    const workflows = join(ROOT, '.github/workflows');
+    for (const name of readdirSync(workflows)) {
+        const text = readFileSync(join(workflows, name), 'utf8');
+        assert.ok(
+            !text.includes('MAIN_VITE_UPDATE_FEED'),
+            `${name} must not set the feed override`,
+        );
+    }
+    assert.ok(!readFileSync(join(ROOT, 'package.json'), 'utf8').includes('MAIN_VITE_UPDATE_FEED'));
 });
 
 test('theRendererNoLongerWritesDisableAutoUpdatesToMain', () => {
@@ -108,7 +115,17 @@ test('noCodePathNamesUpstreamsRepositoryOrCallsGithubsApi', () => {
         files.filter((f) => pattern.test(strip(f.code))).map((f) => f.path);
     assert.deepEqual(hitsOutsideUserAgent(/api\.github\.com\/repos\/jeffvli/), []);
     assert.deepEqual(hitsOutsideUserAgent(/github\.com\/jeffvli/), []);
-    assert.deepEqual(hitsOutsideUserAgent(/api\.github\.com/), []);
+    // The fork's own release check is the one GitHub API address allowed, in one file.
+    const otherApi = (code: string) =>
+        [...code.matchAll(/api\.github\.com[^'"`\s]*/g)].some((m) => !m[0].startsWith(FORK_API));
+    assert.equal(otherApi("'https://api.github.com/repos/someone/else/releases'"), true);
+    assert.equal(otherApi(`'https://${FORK_API}releases/latest'`), false);
+    assert.deepEqual(
+        files.filter((f) => otherApi(strip(f.code))).map((f) => f.path),
+        [],
+        'no GitHub API address but the fork release check',
+    );
+    assert.deepEqual(hitsOutsideUserAgent(/api\.github\.com/), ['shared/utils/update-rules.ts']);
 });
 
 test('noReleaseNotesModalOrGithubReleasesHookRemains', () => {

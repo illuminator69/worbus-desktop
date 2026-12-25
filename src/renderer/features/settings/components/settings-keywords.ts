@@ -97,6 +97,7 @@ export const KEYWORDS = {
         'casting',
     ],
     serverToken: ['hub', 'worbus', 'server', 'token', 'password', 'secret', 'key', 'access'],
+    updates: ['update', 'updates', 'new version', 'download', 'release', 'upgrade'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type KeywordRow = keyof typeof KEYWORDS;
@@ -152,4 +153,5 @@ export const FORK_SEARCH_TERMS: ReadonlyArray<{ rows: readonly KeywordRow[]; ter
     { rows: ['browserRemote'], term: 'browser remote' },
     { rows: ['coverColours'], term: 'cover' },
     { rows: ['coverColours'], term: 'artwork' },
+    { rows: ['updates'], term: 'update' },
 ];
