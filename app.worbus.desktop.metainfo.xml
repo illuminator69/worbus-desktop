@@ -45,6 +45,11 @@
     <category>Music</category>
   </categories>
   <releases>
+    <release date="2026-12-25" type="stable" version="0.10.0">
+      <description>
+        <p>Worbus tells you when a new version is out, works with a finger or a pen, opens matches, covers, saved queues and mixes in the page, and has Browse in the sidebar.</p>
+      </description>
+    </release>
     <release date="2026-12-16" type="stable" version="0.9.0">
       <description>
         <p>Search answers as you type and opens a full page with filters, Browse gathers genres, charts, picks and new releases, artist photos fill in everywhere, and you can follow an artist.</p>
