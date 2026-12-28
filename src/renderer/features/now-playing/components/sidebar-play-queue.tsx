@@ -22,6 +22,7 @@ import styles from './sidebar-play-queue.module.css';
 
 import { ItemListHandle } from '/@/renderer/components/item-list/types';
 import { lyricsQueries } from '/@/renderer/features/lyrics/api/lyrics-api';
+import { useSavedLyrics } from '/@/renderer/features/lyrics/hooks/use-saved-lyrics';
 import { Lyrics } from '/@/renderer/features/lyrics/lyrics';
 import { Fold } from '/@/renderer/features/motion/fold';
 import { GROW_MS_TALL } from '/@/renderer/features/motion/grow';
@@ -638,11 +639,13 @@ const CombinedLyricsAndVisualizerPanel = () => {
     const { webAudio } = usePlaybackSettings();
     const showVisualizer = showVisualizerInSidebar && webAudio;
 
+    const savedLookedUp = useSavedLyrics(currentSong?._serverId, currentSong?.id);
+
     const { data: lyricsData } = useQuery(
         lyricsQueries.songLyrics(
             {
                 options: {
-                    enabled: !!currentSong?.id && showLyricsInSidebar,
+                    enabled: !!currentSong?.id && showLyricsInSidebar && savedLookedUp,
                 },
                 query: { songId: currentSong?.id || '' },
                 serverId: currentSong?._serverId || '',

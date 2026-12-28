@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import i18n from '/@/i18n/i18n';
 import { api } from '/@/renderer/api';
+import { clearSavedLyrics } from '/@/renderer/features/lyrics/store/app-lyrics-store';
 import { queryClient } from '/@/renderer/lib/react-query';
 import { getServerById, useAuthStoreActions } from '/@/renderer/store';
 import { Checkbox } from '/@/shared/components/checkbox/checkbox';
@@ -173,6 +174,8 @@ export const EditServerForm = ({
             // resets the root error boundary (its key), and a failed query still cached then is
             // rethrown on remount instead of fetched again.
             queryClient.removeQueries();
+            // The address may be another library now, with the same song ids.
+            void clearSavedLyrics(server.id);
             updateServer(server.id, serverItem);
 
             // After re-authenticating, switch to the updated server so the user

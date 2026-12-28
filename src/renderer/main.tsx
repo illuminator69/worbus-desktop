@@ -13,17 +13,9 @@ createRoot(document.getElementById('root')!).render(
         persistOptions={{
             buster: 'feishin',
             dehydrateOptions: {
-                shouldDehydrateQuery: (query) => {
-                    const isSuccess = query.state.status === 'success';
-                    const isLyricsQueryKey =
-                        query.queryKey.includes('song') &&
-                        query.queryKey.includes('lyrics') &&
-                        query.queryKey.includes('select');
-
-                    // navi-connect: lb-bot's slow-moving reads (meta, editions,
-                    // tracklists, Fresh, Deezer) too, each bounded by age.
-                    return (isSuccess && isLyricsQueryKey) || shouldPersistLbBotQuery(query);
-                },
+                // navi-connect: only lb-bot's slow-moving reads (meta, editions, tracklists, Fresh,
+                // Deezer), each bounded by age. Lyrics are kept per song in `lyrics-store.ts`.
+                shouldDehydrateQuery: (query) => shouldPersistLbBotQuery(query),
             },
             hydrateOptions: {
                 defaultOptions: {

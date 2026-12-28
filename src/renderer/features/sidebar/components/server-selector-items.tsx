@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router';
 
 import { controller } from '/@/renderer/api/controller';
 import { isServerLock } from '/@/renderer/features/action-required/utils/window-properties';
+import { clearSavedLyrics } from '/@/renderer/features/lyrics/store/app-lyrics-store';
 import JellyfinLogo from '/@/renderer/features/servers/assets/jellyfin.png';
 import NavidromeLogo from '/@/renderer/features/servers/assets/navidrome.png';
 import OpenSubsonicLogo from '/@/renderer/features/servers/assets/opensubsonic.png';
@@ -138,6 +139,7 @@ export const ServerSelectorItems = () => {
         // Defer cache clear until after authenticated routes unmount.
         setTimeout(() => {
             queryClient.clear();
+            void clearSavedLyrics(serverId);
         }, 0);
     };
 

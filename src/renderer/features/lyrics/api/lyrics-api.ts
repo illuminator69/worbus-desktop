@@ -4,6 +4,8 @@ import isElectron from 'is-electron';
 import { api } from '/@/renderer/api';
 import { queryKeys } from '/@/renderer/api/query-keys';
 import { getDefaultStructuredIndex } from '/@/renderer/features/lyrics/api/lyrics-utils';
+import { restoreSavedLyrics } from '/@/renderer/features/lyrics/store/app-lyrics-store';
+import { latestChoice } from '/@/renderer/features/lyrics/store/lyrics-store';
 import { queryClient, QueryHookArgs } from '/@/renderer/lib/react-query';
 import { getServerById, useSettingsStore } from '/@/renderer/store';
 import { hasFeature } from '/@/shared/api/utils';
@@ -274,14 +276,22 @@ export const lyricsQueries = {
     songLyrics: (args: QueryHookArgs<LyricsQuery>, song: QueueSong | undefined) => {
         const lyricsKey = queryKeys.songs.lyrics(args.serverId, args.query);
         return queryOptions({
-            gcTime: Infinity,
+            // Kept on disk (`lyrics-store.ts`) and read back when the song is played again.
+            gcTime: 1000 * 60 * 30,
             queryFn: async ({ signal }): Promise<LyricsQueryResult> => {
                 if (!song) return emptyResult();
 
+                // Emptied under a song on screen (a music folder change): the listener's choice is
+                // on disk, and an answer without it would be saved over it.
+                if (queryClient.getQueryData(lyricsKey) === undefined) {
+                    await restoreSavedLyrics(args.serverId, song.id);
+                    const saved = queryClient.getQueryState<LyricsQueryResult>(lyricsKey);
+                    if (saved?.data && !saved.isInvalidated) return saved.data;
+                }
+
                 const prev = queryClient.getQueryData<LyricsQueryResult>(lyricsKey);
-                const overrideSelection = prev?.overrideSelection ?? null;
+                const asked = prev?.overrideSelection ?? null;
                 const suppressRemoteAuto = prev?.suppressRemoteAuto ?? false;
-                const selectedOffsetMs = prev?.selectedOffsetMs ?? null;
                 const preferLocalLyrics = useSettingsStore.getState().lyrics.preferLocalLyrics;
 
                 const remoteAutoPromise =
@@ -289,10 +299,10 @@ export const lyricsQueries = {
                         ? null
                         : fetchRemoteLyricsAuto(song);
 
-                const overrideDataPromise = overrideSelection
+                const overrideDataPromise = asked
                     ? fetchRemoteLyricsById({
-                          remoteSongId: overrideSelection.id,
-                          remoteSource: overrideSelection.source as LyricSource,
+                          remoteSongId: asked.id,
+                          remoteSource: asked.source as LyricSource,
                           song,
                       })
                     : null;
@@ -301,13 +311,13 @@ export const lyricsQueries = {
 
                 let local: FullLyricsMetadata | null | StructuredLyric[];
                 let remoteAuto: FullLyricsMetadata | null;
-                let overrideData: LyricsResponse | null;
+                let fetchedOverride: LyricsResponse | null;
 
                 if (preferLocalLyrics) {
                     local = await localPromise;
 
                     if (hasLocalLyrics(local)) {
-                        overrideData = overrideDataPromise ? await overrideDataPromise : null;
+                        fetchedOverride = overrideDataPromise ? await overrideDataPromise : null;
                         remoteAuto = null;
 
                         if (remoteAutoPromise) {
@@ -319,21 +329,23 @@ export const lyricsQueries = {
                             });
                         }
                     } else {
-                        [remoteAuto, overrideData] = await Promise.all([
+                        [remoteAuto, fetchedOverride] = await Promise.all([
                             remoteAutoPromise,
                             overrideDataPromise,
                         ]);
                     }
                 } else {
-                    [local, remoteAuto, overrideData] = await Promise.all([
+                    [local, remoteAuto, fetchedOverride] = await Promise.all([
                         localPromise,
                         remoteAutoPromise,
                         overrideDataPromise,
                     ]);
                 }
 
+                const latest = queryClient.getQueryData<LyricsQueryResult>(lyricsKey);
+                const choice = latestChoice(latest, asked, fetchedOverride);
                 const selectedStructuredIndex =
-                    prev?.selectedStructuredIndex ??
+                    latest?.selectedStructuredIndex ??
                     (Array.isArray(local) && local.length > 0
                         ? getDefaultStructuredIndex(local)
                         : 0);
@@ -346,11 +358,9 @@ export const lyricsQueries = {
                     | 'remoteAuto'
                     | 'selectedOffsetMs'
                 > = {
+                    ...choice,
                     local,
-                    overrideData,
-                    overrideSelection,
                     remoteAuto,
-                    selectedOffsetMs,
                 };
                 const { selected, selectedSynced } = computeSelectedFromResult(
                     partial,
@@ -361,10 +371,9 @@ export const lyricsQueries = {
                     ...emptyResult(),
                     ...partial,
                     selected,
-                    selectedOffsetMs,
                     selectedStructuredIndex,
                     selectedSynced,
-                    suppressRemoteAuto,
+                    suppressRemoteAuto: choice.suppressRemoteAuto,
                 };
             },
             queryKey: lyricsKey,

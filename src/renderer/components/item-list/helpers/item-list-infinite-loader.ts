@@ -12,6 +12,7 @@ import { queryKeys } from '/@/renderer/api/query-keys';
 import { useListContext } from '/@/renderer/context/list-context';
 import { eventEmitter } from '/@/renderer/events/event-emitter';
 import { UserFavoriteEventPayload, UserRatingEventPayload } from '/@/renderer/events/events';
+import { markSavedLyricsStale } from '/@/renderer/features/lyrics/store/app-lyrics-store';
 import { getListRefreshMutationKey } from '/@/renderer/features/shared/components/list-refresh-button';
 import { notePrevious } from '/@/renderer/features/shared/mutations/rating-restore';
 import { LibraryItem, SortKeyRandom } from '/@/shared/types/domain-types';
@@ -333,6 +334,7 @@ export const useItemListInfiniteLoader = ({
         mutationFn: async (force?: boolean) => {
             // Invalidate all queries to ensure fresh data
             queryClient.invalidateQueries();
+            void markSavedLyricsStale();
 
             // Reset the infinite list data
             const currentData = queryClient.getQueryData<{

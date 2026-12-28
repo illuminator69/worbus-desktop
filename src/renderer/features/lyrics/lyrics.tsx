@@ -29,6 +29,7 @@ import {
     useRomajiLyrics,
     useSyncedRomajiLyrics,
 } from '/@/renderer/features/lyrics/hooks/use-furigana-lyrics';
+import { useSavedLyrics } from '/@/renderer/features/lyrics/hooks/use-saved-lyrics';
 import { LyricsActions } from '/@/renderer/features/lyrics/lyrics-actions';
 import { SynchronizedKaraokeLyrics } from '/@/renderer/features/lyrics/synchronized-karaoke-lyrics';
 import {
@@ -117,14 +118,19 @@ export const Lyrics = ({ fadeOutNoLyricsMessage = true, settingsKey = 'default' 
     }, [currentSong]);
 
     const shouldFetchLyrics = !isLyricsDisabled && !!currentSong?._serverId && !!currentSong?.id;
-    const isWaitingToFetchLyrics = shouldFetchLyrics && pendingSongId !== currentSong?.id;
+    const savedLookedUp = useSavedLyrics(currentSong?._serverId, currentSong?.id);
+    const isWaitingToFetchLyrics =
+        shouldFetchLyrics && (pendingSongId !== currentSong?.id || !savedLookedUp);
 
     const { data, isLoading, isRefetching } = useQuery(
         lyricsQueries.songLyrics(
             {
                 options: {
                     enabled:
-                        !!pendingSongId && pendingSongId === currentSong?.id && !isLyricsDisabled,
+                        !!pendingSongId &&
+                        pendingSongId === currentSong?.id &&
+                        !isLyricsDisabled &&
+                        savedLookedUp,
                 },
                 query: { songId: currentSong?.id || '' },
                 serverId: currentSong?._serverId || '',

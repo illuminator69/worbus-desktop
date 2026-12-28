@@ -4,6 +4,7 @@ import isElectron from 'is-electron';
 import { memo, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { clearSavedLyrics } from '/@/renderer/features/lyrics/store/app-lyrics-store';
 import {
     SettingOption,
     SettingsSection,
@@ -25,6 +26,7 @@ export const CacheSettings = memo(() => {
 
             try {
                 queryClient.clear();
+                await clearSavedLyrics();
 
                 if (full && browser) {
                     await browser.clearCache();

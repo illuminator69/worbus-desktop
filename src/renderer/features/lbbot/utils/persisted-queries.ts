@@ -3,7 +3,7 @@ import type { Query } from '@tanstack/react-query';
 /**
  * Which lb-bot answers survive a restart, and for how long.
  *
- * The react-query persister in `main.tsx` used to keep lyrics and nothing else,
+ * The react-query persister in `main.tsx` once kept lyrics and nothing else,
  * so every lb-bot read started cold on every launch — the About section, the
  * editions and tracklist of a record you looked at yesterday, the Fresh feed
  * and the Deezer rows all waited on a hub round trip (and on lb-bot, and for
